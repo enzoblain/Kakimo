@@ -102,7 +102,7 @@ public final class Document {
   }
 
   /// Replaces the page list and records the change.
-  private func replace(with new: [Page], actionName: String) {
+  func replace(with new: [Page], actionName: String) {
     let old = pages
     pages = new
     record(from: old, to: new, actionName: actionName)
