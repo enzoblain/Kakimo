@@ -4,6 +4,8 @@ name: ci
 
 on:
   pull_request:
+    # edited: re-check the title when only the title changes.
+    types: [opened, synchronize, reopened, edited]
   push:
     branches: [main]
   workflow_dispatch:
