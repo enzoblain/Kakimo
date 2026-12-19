@@ -41,7 +41,7 @@ Feature branch: `feature/document-model`.
 | 2.2 | Backgrounds and paper: plain, ruled, ruled with margin, grid, dots, isometric; sizes and colors | 2.1 | `feat/document-model-backgrounds` | renderer, page settings | Each background renders at every zoom; snapshot tests per background | ✅ |
 | 2.3 | Layers: add, hide, merge, rename, active layer | 2.1 | `feat/document-model-layers` | model, layers panel | Unit tests; strokes go to the active layer; hidden layers do not render | ✅ |
 | 2.4 | File format: package with JSON, attachments, version, spec in `docs/file-format.md` (hard) | 2.3 | `feat/document-model-format` | `KakimoKit` coding, `docs/file-format.md` | Round-trip tests (save, load, compare) on documents with every element; spec matches the code | ✅ |
-| 2.5 | `NSDocument` integration: open, save, autosave, versions, crash recovery, recent files | 2.4 | `feat/document-model-nsdocument` | app document | Killing the app mid-edit and relaunching restores the document; Browse All Versions works | 🔄 |
+| 2.5 | `NSDocument` integration: open, save, autosave, versions, crash recovery, recent files | 2.4 | `feat/document-model-nsdocument` | app document | Killing the app mid-edit and relaunching restores the document; Browse All Versions works | ✅ |
 | 2.6 | Page templates: save a page setup as a template, new document from template | 2.2 | `feat/document-model-templates` | model, settings | A template applies to new pages and documents; persisted across launches | ✅ |
 
 ## M3 — PDF
