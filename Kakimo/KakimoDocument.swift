@@ -25,7 +25,7 @@ final class KakimoDocument: ReferenceFileDocument, @unchecked Sendable {
 
   /// Creates an empty document with one page that follows the requested or default template.
   init() {
-    model = MainActor.assumeIsolated {
+    model = onMainActor {
       let id = Self.nextTemplateID
       Self.nextTemplateID = nil
       let template = pageTemplates.templates.first { $0.id == id } ?? pageTemplates.defaultTemplate
@@ -38,7 +38,7 @@ final class KakimoDocument: ReferenceFileDocument, @unchecked Sendable {
   /// - Throws: ``DocumentFormatError`` if the package is not a readable Kakimo document.
   required init(configuration: ReadConfiguration) throws {
     nonisolated(unsafe) let file = configuration.file
-    model = try MainActor.assumeIsolated { try KakimoKit.Document(fileWrapper: file) }
+    model = try onMainActor { try KakimoKit.Document(fileWrapper: file) }
   }
 
   /// The serialized package. `FileWrapper` is not `Sendable`, but this one is built fresh
@@ -49,10 +49,23 @@ final class KakimoDocument: ReferenceFileDocument, @unchecked Sendable {
 
   /// Serializes the model on the main actor, so the write itself can run off it.
   func snapshot(contentType: UTType) throws -> Snapshot {
-    try MainActor.assumeIsolated { Snapshot(package: try model.fileWrapper()) }
+    try onMainActor { Snapshot(package: try model.fileWrapper()) }
   }
 
   func fileWrapper(snapshot: Snapshot, configuration: WriteConfiguration) throws -> FileWrapper {
     snapshot.package
   }
+}
+
+/// Runs `body` on the main actor and returns its result.
+///
+/// AppKit builds documents on its own opening queue, where `MainActor.assumeIsolated` would
+/// trap, so off the main thread this waits for the main one. That cannot deadlock: AppKit's
+/// opening queue never holds the main thread.
+private func onMainActor<T: Sendable>(_ body: @MainActor () throws -> T) rethrows -> T {
+  if Thread.isMainThread {
+    return try MainActor.assumeIsolated(body)
+  }
+  nonisolated(unsafe) let work = body
+  return try DispatchQueue.main.sync { try MainActor.assumeIsolated(work) }
 }
