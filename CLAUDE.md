@@ -36,8 +36,6 @@ Personal project, built to be published as a signed and notarized Mac app. No de
 - Build the app: `xcodebuild -project Kakimo.xcodeproj -scheme Kakimo -destination 'platform=macOS' build`
 - Run: open the project in Xcode and run the `Kakimo` scheme, or launch the built app.
 
-These commands exist once roadmap task 1.1 is done.
-
 ## Rules
 
 ### Language
