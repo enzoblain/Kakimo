@@ -6,8 +6,10 @@ struct DocumentView: View {
   /// The margin around the page, in points.
   private let margin: CGFloat = 24
 
-  /// The strokes drawn on the page, in drawing order.
-  @State private var strokes: [Stroke] = []
+  /// The page's strokes and their undo history.
+  @State private var page = Page()
+  /// The window's undo manager, which the Edit menu's Undo and Redo drive.
+  @Environment(\.undoManager) private var undoManager
   /// The selected tool.
   @State private var tool: DrawingTool = .pen
   /// The latest input sample, shown by the debug overlay.
@@ -16,8 +18,9 @@ struct DocumentView: View {
   var body: some View {
     ScrollView([.horizontal, .vertical]) {
       PageView(
-        size: .a4, strokes: strokes, tool: tool, onSample: recordSample,
-        onStroke: { strokes.append($0) }, onErase: { strokes = $0 }
+        size: .a4, strokes: page.strokes, tool: tool, onSample: recordSample,
+        onStroke: { page.add($0) }, onEraseStart: { page.beginErasure() },
+        onErase: { page.erase(leaving: $0) }, onEraseEnd: { page.endErasure() }
       )
       .padding(margin)
     }
@@ -33,10 +36,12 @@ struct DocumentView: View {
       }
     }
     .defaultScrollAnchor(.top)
+    .onAppear { page.undoManager = undoManager }
+    .onChange(of: undoManager) { page.undoManager = undoManager }
     .background(Color(nsColor: .underPageBackgroundColor))
     #if DEBUG
       .overlay(alignment: .topTrailing) {
-        InputDebugOverlay(sample: lastSample, strokeCount: strokes.count)
+        InputDebugOverlay(sample: lastSample, strokeCount: page.strokes.count)
         .padding(margin)
       }
     #endif
@@ -62,8 +67,12 @@ struct PageView: View {
   var onSample: (InputSample) -> Void = { _ in }
   /// Called with each finished stroke.
   var onStroke: (Stroke) -> Void = { _ in }
+  /// Called when an eraser gesture starts.
+  var onEraseStart: () -> Void = {}
   /// Called with the page's strokes after each erasure that changed them.
   var onErase: ([Stroke]) -> Void = { _ in }
+  /// Called when the eraser gesture ends.
+  var onEraseEnd: () -> Void = {}
 
   var body: some View {
     Rectangle()
@@ -73,7 +82,8 @@ struct PageView: View {
       .shadow(color: .black.opacity(0.2), radius: 3, y: 1)
       .overlay {
         StrokeInput(
-          strokes: strokes, tool: tool, onSample: onSample, onStroke: onStroke, onErase: onErase)
+          strokes: strokes, tool: tool, onSample: onSample, onStroke: onStroke,
+          onErase: onErase, onEraseStart: onEraseStart, onEraseEnd: onEraseEnd)
       }
       .accessibilityElement(children: .ignore)
       .accessibilityLabel("Page")
