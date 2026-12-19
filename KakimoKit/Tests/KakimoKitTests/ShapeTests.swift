@@ -235,3 +235,16 @@ struct ShapeRenderingTests {
     #expect(!hasInk(page, x: 0...199, y: 61...99), "barbs do not curve outward")
   }
 }
+
+struct ShapeErasureTests {
+  @Test func partiallyErasedRectangleStaysAPolyline() throws {
+    let rectangle = try #require(
+      ShapeBuilder.stroke(.rectangle, from: StrokePoint(x: 0, y: 0), to: StrokePoint(x: 100, y: 50))
+    )
+    let pieces = Eraser(mode: .partial, radius: 5).erase(
+      [rectangle], from: (x: 100, y: 25), to: (x: 100, y: 25))
+    #expect(pieces != [rectangle], "the eraser cut the rectangle")
+    #expect(!pieces.isEmpty)
+    #expect(pieces.allSatisfy { $0.isPolyline })
+  }
+}
