@@ -120,6 +120,8 @@ final class StrokeInputView: NSView {
 
   /// The eraser tip radius, in points; the size setting arrives with the toolbar.
   private let eraserRadius = 6.0
+  /// The button that started the gesture in progress, `nil` between gestures.
+  private var activeButton: Int?
   /// Whether the gesture in progress is dropped: a resting palm or an unassigned button.
   private var ignoringGesture = false
   /// The eraser mode of the gesture in progress, `nil` while drawing or between gestures.
@@ -184,6 +186,10 @@ final class StrokeInputView: NSView {
 
   /// Starts a gesture with the tool the pressed button is assigned to.
   private func begin(_ event: NSEvent) {
+    // A second button pressed mid-gesture must not restart it: the first one owns the gesture
+    // until its own release.
+    guard activeButton == nil else { return }
+    activeButton = event.buttonNumber
     let settings = InputSettingsStore.shared.settings
     let isTablet = isTabletEvent(event)
     // A resting palm, or a button assigned to nothing, is ignored until its release.
@@ -224,7 +230,7 @@ final class StrokeInputView: NSView {
   }
 
   private func move(_ event: NSEvent) {
-    guard !ignoringGesture else { return }
+    guard event.buttonNumber == activeButton, !ignoringGesture else { return }
     if let mode = erasing {
       onEraseStart()
       let location = convert(event.locationInWindow, from: nil)
@@ -243,6 +249,8 @@ final class StrokeInputView: NSView {
   }
 
   private func end(_ event: NSEvent) {
+    guard event.buttonNumber == activeButton else { return }
+    activeButton = nil
     if ignoringGesture {
       ignoringGesture = false
       return
