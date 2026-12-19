@@ -12,6 +12,25 @@ enum InputDevice: Equatable {
   case eraser
 }
 
+/// The tool the pointer or the pen's tip acts with.
+enum DrawingTool: Hashable {
+  /// Draws strokes.
+  case pen
+  /// Erases only the part of a stroke under the tip.
+  case partialEraser
+  /// Erases every stroke the tip touches.
+  case strokeEraser
+
+  /// The eraser mode of this tool, or `nil` for the pen.
+  var eraserMode: Eraser.Mode? {
+    switch self {
+    case .pen: nil
+    case .partialEraser: .partial
+    case .strokeEraser: .stroke
+    }
+  }
+}
+
 /// One input sample as it reaches the drawing view, for the debug overlay.
 struct InputSample: Equatable {
   /// The device that produced the sample.
@@ -29,23 +48,31 @@ struct InputSample: Equatable {
 struct StrokeInput: NSViewRepresentable {
   /// The finished strokes of the page, drawn under the one in progress.
   var strokes: [Stroke] = []
+  /// The selected tool. The eraser end of a tablet pen erases whatever tool is selected.
+  var tool: DrawingTool = .pen
   /// Called for every sample of the stroke being drawn.
   var onSample: (InputSample) -> Void
   /// Called with each finished stroke.
   var onStroke: (Stroke) -> Void
+  /// Called with the page's strokes after each erasure that changed them.
+  var onErase: ([Stroke]) -> Void = { _ in }
 
   func makeNSView(context: Context) -> StrokeInputView {
     let view = StrokeInputView()
     view.strokes = strokes
+    view.tool = tool
     view.onSample = onSample
     view.onStroke = onStroke
+    view.onErase = onErase
     return view
   }
 
   func updateNSView(_ view: StrokeInputView, context: Context) {
     view.strokes = strokes
+    view.tool = tool
     view.onSample = onSample
     view.onStroke = onStroke
+    view.onErase = onErase
   }
 }
 
@@ -64,6 +91,17 @@ final class StrokeInputView: NSView {
   var onSample: (InputSample) -> Void = { _ in }
   /// Called with each finished stroke.
   var onStroke: (Stroke) -> Void = { _ in }
+  /// Called with the page's strokes after each erasure that changed them.
+  var onErase: ([Stroke]) -> Void = { _ in }
+  /// The selected tool.
+  var tool: DrawingTool = .pen
+
+  /// The eraser tip radius, in points; the size setting arrives with the toolbar.
+  private let eraserRadius = 6.0
+  /// The eraser mode of the gesture in progress, `nil` while drawing or between gestures.
+  private var erasing: Eraser.Mode?
+  /// Where the eraser tip was at the previous event of the gesture.
+  private var eraserPosition: (x: Double, y: Double) = (0, 0)
 
   /// The pen that draws every stroke; the tool settings arrive with the toolbar.
   private let pen = Pen()
@@ -96,6 +134,15 @@ final class StrokeInputView: NSView {
   override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
   override func mouseDown(with event: NSEvent) {
+    // The mode is fixed for the whole gesture, so lifting the pen mid-way cannot switch it.
+    // A pen flipped to its eraser end uses the selected eraser, or the partial one.
+    erasing = tabletDevice == .eraser ? (tool.eraserMode ?? .partial) : tool.eraserMode
+    if let mode = erasing {
+      let location = convert(event.locationInWindow, from: nil)
+      eraserPosition = (location.x, location.y)
+      erase(mode: mode, to: eraserPosition)
+      return
+    }
     stroke = Stroke()
     strokeStart = event.timestamp
     trackpadPressure = nil
@@ -103,6 +150,11 @@ final class StrokeInputView: NSView {
   }
 
   override func mouseDragged(with event: NSEvent) {
+    if let mode = erasing {
+      let location = convert(event.locationInWindow, from: nil)
+      erase(mode: mode, to: (location.x, location.y))
+      return
+    }
     add(event)
   }
 
@@ -115,6 +167,10 @@ final class StrokeInputView: NSView {
   }
 
   override func mouseUp(with event: NSEvent) {
+    if erasing != nil {
+      erasing = nil
+      return
+    }
     // The release event is not added: a pen reports zero pressure as it lifts, which would
     // end every stroke on a hairline.
     if let finished = stroke, !finished.isEmpty {
@@ -137,6 +193,17 @@ final class StrokeInputView: NSView {
       return
     }
     tabletDevice = event.pointingDeviceType == .eraser ? .eraser : .pen
+  }
+
+  /// Moves the eraser tip to a new position, erasing what it sweeps over.
+  private func erase(mode: Eraser.Mode, to position: (x: Double, y: Double)) {
+    let eraser = Eraser(mode: mode, radius: eraserRadius)
+    let remaining = eraser.erase(strokes, from: eraserPosition, to: position)
+    eraserPosition = position
+    if remaining != strokes {
+      strokes = remaining
+      onErase(remaining)
+    }
   }
 
   /// Adds the event's position, pressure, tilt and time to the stroke being drawn.
