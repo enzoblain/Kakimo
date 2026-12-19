@@ -25,7 +25,7 @@ public enum ShapeRecognizer {
   /// - Parameter stroke: The freehand stroke, as the pen drew it.
   /// - Returns: The shape and a new stroke with the same pen and times, or `nil` if the
   ///   stroke is not close enough to any shape.
-  public static func recognize(_ stroke: Stroke) -> (shape: Shape, stroke: Stroke)? {
+  public static func recognize(_ stroke: Stroke) -> (shape: ShapeKind, stroke: Stroke)? {
     guard let first = stroke.points.first, let last = stroke.points.last,
       let bounds = stroke.bounds
     else { return nil }
@@ -66,13 +66,13 @@ public enum ShapeRecognizer {
       StrokePoint(x: bounds.minX, y: bounds.minY, time: first.time),
       StrokePoint(x: bounds.maxX, y: bounds.maxY, time: last.time)
     )
-    let shape: Shape = rectangleError < ellipseError ? .rectangle : .ellipse
+    let shape: ShapeKind = rectangleError < ellipseError ? .rectangle : .ellipse
     return build(shape, from: corner.0, to: corner.1, stroke: stroke)
   }
 
   private static func build(
-    _ shape: Shape, from start: StrokePoint, to end: StrokePoint, stroke: Stroke
-  ) -> (shape: Shape, stroke: Stroke)? {
+    _ shape: ShapeKind, from start: StrokePoint, to end: StrokePoint, stroke: Stroke
+  ) -> (shape: ShapeKind, stroke: Stroke)? {
     ShapeBuilder.stroke(shape, from: start, to: end, pen: stroke.pen).map { (shape, $0) }
   }
 

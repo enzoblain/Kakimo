@@ -64,12 +64,32 @@ struct DocumentView: View {
         .help("Choose a drawing tool, an eraser or the laser pointer")
       }
       ToolbarItem {
+        Menu("Shapes", systemImage: "square.on.circle") {
+          Picker("Shape", selection: $tool) {
+            Label("Line", systemImage: "line.diagonal").tag(DrawingTool.shape(.line))
+            Label("Rectangle", systemImage: "rectangle").tag(DrawingTool.shape(.rectangle))
+            Label("Ellipse", systemImage: "circle").tag(DrawingTool.shape(.ellipse))
+            Label("Arrow", systemImage: "arrow.right").tag(DrawingTool.shape(.arrow))
+            Label("Double Arrow", systemImage: "arrow.left.arrow.right")
+              .tag(DrawingTool.shape(.doubleArrow))
+            Label("Axes", systemImage: "chart.xyaxis.line").tag(DrawingTool.shape(.axes))
+            Label("Spline", systemImage: "point.topleft.down.to.point.bottomright.curvepath")
+              .tag(DrawingTool.spline)
+            Label("Shape Recognition", systemImage: "wand.and.sparkles")
+              .tag(DrawingTool.recognizer)
+          }
+          .pickerStyle(.inline)
+        }
+        .help(
+          "Draw a line, rectangle, ellipse, arrow, axes or spline; a spline ends on a double click")
+      }
+      ToolbarItem {
         Button("Style", systemImage: "paintpalette") { showsStyle.toggle() }
           .disabled(!tool.drawsStrokes)
           .help("Color, opacity, width, dashes and fill")
           .popover(isPresented: $showsStyle) {
             StyleControls(
-              pen: Binding(get: { activePen }, set: { pens[tool] = $0 }), tool: tool)
+              pen: Binding(get: { activePen }, set: { pens[tool.styleTool] = $0 }), tool: tool)
           }
       }
       ToolbarItem {
@@ -131,7 +151,7 @@ struct DocumentView: View {
   }
 
   /// The style of the selected tool's strokes.
-  private var activePen: Pen { pens[tool] ?? .standard }
+  private var activePen: Pen { pens[tool.styleTool] ?? .standard }
 
   private func recordSample(_ sample: InputSample) {
     // Only the debug overlay reads samples: release builds skip the per-event view update.

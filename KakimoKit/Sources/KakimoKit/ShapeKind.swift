@@ -1,7 +1,7 @@
 import Foundation
 
 /// The geometric shapes the shape tools draw.
-public enum Shape: String, Hashable, Sendable, Codable, CaseIterable {
+public enum ShapeKind: String, Hashable, Sendable, Codable, CaseIterable {
   /// A straight segment from the press point to the release point.
   case line
   /// An axis-aligned rectangle with the two points as opposite corners.
@@ -44,7 +44,7 @@ public enum ShapeBuilder {
   ///   - pen: The style of the resulting stroke.
   /// - Returns: The stroke, or `nil` while both points coincide and nothing can be drawn.
   public static func stroke(
-    _ shape: Shape, from start: StrokePoint, to end: StrokePoint, pen: Pen = .standard
+    _ shape: ShapeKind, from start: StrokePoint, to end: StrokePoint, pen: Pen = .standard
   ) -> Stroke? {
     guard !start.hasSamePosition(as: end) else { return nil }
     let a = (x: start.x, y: start.y)

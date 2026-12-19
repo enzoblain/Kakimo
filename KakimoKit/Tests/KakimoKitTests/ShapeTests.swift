@@ -9,7 +9,7 @@ struct ShapeBuilderTests {
   }
 
   @Test func coincidentPointsDrawNothing() {
-    for shape in Shape.allCases {
+    for shape in ShapeKind.allCases {
       #expect(ShapeBuilder.stroke(shape, from: point(5, 5), to: point(5, 5)) == nil)
     }
   }
