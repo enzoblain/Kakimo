@@ -6,8 +6,12 @@ struct DocumentView: View {
   /// The margin around the page, in points.
   private let margin: CGFloat = 24
 
-  /// The strokes drawn on the page, in drawing order.
-  @State private var strokes: [Stroke] = []
+  /// The page's strokes and their undo history.
+  @State private var page = Page()
+  /// The window's undo manager, which the Edit menu's Undo and Redo drive.
+  @Environment(\.undoManager) private var undoManager
+  /// The selected tool.
+  @State private var tool: DrawingTool = .pen
   /// The latest input sample, shown by the debug overlay.
   @State private var lastSample: InputSample?
   /// The zoom factor, 1 being 100 %.
@@ -19,7 +23,7 @@ struct DocumentView: View {
   /// The scroll offset and visible size, tracked for anchored zooming.
   @State private var viewport = Viewport()
 
-  private let page = PageSize.a4
+  private let pageSize = PageSize.a4
 
   private struct Viewport: Equatable {
     var offset: CGPoint = .zero
@@ -28,13 +32,26 @@ struct DocumentView: View {
 
   var body: some View {
     ScrollView([.horizontal, .vertical]) {
-      PageView(size: page, zoom: zoom, strokes: strokes, onSample: recordSample) {
-        strokes.append($0)
-      }
+      PageView(
+        size: pageSize, zoom: zoom, strokes: page.strokes, tool: tool, onSample: recordSample,
+        onStroke: { page.add($0) }, onEraseStart: { page.beginErasure() },
+        onErase: { page.erase(leaving: $0) }, onEraseEnd: { page.endErasure() }
+      )
       .padding(margin)
       // At least the viewport, so a page smaller than the window stays centered.
       .frame(
         minWidth: viewport.size.width, minHeight: viewport.size.height)
+    }
+    .toolbar {
+      ToolbarItem {
+        Picker("Tool", selection: $tool) {
+          Label("Pen", systemImage: "pencil.tip").tag(DrawingTool.pen)
+          Label("Eraser", systemImage: "eraser").tag(DrawingTool.partialEraser)
+          Label("Stroke Eraser", systemImage: "eraser.line.dashed").tag(DrawingTool.strokeEraser)
+        }
+        .pickerStyle(.segmented)
+        .help("Choose the pen or an eraser")
+      }
     }
     .scrollPosition($scrollPosition)
     .onScrollGeometryChange(for: Viewport.self) {
@@ -59,13 +76,15 @@ struct DocumentView: View {
         zoomIn: { setZoom(Zoom.stepped(from: zoom, zoomingIn: true)) },
         zoomOut: { setZoom(Zoom.stepped(from: zoom, zoomingIn: false)) },
         actualSize: { setZoom(1) },
-        fit: { setZoom(Zoom.fit(page: page, in: viewport.size, margin: margin)) }
+        fit: { setZoom(Zoom.fit(page: pageSize, in: viewport.size, margin: margin)) }
       )
     )
+    .onAppear { page.undoManager = undoManager }
+    .onChange(of: undoManager) { page.undoManager = undoManager }
     .background(Color(nsColor: .underPageBackgroundColor))
     #if DEBUG
       .overlay(alignment: .topTrailing) {
-        InputDebugOverlay(sample: lastSample, strokeCount: strokes.count)
+        InputDebugOverlay(sample: lastSample, strokeCount: page.strokes.count)
         .padding(margin)
       }
     #endif
@@ -78,7 +97,7 @@ struct DocumentView: View {
     guard new != zoom else { return }
     let fixed = anchor ?? CGPoint(x: viewport.size.width / 2, y: viewport.size.height / 2)
     let offset = Zoom.offset(
-      keeping: fixed, from: viewport.offset, page: page, in: viewport.size,
+      keeping: fixed, from: viewport.offset, page: pageSize, in: viewport.size,
       margin: margin, oldZoom: zoom, newZoom: new)
     zoom = new
     scrollPosition.scrollTo(point: offset)
@@ -100,10 +119,18 @@ struct PageView: View {
   var zoom: Double = 1
   /// The finished strokes to draw.
   var strokes: [Stroke] = []
+  /// The selected tool.
+  var tool: DrawingTool = .pen
   /// Called for every input sample of the stroke being drawn.
   var onSample: (InputSample) -> Void = { _ in }
   /// Called with each finished stroke.
   var onStroke: (Stroke) -> Void = { _ in }
+  /// Called when an eraser gesture starts.
+  var onEraseStart: () -> Void = {}
+  /// Called with the page's strokes after each erasure that changed them.
+  var onErase: ([Stroke]) -> Void = { _ in }
+  /// Called when the eraser gesture ends.
+  var onEraseEnd: () -> Void = {}
 
   var body: some View {
     Rectangle()
@@ -114,7 +141,8 @@ struct PageView: View {
       .overlay {
         StrokeInput(
           pageSize: CGSize(width: size.width, height: size.height), strokes: strokes,
-          onSample: onSample, onStroke: onStroke)
+          tool: tool, onSample: onSample, onStroke: onStroke, onErase: onErase,
+          onEraseStart: onEraseStart, onEraseEnd: onEraseEnd)
       }
       .accessibilityElement(children: .ignore)
       .accessibilityLabel("Page")
