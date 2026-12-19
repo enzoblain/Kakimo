@@ -65,7 +65,7 @@ Feature branch: `feature/selection-shapes`.
 | 4.3 | Vertical space tool | 4.1 | `feat/selection-shapes-space` | tools | Inserting space moves everything below, across pages when needed | ⬜ |
 | 4.4 | Stroke styles and tools: dashes, dots, fill, opacity, color palette, highlighter, whiteout eraser, laser pointer, default tool | 1.4, 1.5, 1.6 | `feat/selection-shapes-styles` | tools, renderer, toolbar | Each style renders and saves; snapshot tests | ✅ |
 | 4.5 | Shape tools: line, rectangle, ellipse, arrow, double arrow, axes, spline, and shape recognition | 4.4 | `feat/selection-shapes-shapes` | tools, `KakimoKit` recognition | Recognition tests on recorded strokes; each shape tool draws a vector shape | ✅ |
-| 4.6 | Geometry: grid snapping, 15° rotation snapping, set square, compass | 4.5 | `feat/selection-shapes-geometry` | tools, overlays | Snapping tests; set square and compass draw along their edge and arc | ⬜ |
+| 4.6 | Geometry: grid snapping, 15° rotation snapping, set square, compass | 4.5 | `feat/selection-shapes-geometry` | tools, overlays | Snapping tests; set square and compass draw along their edge and arc | 🔄 |
 
 ## M5 — Text, images and LaTeX
 Feature branch: `feature/text-media`.
