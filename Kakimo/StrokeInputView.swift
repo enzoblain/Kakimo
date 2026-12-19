@@ -240,12 +240,12 @@ final class StrokeInputView: NSView {
   }
 
   override func mouseUp(with event: NSEvent) {
-    if tool == .laser { return }
     if erasing != nil {
       erasing = nil
       onEraseEnd()
       return
     }
+    if tool == .laser { return }
     // The release event is not added: a pen reports zero pressure as it lifts, which would
     // end every stroke on a hairline.
     if let finished = stroke, !finished.isEmpty {
