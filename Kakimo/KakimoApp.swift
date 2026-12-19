@@ -29,6 +29,8 @@ struct KakimoApp: App {
         Button("Move Page Down") { pageActions?.moveDown() }
           .keyboardShortcut(.downArrow, modifiers: [.command, .option])
           .disabled(!(pageActions?.canMoveDown ?? false))
+        Divider()
+        PaperCommands(actions: pageActions)
       }
       CommandGroup(after: .toolbar) {
         Button("Zoom In") { zoomActions?.zoomIn() }

@@ -43,7 +43,7 @@ struct DocumentView: View {
       VStack(spacing: margin) {
         ForEach(Array(document.pages.enumerated()), id: \.element.id) { index, page in
           PageView(
-            size: page.size, zoom: zoom,
+            size: page.size, background: page.background, zoom: zoom,
             // A hidden active layer shows nothing, so the eraser has nothing to touch in it.
             strokes: page.activeLayer.isVisible ? page.strokes : [],
             strokesBelow: page.visibleStrokesBelow, strokesAbove: page.visibleStrokesAbove,
@@ -142,6 +142,10 @@ struct DocumentView: View {
       moveDown: {
         if document.movePage(from: current, to: current + 1) { currentIndex = current + 1 }
       },
+      paper: document.pages[current].background,
+      setPaper: { document.pages[current].setBackground($0) },
+      pageSize: document.pages[current].size,
+      setPageSize: { document.pages[current].setSize($0) },
       canDelete: document.pages.count > 1,
       canMoveUp: current > 0,
       canMoveDown: current < document.pages.count - 1
@@ -173,6 +177,8 @@ struct DocumentView: View {
 struct PageView: View {
   /// The page size.
   let size: PageSize
+  /// The paper.
+  var background: PageBackground = .plain
   /// The zoom factor, 1 being 100 %.
   var zoom: Double = 1
   /// The finished strokes to draw.
@@ -196,13 +202,19 @@ struct PageView: View {
 
   var body: some View {
     Rectangle()
-      // Paper stays white in dark mode, as on printed pages; night mode is task 6.4.
-      .fill(.white)
+      // Paper keeps its color in dark mode, as on printed pages; night mode is task 6.4.
+      // The input view draws the pattern; this fill gives the page its shadow.
+      .fill(
+        Color(
+          .sRGB, red: background.paperColor[0], green: background.paperColor[1],
+          blue: background.paperColor[2], opacity: background.paperColor[3])
+      )
       .frame(width: size.width * zoom, height: size.height * zoom)
       .shadow(color: .black.opacity(0.2), radius: 3, y: 1)
       .overlay {
         StrokeInput(
-          pageSize: CGSize(width: size.width, height: size.height), strokes: strokes,
+          pageSize: CGSize(width: size.width, height: size.height), background: background,
+          strokes: strokes,
           strokesBelow: strokesBelow, strokesAbove: strokesAbove,
           tool: tool, onSample: onSample, onStroke: onStroke, onErase: onErase,
           onEraseStart: onEraseStart, onEraseEnd: onEraseEnd)
@@ -243,6 +255,10 @@ struct PageActions {
   var delete: () -> Void
   var moveUp: () -> Void
   var moveDown: () -> Void
+  var paper: PageBackground
+  var setPaper: (PageBackground) -> Void
+  var pageSize: PageSize
+  var setPageSize: (PageSize) -> Void
   var canDelete: Bool
   var canMoveUp: Bool
   var canMoveDown: Bool
