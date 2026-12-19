@@ -51,6 +51,10 @@ struct StrokeInput: NSViewRepresentable {
   var pageSize: CGSize
   /// The finished strokes of the page, drawn under the one in progress.
   var strokes: [Stroke] = []
+  /// The strokes of the visible layers below the active one, drawn under `strokes`.
+  var strokesBelow: [Stroke] = []
+  /// The strokes of the visible layers above the active one, drawn over `strokes`.
+  var strokesAbove: [Stroke] = []
   /// The selected tool. The eraser end of a tablet pen erases whatever tool is selected.
   var tool: DrawingTool = .pen
   /// Called for every sample of the stroke being drawn.
@@ -68,6 +72,8 @@ struct StrokeInput: NSViewRepresentable {
     let view = StrokeInputView()
     view.pageSize = pageSize
     view.strokes = strokes
+    view.strokesBelow = strokesBelow
+    view.strokesAbove = strokesAbove
     view.tool = tool
     view.onSample = onSample
     view.onStroke = onStroke
@@ -80,6 +86,8 @@ struct StrokeInput: NSViewRepresentable {
   func updateNSView(_ view: StrokeInputView, context: Context) {
     view.pageSize = pageSize
     view.strokes = strokes
+    view.strokesBelow = strokesBelow
+    view.strokesAbove = strokesAbove
     view.tool = tool
     view.onSample = onSample
     view.onStroke = onStroke
@@ -98,6 +106,18 @@ final class StrokeInputView: NSView {
   var strokes: [Stroke] = [] {
     didSet {
       if strokes != oldValue { needsDisplay = true }
+    }
+  }
+  /// The strokes of the visible layers below the active one; they cannot be erased.
+  var strokesBelow: [Stroke] = [] {
+    didSet {
+      if strokesBelow != oldValue { needsDisplay = true }
+    }
+  }
+  /// The strokes of the visible layers above the active one; they cannot be erased.
+  var strokesAbove: [Stroke] = [] {
+    didSet {
+      if strokesAbove != oldValue { needsDisplay = true }
     }
   }
   /// The page size, in points. Setting it keeps the bounds on the page, so a zoomed frame
@@ -199,7 +219,9 @@ final class StrokeInputView: NSView {
 
   override func draw(_ dirtyRect: NSRect) {
     guard let context = NSGraphicsContext.current?.cgContext else { return }
+    StrokeRenderer.draw(strokesBelow, pen: pen, in: context, dirtyRect: dirtyRect)
     StrokeRenderer.draw(strokes, pen: pen, in: context, dirtyRect: dirtyRect)
+    StrokeRenderer.draw(strokesAbove, pen: pen, in: context, dirtyRect: dirtyRect)
     if let stroke {
       StrokeRenderer.draw([stroke], pen: pen, in: context, dirtyRect: dirtyRect)
     }
