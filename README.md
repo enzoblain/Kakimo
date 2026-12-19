@@ -10,14 +10,15 @@
 
 ## Features
 
-What works now, on a single page:
+What works now:
 
 - **Writing**: a pressure-sensitive pen, from a tablet pen, a mouse or a Force Touch trackpad; strokes are smoothed and widened by pressure as you draw.
 - **Erasing**: a partial eraser that cuts strokes where it passes, and a stroke eraser that removes whole strokes, both in the toolbar; flipping a stylus to its eraser end erases without changing tools.
 - **Undo and redo**: unlimited, for strokes and erasures, with ⌘Z and ⇧⌘Z.
+- **Pages**: the Page menu adds a page at the end (⇧⌘N), duplicates, deletes or moves the current page (⌥⌘↑ and ⌥⌘↓); every page operation can be undone.
 - **Zoom and scroll**: pinch on a trackpad, scroll with the trackpad or mouse, and use the View menu's Zoom In (⌘+), Zoom Out (⌘-), Actual Size (⌘0) and Zoom to Fit (⌘9), from 25 % to 400 %.
 
-Planned, in order (see the [roadmap](docs/roadmap.md)): pages with paper backgrounds and layers, saving and autosave, PDF annotation and export, selection, shapes and geometry tools (set square, compass, grid snapping), text, images and LaTeX, display modes and presentation, customizable toolbars and shortcuts.
+Planned, in order (see the [roadmap](docs/roadmap.md)): paper backgrounds and layers, saving and autosave, PDF annotation and export, selection, shapes and geometry tools (set square, compass, grid snapping), text, images and LaTeX, display modes and presentation, customizable toolbars and shortcuts.
 
 ## Install
 

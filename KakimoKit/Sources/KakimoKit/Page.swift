@@ -11,7 +11,7 @@ import Observation
 /// The page is observable: undo and redo change `strokes` outside any view event, and SwiftUI
 /// only redraws the canvas if it can see that change.
 @MainActor @Observable
-public final class Page {
+public final class Page: Identifiable {
   /// The strokes, in drawing order.
   public private(set) var strokes: [Stroke]
 

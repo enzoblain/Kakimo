@@ -6,8 +6,10 @@ struct DocumentView: View {
   /// The margin around the page, in points.
   private let margin: CGFloat = 24
 
-  /// The page's strokes and their undo history.
-  @State private var page = Page()
+  /// The pages and their undo history.
+  @State private var document = Document()
+  /// The page the page commands act on: the last one drawn on or added.
+  @State private var currentIndex = 0
   /// The window's undo manager, which the Edit menu's Undo and Redo drive.
   @Environment(\.undoManager) private var undoManager
   /// The selected tool.
@@ -23,7 +25,11 @@ struct DocumentView: View {
   /// The scroll offset and visible size, tracked for anchored zooming.
   @State private var viewport = Viewport()
 
-  private let pageSize = PageSize.a4
+  /// The page the page commands act on, kept in range after deletions and undo.
+  private var current: Int { min(currentIndex, document.pages.count - 1) }
+
+  /// The size zoom-to-fit measures: the current page's.
+  private var pageSize: PageSize { document.pages[current].size }
 
   private struct Viewport: Equatable {
     var offset: CGPoint = .zero
@@ -32,11 +38,25 @@ struct DocumentView: View {
 
   var body: some View {
     ScrollView([.horizontal, .vertical]) {
-      PageView(
-        size: pageSize, zoom: zoom, strokes: page.strokes, tool: tool, onSample: recordSample,
-        onStroke: { page.add($0) }, onEraseStart: { page.beginErasure() },
-        onErase: { page.erase(leaving: $0) }, onEraseEnd: { page.endErasure() }
-      )
+      VStack(spacing: margin) {
+        ForEach(Array(document.pages.enumerated()), id: \.element.id) { index, page in
+          PageView(
+            size: page.size, zoom: zoom, strokes: page.strokes, tool: tool,
+            onSample: { sample in
+              if index != currentIndex { currentIndex = index }
+              recordSample(sample)
+            },
+            onStroke: { page.add($0) }, onEraseStart: { page.beginErasure() },
+            onErase: { page.erase(leaving: $0) }, onEraseEnd: { page.endErasure() }
+          )
+          .overlay(alignment: .bottom) {
+            Text("\(index + 1)")
+              .font(.caption).foregroundStyle(.secondary)
+              .offset(y: 18)
+              .accessibilityHidden(true)
+          }
+        }
+      }
       .padding(margin)
       // At least the viewport, so a page smaller than the window stays centered.
       .frame(
@@ -79,15 +99,39 @@ struct DocumentView: View {
         fit: { setZoom(Zoom.fit(page: pageSize, in: viewport.size, margin: margin)) }
       )
     )
-    .onAppear { page.undoManager = undoManager }
-    .onChange(of: undoManager) { page.undoManager = undoManager }
+    .focusedSceneValue(\.pageActions, pageActions)
+    .onAppear { document.undoManager = undoManager }
+    .onChange(of: undoManager) { document.undoManager = undoManager }
     .background(Color(nsColor: .underPageBackgroundColor))
     #if DEBUG
       .overlay(alignment: .topTrailing) {
-        InputDebugOverlay(sample: lastSample, strokeCount: page.strokes.count)
+        InputDebugOverlay(sample: lastSample, strokeCount: document.pages[current].strokes.count)
         .padding(margin)
       }
     #endif
+  }
+
+  /// The Page menu's commands, acting on the current page.
+  private var pageActions: PageActions {
+    PageActions(
+      add: {
+        document.addPage()
+        currentIndex = document.pages.count - 1
+      },
+      duplicate: {
+        if document.duplicatePage(at: current) != nil { currentIndex = current + 1 }
+      },
+      delete: { document.deletePage(at: current) },
+      moveUp: {
+        if document.movePage(from: current, to: current - 1) { currentIndex = current - 1 }
+      },
+      moveDown: {
+        if document.movePage(from: current, to: current + 1) { currentIndex = current + 1 }
+      },
+      canDelete: document.pages.count > 1,
+      canMoveUp: current > 0,
+      canMoveDown: current < document.pages.count - 1
+    )
   }
 
   /// Sets the zoom and scrolls so the point under `anchor` (the viewport center by default)
@@ -170,5 +214,29 @@ extension FocusedValues {
   var zoomActions: ZoomActions? {
     get { self[ZoomActionsKey.self] }
     set { self[ZoomActionsKey.self] = newValue }
+  }
+}
+
+/// The page commands of the focused document window, called by the Page menu.
+struct PageActions {
+  var add: () -> Void
+  var duplicate: () -> Void
+  var delete: () -> Void
+  var moveUp: () -> Void
+  var moveDown: () -> Void
+  var canDelete: Bool
+  var canMoveUp: Bool
+  var canMoveDown: Bool
+}
+
+private struct PageActionsKey: FocusedValueKey {
+  typealias Value = PageActions
+}
+
+extension FocusedValues {
+  /// The focused window's page commands, `nil` when no document is focused.
+  var pageActions: PageActions? {
+    get { self[PageActionsKey.self] }
+    set { self[PageActionsKey.self] = newValue }
   }
 }
