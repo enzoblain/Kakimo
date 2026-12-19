@@ -15,6 +15,7 @@ What works now, on a single page:
 - **Writing**: a pressure-sensitive pen, from a tablet pen, a mouse or a Force Touch trackpad; strokes are smoothed and widened by pressure as you draw.
 - **Erasing**: a partial eraser that cuts strokes where it passes, and a stroke eraser that removes whole strokes, both in the toolbar; flipping a stylus to its eraser end erases without changing tools.
 - **Stroke styles**: each stroke keeps its own color (a palette or any custom color), opacity, width, line style (solid, dashed, dotted, dash-dot) and fill, set from the toolbar's Style popover; the Default Tool button returns to thin black ink.
+- **Shapes**: the toolbar's Shapes menu draws a line, rectangle, ellipse, arrow, double arrow or axes by dragging, and a spline through clicked points (double click ends it); Shape Recognition draws freehand and, when the pen lifts, replaces a stroke that resembles a line, rectangle or ellipse with the clean shape. Shapes are ordinary vector strokes.
 - **Highlighter and whiteout**: a translucent marker that leaves the ink underneath visible, and opaque white strokes that hide it.
 - **Laser pointer**: a dot with a fading trail that points at the page without drawing on it.
 - **Undo and redo**: unlimited, for strokes and erasures, with ⌘Z and ⇧⌘Z.

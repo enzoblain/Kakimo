@@ -6,6 +6,11 @@ public struct Stroke: Hashable, Sendable, Codable {
   /// The style the stroke is drawn with: color, width, dashes, fill and kind.
   public var pen: Pen
 
+  /// Whether the renderer joins the points with straight segments instead of smoothing a
+  /// curve through them. Shapes set it: their vertices are corners, which smoothing would
+  /// round and overshoot.
+  public var isPolyline: Bool
+
   /// The points, in the order they were drawn. Their times never decrease.
   public private(set) var points: [StrokePoint]
 
@@ -16,13 +21,28 @@ public struct Stroke: Hashable, Sendable, Codable {
   /// - Parameters:
   ///   - points: The points, in the order they were drawn.
   ///   - pen: The style of the stroke. Defaults to ``Pen/standard``.
-  public init(points: [StrokePoint] = [], pen: Pen = .standard) {
+  ///   - isPolyline: Whether to draw straight segments between the points. Defaults to `false`.
+  public init(points: [StrokePoint] = [], pen: Pen = .standard, isPolyline: Bool = false) {
     self.pen = pen
+    self.isPolyline = isPolyline
     self.points = []
     self.points.reserveCapacity(points.count)
     for point in points {
       append(point)
     }
+  }
+
+  private enum CodingKeys: String, CodingKey {
+    case pen, points, isPolyline
+  }
+
+  /// Decodes a stroke; files saved before shapes existed have no `isPolyline` and decode as
+  /// freehand.
+  public init(from decoder: Decoder) throws {
+    let container = try decoder.container(keyedBy: CodingKeys.self)
+    pen = try container.decode(Pen.self, forKey: .pen)
+    points = try container.decode([StrokePoint].self, forKey: .points)
+    isPolyline = try container.decodeIfPresent(Bool.self, forKey: .isPolyline) ?? false
   }
 
   /// Whether the stroke has no point yet.

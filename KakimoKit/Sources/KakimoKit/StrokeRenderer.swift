@@ -165,8 +165,8 @@ public enum StrokeRenderer {
         let t = Double(step) / Double(steps)
         samples.append(
           Sample(
-            x: catmullRom(p0.x, p1.x, p2.x, p3.x, t),
-            y: catmullRom(p0.y, p1.y, p2.y, p3.y, t),
+            x: stroke.isPolyline ? p1.x + (p2.x - p1.x) * t : catmullRom(p0.x, p1.x, p2.x, p3.x, t),
+            y: stroke.isPolyline ? p1.y + (p2.y - p1.y) * t : catmullRom(p0.y, p1.y, p2.y, p3.y, t),
             radius: radii[i] + (radii[i + 1] - radii[i]) * t))
       }
     }

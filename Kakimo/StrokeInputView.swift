@@ -26,11 +26,18 @@ enum DrawingTool: Hashable {
   case whiteout
   /// Shows a fading trail under the tip without drawing anything on the page.
   case laser
+  /// Draws a geometric shape between the press point and the release point.
+  case shape(ShapeKind)
+  /// Draws a smooth curve through the points clicked one by one; a double click ends it.
+  case spline
+  /// Draws like the pen, then replaces the stroke with the line, rectangle or ellipse it
+  /// resembles when the pen lifts, if any.
+  case recognizer
 
   /// The eraser mode of this tool, or `nil` if it is not an eraser.
   var eraserMode: Eraser.Mode? {
     switch self {
-    case .pen, .highlighter, .whiteout, .laser: nil
+    case .pen, .highlighter, .whiteout, .laser, .shape, .spline, .recognizer: nil
     case .partialEraser: .partial
     case .strokeEraser: .stroke
     }
@@ -41,8 +48,17 @@ extension DrawingTool {
   /// Whether the tool leaves strokes on the page.
   var drawsStrokes: Bool {
     switch self {
-    case .pen, .highlighter, .whiteout: true
+    case .pen, .highlighter, .whiteout, .shape, .spline, .recognizer: true
     case .partialEraser, .strokeEraser, .laser: false
+    }
+  }
+
+  /// The tool whose style this tool uses: every shape tool and the recognizer draw with the
+  /// pen's style, so a color picked for one carries over to the others.
+  var styleTool: DrawingTool {
+    switch self {
+    case .shape, .spline, .recognizer: .pen
+    default: self
     }
   }
 }
@@ -136,9 +152,23 @@ final class StrokeInputView: NSView {
   /// Called when an eraser gesture ends.
   var onEraseEnd: () -> Void = {}
   /// The selected tool.
-  var tool: DrawingTool = .pen
+  var tool: DrawingTool = .pen {
+    didSet {
+      // Control points of an unfinished spline make no sense for another tool.
+      if tool != oldValue, !splineControls.isEmpty {
+        splineControls = []
+        stroke = nil
+        needsDisplay = true
+      }
+    }
+  }
   /// The style given to each new stroke.
   var pen: Pen = .standard
+
+  /// Where the drag of a shape tool started, `nil` outside a shape gesture.
+  private var shapeAnchor: StrokePoint?
+  /// The control points of the spline being placed.
+  private var splineControls: [StrokePoint] = []
 
   /// The laser pointer's trail, which is never saved.
   private var laser = LaserPointer()
@@ -210,10 +240,49 @@ final class StrokeInputView: NSView {
       pointLaser(at: convert(event.locationInWindow, from: nil))
       return
     }
+    if case .shape = tool {
+      strokeStart = event.timestamp
+      shapeAnchor = shapePoint(event)
+      return
+    }
+    if tool == .spline {
+      if splineControls.isEmpty { strokeStart = event.timestamp }
+      splineControls.append(shapePoint(event))
+      if event.clickCount >= 2 {
+        finishSpline()
+      } else {
+        stroke = ShapeBuilder.spline(through: splineControls, pen: pen)
+        needsDisplay = true
+      }
+      return
+    }
     stroke = Stroke(pen: pen)
     strokeStart = event.timestamp
     trackpadPressure = nil
     add(event)
+  }
+
+  /// The event's position and time as a point with full pressure, for shape tools.
+  private func shapePoint(_ event: NSEvent) -> StrokePoint {
+    let location = convert(event.locationInWindow, from: nil)
+    return StrokePoint(x: location.x, y: location.y, time: event.timestamp - strokeStart)
+  }
+
+  /// Commits the spline being placed, if it has two distinct points.
+  private func finishSpline() {
+    if let finished = ShapeBuilder.spline(through: splineControls, pen: pen) {
+      commit(finished)
+    }
+    splineControls = []
+    stroke = nil
+    needsDisplay = true
+  }
+
+  /// Adds a finished stroke to the page; until the owner's update lands it stays drawn here
+  /// so the ink never blinks.
+  private func commit(_ finished: Stroke) {
+    strokes.append(finished)
+    onStroke(finished)
   }
 
   override func mouseDragged(with event: NSEvent) {
@@ -227,6 +296,12 @@ final class StrokeInputView: NSView {
       pointLaser(at: convert(event.locationInWindow, from: nil))
       return
     }
+    if let anchor = shapeAnchor, case .shape(let kind) = tool {
+      stroke = ShapeBuilder.stroke(kind, from: anchor, to: shapePoint(event), pen: pen)
+      needsDisplay = true
+      return
+    }
+    if tool == .spline { return }
     add(event)
   }
 
@@ -246,15 +321,24 @@ final class StrokeInputView: NSView {
       return
     }
     if tool == .laser { return }
+    if tool == .spline { return }
+    if shapeAnchor != nil {
+      shapeAnchor = nil
+      if let finished = stroke { commit(finished) }
+      stroke = nil
+      needsDisplay = true
+      return
+    }
     // The release event is not added: a pen reports zero pressure as it lifts, which would
     // end every stroke on a hairline.
-    if let finished = stroke, !finished.isEmpty {
-      // The finished stroke joins `strokes` through the owner; until that update lands it
-      // stays drawn here so the ink never blinks.
-      strokes.append(finished)
-      onStroke(finished)
+    if var finished = stroke, !finished.isEmpty {
+      if tool == .recognizer, let clean = ShapeRecognizer.recognize(finished) {
+        finished = clean.stroke
+      }
+      commit(finished)
     }
     stroke = nil
+    needsDisplay = true
   }
 
   override func pressureChange(with event: NSEvent) {
