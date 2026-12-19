@@ -1,4 +1,5 @@
 import Foundation
+import Observation
 
 /// The strokes of one page, with unlimited undo and redo.
 ///
@@ -6,17 +7,20 @@ import Foundation
 /// redo are exact whatever the edit was (a stroke, a partial erasure that split several strokes,
 /// a whole-stroke erasure). Strokes are value types with copy-on-write storage, so a snapshot
 /// shares memory with the page until the edit actually changes a stroke.
-@MainActor
+///
+/// The page is observable: undo and redo change `strokes` outside any view event, and SwiftUI
+/// only redraws the canvas if it can see that change.
+@MainActor @Observable
 public final class Page {
   /// The strokes, in drawing order.
   public private(set) var strokes: [Stroke]
 
   /// Where edits are recorded. The window's manager makes ⌘Z and ⇧⌘Z work through the Edit
   /// menu; with `nil`, edits apply but cannot be undone.
-  public var undoManager: UndoManager?
+  @ObservationIgnored public var undoManager: UndoManager?
 
   /// The strokes as they were when the open erasure gesture started, `nil` between gestures.
-  private var erasureStart: [Stroke]?
+  @ObservationIgnored private var erasureStart: [Stroke]?
 
   /// Creates a page.
   ///

@@ -1,7 +1,13 @@
 import Foundation
+import Observation
 import Testing
 
 @testable import KakimoKit
+
+/// Counts observation callbacks, which run in a `@Sendable` closure.
+private final class Changes: @unchecked Sendable {
+  var count = 0
+}
 
 @MainActor
 struct PageTests {
@@ -94,5 +100,18 @@ struct PageTests {
     page.add(stroke(1))
     page.erase(leaving: [])
     #expect(page.strokes.isEmpty)
+  }
+
+  @Test func undoNotifiesObservers() {
+    let (page, manager) = makePage()
+    step(manager) { page.add(stroke(1)) }
+    let changes = Changes()
+    withObservationTracking {
+      _ = page.strokes
+    } onChange: {
+      changes.count += 1
+    }
+    manager.undo()
+    #expect(changes.count == 1)
   }
 }
