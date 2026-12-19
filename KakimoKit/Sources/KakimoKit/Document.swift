@@ -63,7 +63,8 @@ public final class Document {
     guard pages.indices.contains(index) else { return nil }
     let source = pages[index]
     let copy = Page(
-      size: source.size, layers: source.layers, activeLayerID: source.activeLayerID,
+      size: source.size, background: source.background, layers: source.layers,
+      activeLayerID: source.activeLayerID,
       undoManager: undoManager)
     var new = pages
     new.insert(copy, at: index + 1)

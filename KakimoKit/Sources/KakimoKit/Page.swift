@@ -21,7 +21,10 @@ public final class Page: Identifiable {
   public private(set) var activeLayerID: Layer.ID
 
   /// The page size.
-  public var size: PageSize
+  public private(set) var size: PageSize
+
+  /// The paper: its color and printed pattern.
+  public private(set) var background: PageBackground
 
   /// Where edits are recorded. The window's manager makes ⌘Z and ⇧⌘Z work through the Edit
   /// menu; with `nil`, edits apply but cannot be undone.
@@ -34,27 +37,34 @@ public final class Page: Identifiable {
   ///
   /// - Parameters:
   ///   - size: The page size.
+  ///   - background: The paper. Defaults to plain white.
   ///   - strokes: The strokes already on the page, in drawing order.
   ///   - undoManager: Where edits are recorded for undo.
   public convenience init(
-    size: PageSize = .a4, strokes: [Stroke] = [], undoManager: UndoManager? = nil
+    size: PageSize = .a4, background: PageBackground = .plain, strokes: [Stroke] = [],
+    undoManager: UndoManager? = nil
   ) {
-    self.init(size: size, layers: [Layer(strokes: strokes)], undoManager: undoManager)
+    self.init(
+      size: size, background: background, layers: [Layer(strokes: strokes)],
+      undoManager: undoManager)
   }
 
   /// Creates a page from layers.
   ///
   /// - Parameters:
   ///   - size: The page size.
+  ///   - background: The paper.
   ///   - layers: The layers from bottom to top; a page given none gets one empty layer.
   ///   - activeLayerID: The active layer; the top layer if it is `nil` or not among `layers`.
   ///   - undoManager: Where edits are recorded for undo.
   public init(
-    size: PageSize = .a4, layers: [Layer], activeLayerID: Layer.ID? = nil,
+    size: PageSize = .a4, background: PageBackground = .plain, layers: [Layer],
+    activeLayerID: Layer.ID? = nil,
     undoManager: UndoManager? = nil
   ) {
     let layers = layers.isEmpty ? [Layer()] : layers
     self.size = size
+    self.background = background
     self.layers = layers
     self.activeLayerID =
       layers.first { $0.id == activeLayerID }?.id ?? layers[layers.count - 1].id
@@ -85,6 +95,45 @@ public final class Page: Identifiable {
   /// The strokes to draw, bottom layer first: those of the visible layers only.
   public var visibleStrokes: [Stroke] {
     layers.filter(\.isVisible).flatMap(\.strokes)
+  }
+
+  // MARK: Page settings
+
+  /// Changes the paper, as one undo step. The strokes are untouched.
+  ///
+  /// - Parameter new: The new background.
+  public func setBackground(_ new: PageBackground) {
+    guard new != background else { return }
+    let old = background
+    background = new
+    recordSetting(old: old, new: new, actionName: "Change Paper") { $0.background = $1 }
+  }
+
+  /// Resizes the page, as one undo step. The strokes keep their coordinates.
+  ///
+  /// - Parameter new: The new page size.
+  public func setSize(_ new: PageSize) {
+    guard new != size else { return }
+    let old = size
+    size = new
+    recordSetting(old: old, new: new, actionName: "Change Page Size") { $0.size = $1 }
+  }
+
+  /// Registers the undo that restores a page setting; running it registers the redo.
+  private func recordSetting<Value>(
+    old: Value, new: Value, actionName: String,
+    apply: @escaping (Page, Value) -> Void
+  ) {
+    guard let undoManager else { return }
+    undoManager.registerUndo(withTarget: self) { page in
+      MainActor.assumeIsolated {
+        apply(page, old)
+        page.recordSetting(old: new, new: old, actionName: actionName, apply: apply)
+      }
+    }
+    if !undoManager.isUndoing && !undoManager.isRedoing {
+      undoManager.setActionName(actionName)
+    }
   }
 
   // MARK: Strokes
