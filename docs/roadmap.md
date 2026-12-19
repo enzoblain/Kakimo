@@ -27,7 +27,7 @@ Feature branch: `feature/drawing-engine`.
 | 1.2 | Stroke model and tablet input: points with pressure, tilt and time, from `NSEvent` (hard) | 1.1 | `feat/drawing-engine-input` | `KakimoKit/Sources/.../Stroke*`, drawing view | Unit tests cover the stroke model; a debug overlay shows pressure from a tablet or trackpad force | ✅ |
 | 1.3 | Pen rendering with pressure width and smoothing, Core Graphics, on one page | 1.2 | `feat/drawing-engine-pen` | renderer, drawing view | Strokes render while drawing and after; a test draws a fixed stroke into an image and compares it to a reference; frame time is logged under 8 ms on a 500-stroke page | ✅ |
 | 1.4 | Erasers: partial (splits strokes) and whole stroke | 1.3 | `feat/drawing-engine-eraser` | `KakimoKit` geometry, tools | Unit tests split and remove strokes correctly; both erasers work in the app, including the stylus eraser tip | ✅ |
-| 1.5 | Unlimited undo and redo through `UndoManager` | 1.3 | `feat/drawing-engine-undo` | `KakimoKit` commands, document | ⌘Z and ⇧⌘Z undo and redo strokes and erasures; unit tests on the command stack | ⬜ |
+| 1.5 | Unlimited undo and redo through `UndoManager` | 1.3 | `feat/drawing-engine-undo` | `KakimoKit` commands, document | ⌘Z and ⇧⌘Z undo and redo strokes and erasures; unit tests on the command stack | 🔄 |
 | 1.6 | Zoom and scroll: pinch, trackpad, ⌘+ and ⌘-, zoom to fit | 1.3 | `feat/drawing-engine-zoom` | drawing view | Strokes stay sharp at 400 %; pinch and menu zoom center correctly; ink latency unchanged | ⬜ |
 
 ## M2 — Document model
