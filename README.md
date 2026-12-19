@@ -47,4 +47,4 @@ Kakimo's feature set is inspired by [Xournal++](https://github.com/xournalpp/xou
 
 ## License
 
-To be decided.
+Kakimo is free software, released under the [GNU General Public License v3.0](LICENSE).
