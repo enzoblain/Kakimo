@@ -20,6 +20,7 @@ Not released yet. Kakimo will require macOS 26 or later and ship as a signed and
 
 - **App** (`Kakimo.xcodeproj`): SwiftUI, with AppKit for the drawing view and tablet events; documents are `NSDocument`s (autosave, versions, crash recovery).
 - **KakimoKit** (`KakimoKit/`): a Swift package with the document model and the drawing engine, independent of the UI.
+- **Input**: the page's AppKit view turns `NSEvent`s from a tablet pen, a mouse or a Force Touch trackpad into `KakimoKit` strokes, whose points keep position, pressure, tilt and time; the renderer draws them later with the tool's width and smoothing. Debug builds show the latest sample in an overlay.
 - **PDF**: PDFKit for rendering, outline, links, search and text selection; annotations live in Kakimo's layers and are flattened on export.
 - **File format**: an open, documented package format (to be described in `docs/file-format.md`).
 

@@ -6,20 +6,42 @@ struct DocumentView: View {
   /// The margin around the page, in points.
   private let margin: CGFloat = 24
 
+  /// The strokes drawn on the page, in drawing order.
+  @State private var strokes: [Stroke] = []
+  /// The latest input sample, shown by the debug overlay.
+  @State private var lastSample: InputSample?
+
   var body: some View {
     ScrollView([.horizontal, .vertical]) {
-      PageView(size: .a4)
+      PageView(size: .a4, onSample: recordSample) { strokes.append($0) }
         .padding(margin)
     }
     .defaultScrollAnchor(.top)
     .background(Color(nsColor: .underPageBackgroundColor))
+    #if DEBUG
+      .overlay(alignment: .topTrailing) {
+        InputDebugOverlay(sample: lastSample, strokeCount: strokes.count)
+        .padding(margin)
+      }
+    #endif
+  }
+
+  private func recordSample(_ sample: InputSample) {
+    // Only the debug overlay reads samples: release builds skip the per-event view update.
+    #if DEBUG
+      lastSample = sample
+    #endif
   }
 }
 
-/// One blank page, drawn at 100 % zoom.
+/// One page, drawn at 100 % zoom, that takes pen, mouse and trackpad input.
 struct PageView: View {
   /// The page size.
   let size: PageSize
+  /// Called for every input sample of the stroke being drawn.
+  var onSample: (InputSample) -> Void = { _ in }
+  /// Called with each finished stroke.
+  var onStroke: (Stroke) -> Void = { _ in }
 
   var body: some View {
     Rectangle()
@@ -27,7 +49,11 @@ struct PageView: View {
       .fill(.white)
       .frame(width: size.width, height: size.height)
       .shadow(color: .black.opacity(0.2), radius: 3, y: 1)
-      .accessibilityLabel("Blank page")
+      .overlay {
+        StrokeInput(onSample: onSample, onStroke: onStroke)
+      }
+      .accessibilityElement(children: .ignore)
+      .accessibilityLabel("Page")
   }
 }
 
