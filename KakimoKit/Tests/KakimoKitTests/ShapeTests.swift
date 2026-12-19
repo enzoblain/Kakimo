@@ -151,3 +151,87 @@ struct ShapeRecognizerTests {
     #expect(ShapeRecognizer.recognize(drawn(arc, wobble: 0)) == nil)
   }
 }
+
+/// Strokes stored as JSON in `Resources/Strokes`, with the irregular timing, pressure and
+/// drift of a hand rather than a clean formula. They can be replaced by captures from the
+/// app's input view without changing the tests.
+struct RecordedStrokeTests {
+  private func recorded(_ name: String) throws -> Stroke {
+    let url = try #require(
+      Bundle.module.url(
+        forResource: name, withExtension: "json", subdirectory: "Resources/Strokes"))
+    return try JSONDecoder().decode(Stroke.self, from: Data(contentsOf: url))
+  }
+
+  @Test func recordedLineIsRecognized() throws {
+    let result = try #require(ShapeRecognizer.recognize(recorded("line")))
+    #expect(result.shape == .line)
+  }
+
+  @Test func recordedRectangleIsRecognized() throws {
+    let result = try #require(ShapeRecognizer.recognize(recorded("rectangle")))
+    #expect(result.shape == .rectangle)
+    #expect(result.stroke.isPolyline)
+  }
+
+  @Test func recordedEllipseIsRecognized() throws {
+    let result = try #require(ShapeRecognizer.recognize(recorded("ellipse")))
+    #expect(result.shape == .ellipse)
+  }
+
+  @Test func recordedScribbleIsLeftAlone() throws {
+    #expect(ShapeRecognizer.recognize(try recorded("scribble")) == nil)
+  }
+
+  @Test func oldFilesWithoutPolylineFlagDecodeAsFreehand() throws {
+    let stroke = try recorded("line")
+    #expect(!stroke.isPolyline)
+  }
+}
+
+struct ShapeRenderingTests {
+  private func render(_ stroke: Stroke) throws -> (width: Int, pixels: [UInt8]) {
+    let image = try StrokeRendererTests.render([stroke])
+    return (image.width, StrokeRendererTests.pixels(of: image))
+  }
+
+  /// Whether any pixel inside the box is clearly inked (the page is white).
+  private func hasInk(
+    _ page: (width: Int, pixels: [UInt8]), x: ClosedRange<Int>, y: ClosedRange<Int>
+  ) -> Bool {
+    let scale = 2
+    for py in (y.lowerBound * scale)...(y.upperBound * scale) {
+      for px in (x.lowerBound * scale)...(x.upperBound * scale)
+      where page.pixels[(py * page.width + px) * 4] < 128 {
+        return true
+      }
+    }
+    return false
+  }
+
+  @Test func rectangleKeepsItsCornersSharp() throws {
+    let stroke = try #require(
+      ShapeBuilder.stroke(
+        .rectangle, from: StrokePoint(x: 40, y: 30), to: StrokePoint(x: 140, y: 70),
+        pen: Pen(width: 2)))
+    let page = try render(stroke)
+    #expect(hasInk(page, x: 139...141, y: 29...31), "corner is drawn")
+    #expect(!hasInk(page, x: 145...199, y: 0...99), "nothing overshoots the right side")
+    #expect(!hasInk(page, x: 0...199, y: 0...26), "nothing overshoots the top")
+    #expect(!hasInk(page, x: 0...199, y: 74...99), "nothing overshoots the bottom")
+    #expect(!hasInk(page, x: 60...120, y: 40...60), "the inside stays empty")
+  }
+
+  @Test func arrowStaysInsideItsVertices() throws {
+    let stroke = try #require(
+      ShapeBuilder.stroke(
+        .arrow, from: StrokePoint(x: 20, y: 50), to: StrokePoint(x: 180, y: 50),
+        pen: Pen(width: 2)))
+    let page = try render(stroke)
+    #expect(hasInk(page, x: 168...172, y: 44...46), "upper barb is straight and drawn")
+    #expect(hasInk(page, x: 168...172, y: 54...56), "lower barb is straight and drawn")
+    #expect(!hasInk(page, x: 184...199, y: 0...99), "nothing passes the tip")
+    #expect(!hasInk(page, x: 0...199, y: 0...39), "barbs do not curve outward")
+    #expect(!hasInk(page, x: 0...199, y: 61...99), "barbs do not curve outward")
+  }
+}

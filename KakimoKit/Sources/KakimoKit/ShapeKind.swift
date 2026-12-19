@@ -152,6 +152,6 @@ public enum ShapeBuilder {
       StrokePoint(
         x: vertex.x, y: vertex.y, time: start.time + duration * Double(index) / Double(count))
     }
-    return Stroke(points: points, pen: pen)
+    return Stroke(points: points, pen: pen, isPolyline: true)
   }
 }
