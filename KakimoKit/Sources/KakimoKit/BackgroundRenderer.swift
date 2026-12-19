@@ -137,19 +137,21 @@ public enum BackgroundRenderer {
         context.addLine(to: CGPoint(x: x, y: size.height))
       }
     }
-    // Diagonals at ±30° (slope 1/√3) are `spacing` apart measured vertically.
+    // Diagonals at ±30° (slope 1/√3) start `spacing` apart on the left edge, both families from
+    // the same offsets, so that they meet the vertical lines at shared points whatever the
+    // page width.
     let slope = 1 / 3.0.squareRoot()
     let rise = size.width * slope
-    // A line y = y0 + slope * x for y0 across the range that crosses the area.
+    // Offsets wide enough for a line of either family to cross the area.
     let firstOffset = Int(((area.minY - rise) / spacing).rounded(.down))
-    let lastOffset = Int((area.maxY / spacing).rounded(.up))
+    let lastOffset = Int(((area.maxY + rise) / spacing).rounded(.up))
     guard firstOffset <= lastOffset else { return }
     for offset in firstOffset...lastOffset {
       let y0 = Double(offset) * spacing
       context.move(to: CGPoint(x: 0, y: y0))
       context.addLine(to: CGPoint(x: size.width, y: y0 + rise))
-      context.move(to: CGPoint(x: 0, y: y0 + rise))
-      context.addLine(to: CGPoint(x: size.width, y: y0))
+      context.move(to: CGPoint(x: 0, y: y0))
+      context.addLine(to: CGPoint(x: size.width, y: y0 - rise))
     }
     context.strokePath()
   }
