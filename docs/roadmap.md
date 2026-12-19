@@ -1,0 +1,109 @@
+# Roadmap
+
+The task breakdown of Kakimo. Every agent picks a task here, works only on it in a session of its own, and updates its status in its own pull request.
+
+Last updated: 2026-12-19.
+
+Before each task, study how Xournal++ does it (see `CLAUDE.md`). Status: ⬜ to do, 🔄 in progress, ✅ done, ✂️ cut.
+
+## Milestones
+| # | Milestone | Done when | Status |
+|---|-----------|-----------|--------|
+| M1 | Drawing engine prototype | One page can be written on with a pressure-sensitive pen, erased, undone and zoomed, in the launched app | ⬜ |
+| M2 | Document model | Multi-page documents with backgrounds and layers save, reopen, autosave and recover after a crash | ⬜ |
+| M3 | PDF | A PDF opens, gets annotated, and exports to PDF, PNG and SVG; its outline, links, search and text selection work | ⬜ |
+| M4 | Selection, shapes and geometry | Strokes can be selected and transformed; shapes, stroke styles, set square, compass and grid snapping work | ⬜ |
+| M5 | Text, images and LaTeX | Text boxes, images, links, screenshots and LaTeX formulas can be placed, edited and exported | ⬜ |
+| M6 | Display | Thumbnails, page layouts, presentation, full screen, night mode and real-scale calibration work | ⬜ |
+| M7 | Customization and input | Toolbars, toolbox and shortcuts are customizable, plugins run, the app is in English and French, stylus and mouse buttons are mappable | ⬜ |
+| M8 | Command line and distribution | A signed, notarized release is built by CI and the bundled CLI exports documents | ⬜ |
+
+## M1 — Drawing engine prototype
+Feature branch: `feature/drawing-engine`.
+
+| # | Task | Depends on | Branch | Files | Done when | Status |
+|---|------|------------|--------|-------|-----------|--------|
+| 1.1 | Project skeleton: Xcode app, `KakimoKit` package, CI build and format (hard) | — | `chore/drawing-engine-skeleton` | `Kakimo.xcodeproj`, `Kakimo/`, `KakimoKit/`, `.github/workflows/ci.yml`, `.swift-format`, README | The four commands of `CLAUDE.md` pass locally and in CI with the guard step removed; the app launches an empty document window | ⬜ |
+| 1.2 | Stroke model and tablet input: points with pressure, tilt and time, from `NSEvent` (hard) | 1.1 | `feat/drawing-engine-input` | `KakimoKit/Sources/.../Stroke*`, drawing view | Unit tests cover the stroke model; a debug overlay shows pressure from a tablet or trackpad force | ⬜ |
+| 1.3 | Pen rendering with pressure width and smoothing, Core Graphics, on one page | 1.2 | `feat/drawing-engine-pen` | renderer, drawing view | Strokes render while drawing and after; a test draws a fixed stroke into an image and compares it to a reference; frame time is logged under 8 ms on a 500-stroke page | ⬜ |
+| 1.4 | Erasers: partial (splits strokes) and whole stroke | 1.3 | `feat/drawing-engine-eraser` | `KakimoKit` geometry, tools | Unit tests split and remove strokes correctly; both erasers work in the app, including the stylus eraser tip | ⬜ |
+| 1.5 | Unlimited undo and redo through `UndoManager` | 1.3 | `feat/drawing-engine-undo` | `KakimoKit` commands, document | ⌘Z and ⇧⌘Z undo and redo strokes and erasures; unit tests on the command stack | ⬜ |
+| 1.6 | Zoom and scroll: pinch, trackpad, ⌘+ and ⌘-, zoom to fit | 1.3 | `feat/drawing-engine-zoom` | drawing view | Strokes stay sharp at 400 %; pinch and menu zoom center correctly; ink latency unchanged | ⬜ |
+
+## M2 — Document model
+Feature branch: `feature/document-model`.
+
+| # | Task | Depends on | Branch | Files | Done when | Status |
+|---|------|------------|--------|-------|-----------|--------|
+| 2.1 | Pages: add, delete, duplicate, reorder, page appended at the end | M1 | `feat/document-model-pages` | `KakimoKit` model, app | Unit tests on page operations, all undoable; menu commands in the app | ⬜ |
+| 2.2 | Backgrounds and paper: plain, ruled, ruled with margin, grid, dots, isometric; sizes and colors | 2.1 | `feat/document-model-backgrounds` | renderer, page settings | Each background renders at every zoom; snapshot tests per background | ⬜ |
+| 2.3 | Layers: add, hide, merge, rename, active layer | 2.1 | `feat/document-model-layers` | model, layers panel | Unit tests; strokes go to the active layer; hidden layers do not render | ⬜ |
+| 2.4 | File format: package with JSON, attachments, version, spec in `docs/file-format.md` (hard) | 2.3 | `feat/document-model-format` | `KakimoKit` coding, `docs/file-format.md` | Round-trip tests (save, load, compare) on documents with every element; spec matches the code | ⬜ |
+| 2.5 | `NSDocument` integration: open, save, autosave, versions, crash recovery, recent files | 2.4 | `feat/document-model-nsdocument` | app document | Killing the app mid-edit and relaunching restores the document; Browse All Versions works | ⬜ |
+| 2.6 | Page templates: save a page setup as a template, new document from template | 2.2 | `feat/document-model-templates` | model, settings | A template applies to new pages and documents; persisted across launches | ⬜ |
+
+## M3 — PDF
+Feature branch: `feature/pdf`.
+
+| # | Task | Depends on | Branch | Files | Done when | Status |
+|---|------|------------|--------|-------|-----------|--------|
+| 3.1 | Open a PDF as page backgrounds, PDF attached to the document | M2 | `feat/pdf-open` | model, renderer | A 200-page PDF opens and scrolls smoothly; it is stored in the document package | ⬜ |
+| 3.2 | Outline, clickable links, search, back navigation | 3.1 | `feat/pdf-navigation` | sidebar, PDFKit bridge | Outline and links jump to the right page; search highlights results; ⌘[ goes back | ⬜ |
+| 3.3 | Text selection, highlight and copy of PDF text | 3.1 | `feat/pdf-text` | tools | Selected text copies to the pasteboard; highlights are saved as annotations | ⬜ |
+| 3.4 | Export to PDF with annotations flattened, and printing | 3.1 | `feat/pdf-export` | export | Exported PDF opens in Preview with every stroke and keeps the original text selectable | ⬜ |
+| 3.5 | Export to PNG and SVG, whole document or layer by layer | 3.4 | `feat/pdf-image-export` | export | Snapshot tests on exported images; SVG strokes are vector paths | ⬜ |
+
+## M4 — Selection, shapes and geometry
+Feature branch: `feature/selection-shapes`.
+
+| # | Task | Depends on | Branch | Files | Done when | Status |
+|---|------|------------|--------|-------|-----------|--------|
+| 4.1 | Selection: lasso, rectangle, tap an object, across layers | M2 | `feat/selection-shapes-select` | tools, hit testing | Unit tests on hit testing; selection is visible and works on every layer | ⬜ |
+| 4.2 | Transform: move, resize, rotate, copy, paste, duplicate, z-order, recolor, resize stroke width | 4.1 | `feat/selection-shapes-transform` | tools, commands | Each operation is undoable and covered by a test | ⬜ |
+| 4.3 | Vertical space tool | 4.1 | `feat/selection-shapes-space` | tools | Inserting space moves everything below, across pages when needed | ⬜ |
+| 4.4 | Stroke styles and tools: dashes, dots, fill, opacity, color palette, highlighter, whiteout eraser, laser pointer, default tool | M1 | `feat/selection-shapes-styles` | tools, renderer, toolbar | Each style renders and saves; snapshot tests | ⬜ |
+| 4.5 | Shape tools: line, rectangle, ellipse, arrow, double arrow, axes, spline, and shape recognition | 4.4 | `feat/selection-shapes-shapes` | tools, `KakimoKit` recognition | Recognition tests on recorded strokes; each shape tool draws a vector shape | ⬜ |
+| 4.6 | Geometry: grid snapping, 15° rotation snapping, set square, compass | 4.5 | `feat/selection-shapes-geometry` | tools, overlays | Snapping tests; set square and compass draw along their edge and arc | ⬜ |
+
+## M5 — Text, images and LaTeX
+Feature branch: `feature/text-media`.
+
+| # | Task | Depends on | Branch | Files | Done when | Status |
+|---|------|------------|--------|-------|-----------|--------|
+| 5.1 | Text boxes: font, bold, size, alignment, editing in place | M4 | `feat/text-media-text` | tools, renderer | Text saves, reloads and exports to PDF as text | ⬜ |
+| 5.2 | Images: insert, paste, drag and drop, resize; screenshot of an area | 4.2 | `feat/text-media-images` | tools, model | Images are stored in the package and export at full resolution | ⬜ |
+| 5.3 | Links on objects | 4.2 | `feat/text-media-links` | model, tools | A link opens its URL and survives PDF export | ⬜ |
+| 5.4 | LaTeX: live preview, `tectonic` or `pdflatex` when installed, math-only fallback otherwise (hard) | 5.1 | `feat/text-media-latex` | `KakimoKit` LaTeX, editor | A formula renders with and without TeX installed; a clear message when a package is missing | ⬜ |
+
+## M6 — Display
+Feature branch: `feature/display`.
+
+| # | Task | Depends on | Branch | Files | Done when | Status |
+|---|------|------------|--------|-------|-----------|--------|
+| 6.1 | Thumbnails sidebar with drag to reorder | M2 | `feat/display-thumbnails` | sidebar | Thumbnails update after edits; dragging reorders pages, undoably | ⬜ |
+| 6.2 | Layouts: page pairs, horizontal scrolling, several columns | M2 | `feat/display-layouts` | layout | Each layout works with mixed page sizes | ⬜ |
+| 6.3 | Presentation and full screen, laser pointer in presentation | 4.4 | `feat/display-presentation` | app | Presentation shows one page, navigates with arrows and clicker keys | ⬜ |
+| 6.4 | Night mode of the document and real-scale calibration | M2 | `feat/display-night-scale` | renderer, settings | Night mode inverts the page without touching exports; 100 % shows a ruler at real size after calibration | ⬜ |
+
+## M7 — Customization and input
+Feature branch: `feature/customization`.
+
+| # | Task | Depends on | Branch | Files | Done when | Status |
+|---|------|------------|--------|-------|-----------|--------|
+| 7.1 | Input: palm rejection, finger and trackpad scrolling, stylus and mouse buttons mapping, eraser tip | M1 | `feat/customization-input` | input, settings | Each button maps to a tool in Settings; resting the palm does not draw | ⬜ |
+| 7.2 | Customizable toolbars and floating toolbox | M4 | `feat/customization-toolbars` | toolbar, toolbox | Toolbar customization sheet works; toolbox floats and remembers its place | ⬜ |
+| 7.3 | Editable keyboard shortcuts | M4 | `feat/customization-shortcuts` | settings, menus | A changed shortcut works and persists; conflicts are reported | ⬜ |
+| 7.4 | Plugins in JavaScriptCore: API, loading, sample plugin (hard) | M4 | `feat/customization-plugins` | `KakimoKit` plugins, `docs/plugins.md` | The sample plugin adds a menu command that edits the document; API documented | ⬜ |
+| 7.5 | Localization: English and French | M6 | `feat/customization-localization` | String Catalog | Every string is localized; the app runs fully in French | ⬜ |
+
+## M8 — Command line and distribution
+Feature branch: `feature/distribution`.
+
+| # | Task | Depends on | Branch | Files | Done when | Status |
+|---|------|------------|--------|-------|-----------|--------|
+| 8.1 | Bundled command-line tool for export | M3 | `feat/distribution-cli` | CLI target | `kakimo export doc.kakimo --pdf out.pdf` works from the app bundle | ⬜ |
+| 8.2 | Signing, notarization and release workflow in CI (hard) | 8.1 | `ci/distribution-release` | release workflow, `.env.example`, `docs/release.md` | A tag builds a notarized DMG attached to a GitHub release; `spctl -a -v` accepts the app | ⬜ |
+
+## Later
+- iPad version, sharing `KakimoKit` (scope note, plus tard).
+- Automatic updates (Sparkle or equivalent) once releases exist.

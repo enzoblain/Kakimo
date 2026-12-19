@@ -1,0 +1,75 @@
+# Secrets and key material
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.keystore
+*.jks
+id_rsa*
+id_ed25519*
+*-keypair.json
+keypair.json
+
+# Xcode and Swift Package Manager
+xcuserdata/
+*.xcuserstate
+DerivedData/
+.build/
+.swiftpm/
+*.xcresult
+
+# Release artifacts
+*.dmg
+*.zip
+*.xcarchive
+*.ipa
+*.cer
+*.mobileprovision
+*.provisionprofile
+AuthKey_*.p8
+
+# Dependencies
+node_modules/
+.venv/
+venv/
+__pycache__/
+*.pyc
+
+# Build output
+dist/
+build/
+out/
+.next/
+.nuxt/
+.svelte-kit/
+.turbo/
+target/
+*.tsbuildinfo
+
+# Tests and coverage
+coverage/
+.nyc_output/
+.pytest_cache/
+
+# Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# OS and editors
+.DS_Store
+Thumbs.db
+desktop.ini
+.idea/
+*.swp
+*.swo
+*~
+
+# Scratch files
+tmp/
+scratch/
