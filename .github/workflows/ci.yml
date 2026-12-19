@@ -68,32 +68,20 @@ jobs:
         run: gitleaks git --redact --verbose --exit-code 1 .
 
   # The app and its core package. Single-component repository: no path
-  # filter. Until roadmap task 1.1 adds the Xcode project and KakimoKit,
-  # there is nothing to build; that task removes the guard step.
+  # filter. Pinned to the macOS 26 image rather than macos-latest: the app
+  # targets macOS 26, so it needs that SDK (Xcode 26 or later).
   app:
-    runs-on: macos-latest
+    runs-on: macos-26
     steps:
       - uses: actions/checkout@v4
-      - name: Skip until the project skeleton exists
-        id: guard
-        run: |
-          if [ -d Kakimo.xcodeproj ] || [ -f KakimoKit/Package.swift ]; then
-            echo "present=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "No Swift project yet (roadmap task 1.1)."
-            echo "present=false" >> "$GITHUB_OUTPUT"
-          fi
       - name: Show the toolchain
-        if: steps.guard.outputs.present == 'true'
         run: xcodebuild -version && swift --version
       - name: Check formatting
-        if: steps.guard.outputs.present == 'true'
         run: swift format lint --recursive --strict .
       - name: Test KakimoKit
-        if: steps.guard.outputs.present == 'true'
         run: swift test --package-path KakimoKit
+      # CI has no signing identity; the build only checks that the app compiles.
       - name: Build the app
-        if: steps.guard.outputs.present == 'true'
         run: xcodebuild -project Kakimo.xcodeproj -scheme Kakimo -destination 'platform=macOS' build CODE_SIGNING_ALLOWED=NO
 
   # The only required status check. Fails if any job above failed or was
