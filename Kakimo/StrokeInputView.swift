@@ -111,6 +111,9 @@ final class StrokeInputView: NSView {
   private var strokeStart: TimeInterval = 0
   /// The pen end near the tablet, set by proximity events; `nil` when no pen is near.
   private var tabletDevice: InputDevice?
+  /// Monitors that feed `tabletDevice`; see ``viewDidMoveToWindow()``.
+  private var localProximityMonitor: Any?
+  private var globalProximityMonitor: Any?
   /// The latest Force Touch pressure of the trackpad during the current stroke.
   private var trackpadPressure: Double?
 
@@ -187,7 +190,43 @@ final class StrokeInputView: NSView {
     trackpadPressure = Double(event.pressure)
   }
 
-  override func tabletProximity(with event: NSEvent) {
+  /// Follows the pen's end through event monitors, not through `tabletProximity(with:)`.
+  ///
+  /// AppKit sends proximity events along the responder chain like mouse-moved events, and
+  /// this view sits inside a SwiftUI hosting view without being first responder, so it would
+  /// miss them. The local monitor sees them whichever view is first responder; the global one
+  /// sees those that arrive while another app is active, so a pen flipped before the first
+  /// click into this window is still known.
+  override func viewDidMoveToWindow() {
+    super.viewDidMoveToWindow()
+    removeProximityMonitors()
+    guard window != nil else { return }
+    localProximityMonitor = NSEvent.addLocalMonitorForEvents(matching: .tabletProximity) {
+      [weak self] event in
+      self?.track(event)
+      return event
+    }
+    globalProximityMonitor = NSEvent.addGlobalMonitorForEvents(matching: .tabletProximity) {
+      [weak self] event in
+      self?.track(event)
+    }
+  }
+
+  deinit {
+    removeProximityMonitors()
+  }
+
+  private func removeProximityMonitors() {
+    for monitor in [localProximityMonitor, globalProximityMonitor] {
+      if let monitor { NSEvent.removeMonitor(monitor) }
+    }
+    localProximityMonitor = nil
+    globalProximityMonitor = nil
+    tabletDevice = nil
+  }
+
+  /// Records which end of the pen is near the tablet, or none once it leaves.
+  private func track(_ event: NSEvent) {
     guard event.isEnteringProximity else {
       tabletDevice = nil
       return
