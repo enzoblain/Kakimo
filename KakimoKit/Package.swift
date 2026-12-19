@@ -10,6 +10,8 @@ let package = Package(
   ],
   targets: [
     .target(name: "KakimoKit"),
-    .testTarget(name: "KakimoKitTests", dependencies: ["KakimoKit"]),
+    .testTarget(
+      name: "KakimoKitTests", dependencies: ["KakimoKit"], resources: [.copy("Resources")]
+    ),
   ]
 )
