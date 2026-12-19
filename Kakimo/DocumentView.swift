@@ -8,13 +8,29 @@ struct DocumentView: View {
 
   /// The strokes drawn on the page, in drawing order.
   @State private var strokes: [Stroke] = []
+  /// The selected tool.
+  @State private var tool: DrawingTool = .pen
   /// The latest input sample, shown by the debug overlay.
   @State private var lastSample: InputSample?
 
   var body: some View {
     ScrollView([.horizontal, .vertical]) {
-      PageView(size: .a4, strokes: strokes, onSample: recordSample) { strokes.append($0) }
-        .padding(margin)
+      PageView(
+        size: .a4, strokes: strokes, tool: tool, onSample: recordSample,
+        onStroke: { strokes.append($0) }, onErase: { strokes = $0 }
+      )
+      .padding(margin)
+    }
+    .toolbar {
+      ToolbarItem {
+        Picker("Tool", selection: $tool) {
+          Label("Pen", systemImage: "pencil.tip").tag(DrawingTool.pen)
+          Label("Eraser", systemImage: "eraser").tag(DrawingTool.partialEraser)
+          Label("Stroke Eraser", systemImage: "eraser.line.dashed").tag(DrawingTool.strokeEraser)
+        }
+        .pickerStyle(.segmented)
+        .help("Choose the pen or an eraser")
+      }
     }
     .defaultScrollAnchor(.top)
     .background(Color(nsColor: .underPageBackgroundColor))
@@ -40,10 +56,14 @@ struct PageView: View {
   let size: PageSize
   /// The finished strokes to draw.
   var strokes: [Stroke] = []
+  /// The selected tool.
+  var tool: DrawingTool = .pen
   /// Called for every input sample of the stroke being drawn.
   var onSample: (InputSample) -> Void = { _ in }
   /// Called with each finished stroke.
   var onStroke: (Stroke) -> Void = { _ in }
+  /// Called with the page's strokes after each erasure that changed them.
+  var onErase: ([Stroke]) -> Void = { _ in }
 
   var body: some View {
     Rectangle()
@@ -52,7 +72,8 @@ struct PageView: View {
       .frame(width: size.width, height: size.height)
       .shadow(color: .black.opacity(0.2), radius: 3, y: 1)
       .overlay {
-        StrokeInput(strokes: strokes, onSample: onSample, onStroke: onStroke)
+        StrokeInput(
+          strokes: strokes, tool: tool, onSample: onSample, onStroke: onStroke, onErase: onErase)
       }
       .accessibilityElement(children: .ignore)
       .accessibilityLabel("Page")

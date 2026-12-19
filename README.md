@@ -2,7 +2,7 @@
 
 > A native Mac app to handwrite and annotate PDFs with a stylus, with the full toolset of Xournal++ and a modern macOS interface.
 
-**Status: early development.** The app opens a document window with one page you can write on with a pen, a mouse or a trackpad; nothing else works yet; see the [roadmap](docs/roadmap.md).
+**Status: early development.** The app opens a document window with one page you can write on with a pen, a mouse or a trackpad and erase it, in part or whole strokes, with the toolbar or the eraser end of a stylus; nothing else works yet; see the [roadmap](docs/roadmap.md).
 
 ## Why
 
