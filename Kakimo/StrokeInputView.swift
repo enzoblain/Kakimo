@@ -43,9 +43,12 @@ struct InputSample: Equatable {
 
 /// The page's input layer: turns mouse, trackpad and tablet events into strokes.
 ///
-/// Its coordinates are the page's own, in points with the origin at the top left, so a
-/// stroke's points need no conversion while the page is shown at 100 %.
+/// Its coordinates are the page's own, in points with the origin at the top left, and they
+/// stay so at any zoom: the view's frame grows with the zoom while its bounds stay the page,
+/// so AppKit redraws the ink at the screen's resolution and converts event positions itself.
 struct StrokeInput: NSViewRepresentable {
+  /// The page size, in points: the view's bounds, whatever its zoomed frame.
+  var pageSize: CGSize
   /// The finished strokes of the page, drawn under the one in progress.
   var strokes: [Stroke] = []
   /// The selected tool. The eraser end of a tablet pen erases whatever tool is selected.
@@ -63,6 +66,7 @@ struct StrokeInput: NSViewRepresentable {
 
   func makeNSView(context: Context) -> StrokeInputView {
     let view = StrokeInputView()
+    view.pageSize = pageSize
     view.strokes = strokes
     view.tool = tool
     view.onSample = onSample
@@ -74,6 +78,7 @@ struct StrokeInput: NSViewRepresentable {
   }
 
   func updateNSView(_ view: StrokeInputView, context: Context) {
+    view.pageSize = pageSize
     view.strokes = strokes
     view.tool = tool
     view.onSample = onSample
@@ -94,6 +99,11 @@ final class StrokeInputView: NSView {
     didSet {
       if strokes != oldValue { needsDisplay = true }
     }
+  }
+  /// The page size, in points. Setting it keeps the bounds on the page, so a zoomed frame
+  /// scales the drawing instead of changing the coordinates of input.
+  var pageSize: CGSize = .zero {
+    didSet { fitBoundsToPage() }
   }
   /// Called for every sample of the stroke being drawn.
   var onSample: (InputSample) -> Void = { _ in }
@@ -140,6 +150,18 @@ final class StrokeInputView: NSView {
   @available(*, unavailable)
   required init?(coder: NSCoder) {
     fatalError("StrokeInputView is created in code only")
+  }
+
+  // AppKit rescales the bounds along with the frame; put them back on the page.
+  override func setFrameSize(_ newSize: NSSize) {
+    super.setFrameSize(newSize)
+    fitBoundsToPage()
+  }
+
+  private func fitBoundsToPage() {
+    guard pageSize != .zero, bounds != NSRect(origin: .zero, size: pageSize) else { return }
+    bounds = NSRect(origin: .zero, size: pageSize)
+    needsDisplay = true
   }
 
   override var isFlipped: Bool { true }
