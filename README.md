@@ -2,7 +2,7 @@
 
 > A native Mac app to handwrite and annotate PDFs with a stylus, with the full toolset of Xournal++ and a modern macOS interface.
 
-**Status: early development.** The app opens a document window with one page you can write on with a pen, a mouse or a trackpad and erase it, in part or whole strokes, with the toolbar or the eraser end of a stylus; nothing else works yet; see the [roadmap](docs/roadmap.md).
+**Status: early development.** The drawing engine prototype (milestone M1) is done: a document window holds one page you can write on, erase, undo and zoom. Documents are not saved yet; multi-page documents, backgrounds and layers come next (M2), see the [roadmap](docs/roadmap.md).
 
 ## Why
 
@@ -10,7 +10,14 @@
 
 ## Features
 
-Planned, in order (see the [roadmap](docs/roadmap.md)): pressure-sensitive pen and erasers, pages with paper backgrounds and layers, PDF annotation and export, selection, shapes and geometry tools (set square, compass, grid snapping), text, images and LaTeX, display modes and presentation, customizable toolbars and shortcuts.
+What works now, on a single page:
+
+- **Writing**: a pressure-sensitive pen, from a tablet pen, a mouse or a Force Touch trackpad; strokes are smoothed and widened by pressure as you draw.
+- **Erasing**: a partial eraser that cuts strokes where it passes, and a stroke eraser that removes whole strokes, both in the toolbar; flipping a stylus to its eraser end erases without changing tools.
+- **Undo and redo**: unlimited, for strokes and erasures, with ⌘Z and ⇧⌘Z.
+- **Zoom and scroll**: pinch on a trackpad, scroll with the trackpad or mouse, and use the View menu's Zoom In (⌘+), Zoom Out (⌘-), Actual Size (⌘0) and Zoom to Fit (⌘9), from 25 % to 400 %.
+
+Planned, in order (see the [roadmap](docs/roadmap.md)): pages with paper backgrounds and layers, saving and autosave, PDF annotation and export, selection, shapes and geometry tools (set square, compass, grid snapping), text, images and LaTeX, display modes and presentation, customizable toolbars and shortcuts.
 
 ## Install
 
