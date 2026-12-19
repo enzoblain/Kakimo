@@ -15,7 +15,8 @@ What works now, on a single page:
 - **Writing**: a pressure-sensitive pen, from a tablet pen, a mouse or a Force Touch trackpad; strokes are smoothed and widened by pressure as you draw.
 - **Erasing**: a partial eraser that cuts strokes where it passes, and a stroke eraser that removes whole strokes, both in the toolbar; flipping a stylus to its eraser end erases without changing tools.
 - **Undo and redo**: unlimited, for strokes and erasures, with ⌘Z and ⇧⌘Z.
-- **Zoom and scroll**: pinch on a trackpad, scroll with the trackpad or mouse, and use the View menu's Zoom In (⌘+), Zoom Out (⌘-), Actual Size (⌘0) and Zoom to Fit (⌘9), from 25 % to 400 %.- **Input settings**: in Settings, give each stylus barrel button, the stylus eraser end and the mouse's right and middle buttons a tool (selected tool, pen, eraser, stroke eraser or nothing); palm rejection ignores the trackpad and mouse while a pen is near the tablet, so a resting palm does not draw. Two-finger trackpad scrolling keeps scrolling the page.
+- **Zoom and scroll**: pinch on a trackpad, scroll with the trackpad or mouse, and use the View menu's Zoom In (⌘+), Zoom Out (⌘-), Actual Size (⌘0) and Zoom to Fit (⌘9), from 25 % to 400 %.
+- **Input settings**: in Settings, give each stylus barrel button, the stylus eraser end and the mouse's right and middle buttons a tool (selected tool, pen, eraser, stroke eraser or nothing); palm rejection ignores the trackpad and mouse while a pen is near the tablet, so a resting palm does not draw. Two-finger trackpad scrolling keeps scrolling the page.
 
 Planned, in order (see the [roadmap](docs/roadmap.md)): pages with paper backgrounds and layers, saving and autosave, PDF annotation and export, selection, shapes and geometry tools (set square, compass, grid snapping), text, images and LaTeX, display modes and presentation, customizable toolbars and shortcuts.
 
