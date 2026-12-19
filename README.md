@@ -2,7 +2,7 @@
 
 > A native Mac app to handwrite and annotate PDFs with a stylus, with the full toolset of Xournal++ and a modern macOS interface.
 
-**Status: early development.** Nothing is usable yet; see the [roadmap](docs/roadmap.md).
+**Status: early development.** The app opens an empty document window and nothing more yet; see the [roadmap](docs/roadmap.md).
 
 ## Why
 
@@ -25,18 +25,33 @@ Not released yet. Kakimo will require macOS 26 or later and ship as a signed and
 
 ## Development
 
-Requires Xcode 27 or later. After cloning, enable the repository's git hooks:
+Requires Xcode 26 or later. After cloning, enable the repository's git hooks:
 
 ```bash
 git config core.hooksPath .githooks
 ```
 
-Commands (available once the project skeleton is in place):
+Open `Kakimo.xcodeproj` in Xcode and run the `Kakimo` scheme, or use the command line to test the core, build the app and check formatting:
 
 ```bash
 swift test --package-path KakimoKit
 xcodebuild -project Kakimo.xcodeproj -scheme Kakimo -destination 'platform=macOS' build
 swift format lint --recursive --strict .
+```
+
+Formatting follows [`.swift-format`](.swift-format); `swift format --recursive --in-place .` fixes it.
+
+### Project structure
+
+```
+Kakimo.xcodeproj/   Xcode project of the app (the Kakimo scheme is shared)
+Kakimo/             app sources: SwiftUI, with AppKit where needed
+KakimoKit/          Swift package: document model and drawing engine, no UI code
+  Sources/KakimoKit/
+  Tests/KakimoKitTests/
+docs/               roadmap and contribution guidelines
+.github/workflows/  CI: commit titles, secret scan, format, tests and app build
+.githooks/          local git hooks (commit messages, secrets, branch rules)
 ```
 
 Contribution rules (Conventional Commits, branches, reviews) are in [`CLAUDE.md`](CLAUDE.md) and [`docs/agents/`](docs/agents/).
