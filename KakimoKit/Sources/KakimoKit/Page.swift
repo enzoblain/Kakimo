@@ -11,9 +11,12 @@ import Observation
 /// The page is observable: undo and redo change `strokes` outside any view event, and SwiftUI
 /// only redraws the canvas if it can see that change.
 @MainActor @Observable
-public final class Page {
+public final class Page: Identifiable {
   /// The strokes, in drawing order.
   public private(set) var strokes: [Stroke]
+
+  /// The page size.
+  public var size: PageSize
 
   /// Where edits are recorded. The window's manager makes ⌘Z and ⇧⌘Z work through the Edit
   /// menu; with `nil`, edits apply but cannot be undone.
@@ -25,9 +28,11 @@ public final class Page {
   /// Creates a page.
   ///
   /// - Parameters:
+  ///   - size: The page size.
   ///   - strokes: The strokes already on the page, in drawing order.
   ///   - undoManager: Where edits are recorded for undo.
-  public init(strokes: [Stroke] = [], undoManager: UndoManager? = nil) {
+  public init(size: PageSize = .a4, strokes: [Stroke] = [], undoManager: UndoManager? = nil) {
+    self.size = size
     self.strokes = strokes
     self.undoManager = undoManager
   }

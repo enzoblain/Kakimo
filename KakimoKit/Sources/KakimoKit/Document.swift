@@ -1,0 +1,109 @@
+import Foundation
+import Observation
+
+/// An ordered list of pages, with page operations that are all undoable.
+///
+/// A document always has at least one page. Structural edits (add, delete, duplicate, move)
+/// record the page list before and after on the `UndoManager`, so undo restores the very same
+/// ``Page`` objects, with their own stroke history, in their old order.
+@MainActor @Observable
+public final class Document {
+  /// The pages, in reading order. Never empty.
+  public private(set) var pages: [Page]
+
+  /// Where edits are recorded. Setting it also hands it to every page, so strokes and page
+  /// operations share one undo history.
+  @ObservationIgnored public var undoManager: UndoManager? {
+    didSet { for page in pages { page.undoManager = undoManager } }
+  }
+
+  /// Creates a document.
+  ///
+  /// - Parameters:
+  ///   - pages: The initial pages; a document given none starts with one empty A4 page.
+  ///   - undoManager: Where edits are recorded for undo.
+  public init(pages: [Page] = [], undoManager: UndoManager? = nil) {
+    self.pages = pages.isEmpty ? [Page()] : pages
+    self.undoManager = undoManager
+    for page in self.pages { page.undoManager = undoManager }
+  }
+
+  /// Appends an empty page at the end, as one undo step.
+  ///
+  /// - Parameter size: The new page's size; by default the size of the last page, so a
+  ///   document keeps its paper format.
+  /// - Returns: The new page.
+  @discardableResult
+  public func addPage(size: PageSize? = nil) -> Page {
+    let page = Page(size: size ?? pages[pages.count - 1].size, undoManager: undoManager)
+    replace(with: pages + [page], actionName: "Add Page")
+    return page
+  }
+
+  /// Deletes a page, as one undo step. The only page of a document cannot be deleted.
+  ///
+  /// - Parameter index: The page's position.
+  /// - Returns: Whether a page was deleted.
+  @discardableResult
+  public func deletePage(at index: Int) -> Bool {
+    guard pages.indices.contains(index), pages.count > 1 else { return false }
+    var new = pages
+    new.remove(at: index)
+    replace(with: new, actionName: "Delete Page")
+    return true
+  }
+
+  /// Inserts a copy of a page right after it, as one undo step. The copy has its own undo
+  /// history but the same size and strokes.
+  ///
+  /// - Parameter index: The position of the page to copy.
+  /// - Returns: The copy, or `nil` if `index` is out of range.
+  @discardableResult
+  public func duplicatePage(at index: Int) -> Page? {
+    guard pages.indices.contains(index) else { return nil }
+    let source = pages[index]
+    let copy = Page(size: source.size, strokes: source.strokes, undoManager: undoManager)
+    var new = pages
+    new.insert(copy, at: index + 1)
+    replace(with: new, actionName: "Duplicate Page")
+    return copy
+  }
+
+  /// Moves a page to another position, as one undo step.
+  ///
+  /// - Parameters:
+  ///   - source: The page's current position.
+  ///   - destination: The position it ends at, once moved.
+  /// - Returns: Whether the order changed.
+  @discardableResult
+  public func movePage(from source: Int, to destination: Int) -> Bool {
+    guard pages.indices.contains(source), pages.indices.contains(destination),
+      source != destination
+    else { return false }
+    var new = pages
+    new.insert(new.remove(at: source), at: destination)
+    replace(with: new, actionName: "Move Page")
+    return true
+  }
+
+  /// Replaces the page list and records the change.
+  private func replace(with new: [Page], actionName: String) {
+    let old = pages
+    pages = new
+    record(from: old, to: new, actionName: actionName)
+  }
+
+  /// Registers the undo that restores `old`; running it registers the redo that restores `new`.
+  private func record(from old: [Page], to new: [Page], actionName: String) {
+    guard let undoManager else { return }
+    undoManager.registerUndo(withTarget: self) { document in
+      MainActor.assumeIsolated {
+        document.pages = old
+        document.record(from: new, to: old, actionName: actionName)
+      }
+    }
+    if !undoManager.isUndoing && !undoManager.isRedoing {
+      undoManager.setActionName(actionName)
+    }
+  }
+}

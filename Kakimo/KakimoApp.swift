@@ -4,6 +4,7 @@ import SwiftUI
 @main
 struct KakimoApp: App {
   @FocusedValue(\.zoomActions) private var zoomActions
+  @FocusedValue(\.pageActions) private var pageActions
 
   var body: some Scene {
     // A plain window group until task 2.5 moves documents to NSDocument, which brings
@@ -13,6 +14,22 @@ struct KakimoApp: App {
     }
     .defaultSize(width: 900, height: 1000)
     .commands {
+      CommandMenu("Page") {
+        Button("New Page") { pageActions?.add() }
+          .keyboardShortcut("n", modifiers: [.command, .shift])
+          .disabled(pageActions == nil)
+        Button("Duplicate Page") { pageActions?.duplicate() }
+          .disabled(pageActions == nil)
+        Button("Delete Page") { pageActions?.delete() }
+          .disabled(!(pageActions?.canDelete ?? false))
+        Divider()
+        Button("Move Page Up") { pageActions?.moveUp() }
+          .keyboardShortcut(.upArrow, modifiers: [.command, .option])
+          .disabled(!(pageActions?.canMoveUp ?? false))
+        Button("Move Page Down") { pageActions?.moveDown() }
+          .keyboardShortcut(.downArrow, modifiers: [.command, .option])
+          .disabled(!(pageActions?.canMoveDown ?? false))
+      }
       CommandGroup(after: .toolbar) {
         Button("Zoom In") { zoomActions?.zoomIn() }
           .keyboardShortcut("+", modifiers: .command)
