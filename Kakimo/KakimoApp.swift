@@ -28,5 +28,9 @@ struct KakimoApp: App {
           .disabled(zoomActions == nil)
       }
     }
+
+    Settings {
+      SettingsView()
+    }
   }
 }

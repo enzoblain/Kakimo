@@ -92,7 +92,7 @@ Feature branch: `feature/customization`.
 
 | # | Task | Depends on | Branch | Files | Done when | Status |
 |---|------|------------|--------|-------|-----------|--------|
-| 7.1 | Input: palm rejection, finger and trackpad scrolling, stylus and mouse buttons mapping, eraser tip | 1.4, 1.5, 1.6 | `feat/customization-input` | input, settings | Each button maps to a tool in Settings; resting the palm does not draw | 🔄 |
+| 7.1 | Input: palm rejection, finger and trackpad scrolling, stylus and mouse buttons mapping, eraser tip | 1.4, 1.5, 1.6 | `feat/customization-input` | input, settings | Each button maps to a tool in Settings; resting the palm does not draw | ✅ |
 | 7.2 | Customizable toolbars and floating toolbox | 4.2, 4.3, 4.6 | `feat/customization-toolbars` | toolbar, toolbox | Toolbar customization sheet works; toolbox floats and remembers its place | ⬜ |
 | 7.3 | Editable keyboard shortcuts | 4.2, 4.3, 4.6 | `feat/customization-shortcuts` | settings, menus | A changed shortcut works and persists; conflicts are reported | ⬜ |
 | 7.4 | Plugins in JavaScriptCore: API, loading, sample plugin (hard) | 4.2, 4.3, 4.6 | `feat/customization-plugins` | `KakimoKit` plugins, `docs/plugins.md` | The sample plugin adds a menu command that edits the document; API documented | ⬜ |
