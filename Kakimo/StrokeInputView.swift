@@ -33,11 +33,16 @@ enum DrawingTool: Hashable {
   /// Draws like the pen, then replaces the stroke with the line, rectangle or ellipse it
   /// resembles when the pen lifts, if any.
   case recognizer
+  /// Draws straight lines along the edges of a set square laid on the page.
+  case setSquare
+  /// Draws circular arcs around a center set with a compass.
+  case compass
 
   /// The eraser mode of this tool, or `nil` if it is not an eraser.
   var eraserMode: Eraser.Mode? {
     switch self {
-    case .pen, .highlighter, .whiteout, .laser, .shape, .spline, .recognizer: nil
+    case .pen, .highlighter, .whiteout, .laser, .shape, .spline, .recognizer, .setSquare, .compass:
+      nil
     case .partialEraser: .partial
     case .strokeEraser: .stroke
     }
@@ -48,7 +53,7 @@ extension DrawingTool {
   /// Whether the tool leaves strokes on the page.
   var drawsStrokes: Bool {
     switch self {
-    case .pen, .highlighter, .whiteout, .shape, .spline, .recognizer: true
+    case .pen, .highlighter, .whiteout, .shape, .spline, .recognizer, .setSquare, .compass: true
     case .partialEraser, .strokeEraser, .laser: false
     }
   }
@@ -57,7 +62,7 @@ extension DrawingTool {
   /// pen's style, so a color picked for one carries over to the others.
   var styleTool: DrawingTool {
     switch self {
-    case .shape, .spline, .recognizer: .pen
+    case .shape, .spline, .recognizer, .setSquare, .compass: .pen
     default: self
     }
   }
@@ -87,6 +92,10 @@ struct StrokeInput: NSViewRepresentable {
   var tool: DrawingTool = .pen
   /// The style of the strokes drawn by the selected tool.
   var pen: Pen = .standard
+  /// Whether shape endpoints snap to the grid, which is then drawn.
+  var snapsToGrid = false
+  /// Whether shape directions snap to multiples of 15° and the set square turns in 15° steps.
+  var snapsAngles = false
   /// Called for every sample of the stroke being drawn.
   var onSample: (InputSample) -> Void
   /// Called with each finished stroke.
@@ -104,6 +113,8 @@ struct StrokeInput: NSViewRepresentable {
     view.strokes = strokes
     view.tool = tool
     view.pen = pen
+    view.snapsToGrid = snapsToGrid
+    view.snapsAngles = snapsAngles
     view.onSample = onSample
     view.onStroke = onStroke
     view.onErase = onErase
@@ -117,6 +128,8 @@ struct StrokeInput: NSViewRepresentable {
     view.strokes = strokes
     view.tool = tool
     view.pen = pen
+    view.snapsToGrid = snapsToGrid
+    view.snapsAngles = snapsAngles
     view.onSample = onSample
     view.onStroke = onStroke
     view.onErase = onErase
@@ -160,10 +173,42 @@ final class StrokeInputView: NSView {
         stroke = nil
         needsDisplay = true
       }
+      if tool != oldValue, tool == .setSquare, setSquare == nil {
+        let origin: (x: Double, y: Double) = (
+          Double(pageSize.width) * 0.25, Double(pageSize.height) * 0.4
+        )
+        setSquare = SetSquare(origin: origin, angle: 0)
+      }
+      if tool != oldValue { needsDisplay = true }
     }
   }
   /// The style given to each new stroke.
   var pen: Pen = .standard
+  /// Whether shape endpoints snap to the grid.
+  var snapsToGrid = false {
+    didSet { if snapsToGrid != oldValue { needsDisplay = true } }
+  }
+  /// Whether shape directions snap to multiples of 15°.
+  var snapsAngles = false
+
+  /// The set square on the page; it appears when its tool is first selected.
+  private var setSquare: SetSquare?
+  /// The set square's angle before snapping, which rotation gestures accumulate into.
+  private var squareRawAngle = 0.0
+  /// The compass on the page, `nil` until one is set.
+  private var compass: Compass?
+  /// What the pointer is doing with the set square or the compass.
+  private enum Instrument {
+    case movingSquare(last: CGPoint)
+    case drawingAlong(SetSquare.Edge)
+    case settingCompass
+    case movingCompass(last: CGPoint)
+    /// The angle where the arc began and the latest unwrapped angle.
+    case drawingArc(start: Double, current: Double)
+  }
+  private var instrument: Instrument?
+  /// How close to an edge or to the circle a press must be to draw along it, in points.
+  private let grabDistance = 10.0
 
   /// Where the drag of a shape tool started, `nil` outside a shape gesture.
   private var shapeAnchor: StrokePoint?
@@ -240,6 +285,11 @@ final class StrokeInputView: NSView {
       pointLaser(at: convert(event.locationInWindow, from: nil))
       return
     }
+    if tool == .setSquare || tool == .compass {
+      strokeStart = event.timestamp
+      beginInstrument(at: convert(event.locationInWindow, from: nil), event: event)
+      return
+    }
     if case .shape = tool {
       strokeStart = event.timestamp
       shapeAnchor = shapePoint(event)
@@ -263,9 +313,11 @@ final class StrokeInputView: NSView {
   }
 
   /// The event's position and time as a point with full pressure, for shape tools.
-  private func shapePoint(_ event: NSEvent) -> StrokePoint {
+  private func shapePoint(_ event: NSEvent, snapped: Bool = true) -> StrokePoint {
     let location = convert(event.locationInWindow, from: nil)
-    return StrokePoint(x: location.x, y: location.y, time: event.timestamp - strokeStart)
+    let point = StrokePoint(x: location.x, y: location.y, time: event.timestamp - strokeStart)
+    return snapped && snapsToGrid
+      ? Snapping.snapToGrid(point, spacing: Snapping.defaultGridSpacing) : point
   }
 
   /// Commits the spline being placed, if it has two distinct points.
@@ -296,8 +348,16 @@ final class StrokeInputView: NSView {
       pointLaser(at: convert(event.locationInWindow, from: nil))
       return
     }
+    if instrument != nil {
+      dragInstrument(event)
+      return
+    }
     if let anchor = shapeAnchor, case .shape(let kind) = tool {
-      stroke = ShapeBuilder.stroke(kind, from: anchor, to: shapePoint(event), pen: pen)
+      var end = shapePoint(event)
+      // Angle snapping applies to the drag's direction; with the grid on too, the grid wins
+      // as both cannot hold at once.
+      if snapsAngles, !snapsToGrid { end = Snapping.snapAngle(end, around: anchor) }
+      stroke = ShapeBuilder.stroke(kind, from: anchor, to: end, pen: pen)
       needsDisplay = true
       return
     }
@@ -307,10 +367,12 @@ final class StrokeInputView: NSView {
 
   override func draw(_ dirtyRect: NSRect) {
     guard let context = NSGraphicsContext.current?.cgContext else { return }
+    if snapsToGrid { drawGrid(in: context, dirtyRect: dirtyRect) }
     StrokeRenderer.draw(strokes, in: context, dirtyRect: dirtyRect)
     if let stroke {
       StrokeRenderer.draw([stroke], in: context, dirtyRect: dirtyRect)
     }
+    drawInstruments(in: context)
     laser.draw(at: ProcessInfo.processInfo.systemUptime, in: context)
   }
 
@@ -322,6 +384,10 @@ final class StrokeInputView: NSView {
     }
     if tool == .laser { return }
     if tool == .spline { return }
+    if instrument != nil {
+      endInstrument()
+      return
+    }
     if shapeAnchor != nil {
       shapeAnchor = nil
       if let finished = stroke { commit(finished) }
@@ -388,6 +454,149 @@ final class StrokeInputView: NSView {
       return
     }
     tabletDevice = event.pointingDeviceType == .eraser ? .eraser : .pen
+  }
+
+  /// Draws the snapping grid under the ink.
+  private func drawGrid(in context: CGContext, dirtyRect: NSRect) {
+    let spacing = Snapping.defaultGridSpacing
+    context.saveGState()
+    context.setStrokeColor(NSColor.systemBlue.withAlphaComponent(0.25).cgColor)
+    context.setLineWidth(0.5)
+    var x = (dirtyRect.minX / spacing).rounded(.down) * spacing
+    while x <= dirtyRect.maxX {
+      context.move(to: CGPoint(x: x, y: dirtyRect.minY))
+      context.addLine(to: CGPoint(x: x, y: dirtyRect.maxY))
+      x += spacing
+    }
+    var y = (dirtyRect.minY / spacing).rounded(.down) * spacing
+    while y <= dirtyRect.maxY {
+      context.move(to: CGPoint(x: dirtyRect.minX, y: y))
+      context.addLine(to: CGPoint(x: dirtyRect.maxX, y: y))
+      y += spacing
+    }
+    context.strokePath()
+    context.restoreGState()
+  }
+
+  /// Draws the set square and the compass over the ink; neither is ever saved.
+  private func drawInstruments(in context: CGContext) {
+    context.saveGState()
+    if tool == .setSquare, let square = setSquare {
+      let corners = square.vertices
+      context.move(to: CGPoint(x: corners[0].x, y: corners[0].y))
+      context.addLine(to: CGPoint(x: corners[1].x, y: corners[1].y))
+      context.addLine(to: CGPoint(x: corners[2].x, y: corners[2].y))
+      context.closePath()
+      context.setFillColor(NSColor.systemTeal.withAlphaComponent(0.18).cgColor)
+      context.setStrokeColor(NSColor.systemTeal.cgColor)
+      context.setLineWidth(1)
+      context.drawPath(using: .fillStroke)
+    }
+    if tool == .compass, let compass {
+      context.setStrokeColor(NSColor.systemOrange.cgColor)
+      context.setLineWidth(1)
+      context.setLineDash(phase: 0, lengths: [4, 4])
+      context.strokeEllipse(
+        in: CGRect(
+          x: compass.center.x - compass.radius, y: compass.center.y - compass.radius,
+          width: compass.radius * 2, height: compass.radius * 2))
+      context.setLineDash(phase: 0, lengths: [])
+      let needle = compass.center
+      context.move(to: CGPoint(x: needle.x - 5, y: needle.y))
+      context.addLine(to: CGPoint(x: needle.x + 5, y: needle.y))
+      context.move(to: CGPoint(x: needle.x, y: needle.y - 5))
+      context.addLine(to: CGPoint(x: needle.x, y: needle.y + 5))
+      context.strokePath()
+    }
+    context.restoreGState()
+  }
+
+  /// Decides what a press does with the set square or the compass: move it, draw along it,
+  /// or (compass only) set a new one.
+  private func beginInstrument(at location: CGPoint, event: NSEvent) {
+    let spot: (x: Double, y: Double) = (Double(location.x), Double(location.y))
+    if tool == .setSquare, let square = setSquare {
+      if let edge = square.nearestEdge(to: spot, tolerance: grabDistance) {
+        instrument = .drawingAlong(edge)
+        shapeAnchor = shapePoint(event, snapped: false)
+      } else if square.contains(spot) {
+        instrument = .movingSquare(last: location)
+      }
+    } else if tool == .compass {
+      if let current = compass, current.isOnCircle(spot, tolerance: grabDistance) {
+        let angle = current.angle(of: spot)
+        instrument = .drawingArc(start: angle, current: angle)
+      } else if let current = compass,
+        hypot(location.x - current.center.x, location.y - current.center.y) <= grabDistance
+      {
+        instrument = .movingCompass(last: location)
+      } else {
+        compass = Compass(center: spot, radius: 0)
+        instrument = .settingCompass
+      }
+    }
+    needsDisplay = true
+  }
+
+  private func dragInstrument(_ event: NSEvent) {
+    let location = convert(event.locationInWindow, from: nil)
+    switch instrument {
+    case .movingSquare(let last):
+      setSquare = setSquare?.moved(byX: location.x - last.x, y: location.y - last.y)
+      instrument = .movingSquare(last: location)
+    case .drawingAlong(let edge):
+      if let anchor = shapeAnchor {
+        stroke = SetSquare.stroke(
+          along: edge, from: anchor, to: shapePoint(event, snapped: false),
+          pen: pen)
+      }
+    case .settingCompass:
+      if var current = compass {
+        current.radius = hypot(location.x - current.center.x, location.y - current.center.y)
+        compass = current
+      }
+    case .movingCompass(let last):
+      if var current = compass {
+        current.center = (
+          current.center.x + location.x - last.x, current.center.y + location.y - last.y
+        )
+        compass = current
+      }
+      instrument = .movingCompass(last: location)
+    case .drawingArc(let start, let previous):
+      guard let current = compass else { return }
+      let angle = Compass.unwrapped(
+        current.angle(of: (location.x, location.y)), after: previous)
+      instrument = .drawingArc(start: start, current: angle)
+      stroke = current.arc(
+        from: start, to: angle, duration: event.timestamp - strokeStart, pen: pen)
+    case nil:
+      return
+    }
+    needsDisplay = true
+  }
+
+  private func endInstrument() {
+    if let finished = stroke { commit(finished) }
+    stroke = nil
+    shapeAnchor = nil
+    instrument = nil
+    needsDisplay = true
+  }
+
+  /// Turns the set square by the trackpad's rotation gesture, in 15° steps when angle
+  /// snapping is on.
+  override func rotate(with event: NSEvent) {
+    guard tool == .setSquare, let square = setSquare else {
+      super.rotate(with: event)
+      return
+    }
+    // AppKit's rotation is counterclockwise in degrees; the page's y axis points down.
+    // The unsnapped angle accumulates apart, so small gesture steps are not swallowed by
+    // rounding.
+    squareRawAngle -= Double(event.rotation) * .pi / 180
+    setSquare = square.rotated(to: squareRawAngle, snapped: snapsAngles)
+    needsDisplay = true
   }
 
   /// Moves the laser dot and starts the timer that fades its trail.
