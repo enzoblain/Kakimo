@@ -1,0 +1,113 @@
+# Kakimo file format
+
+Format version: **1**.
+
+A Kakimo document is a package: a folder with the `.kakimo` extension that macOS shows as a single file. It holds the document as one JSON file and its attachments as plain files, so it can be read without Kakimo and diffs reasonably under version control.
+
+`KakimoKit` implements this specification in `Sources/KakimoKit/DocumentFormat.swift`: `Document.fileWrapper()` writes a package, `Document(fileWrapper:)` reads one.
+
+## Package layout
+
+```
+Notes.kakimo/
+  document.json      the document: pages, layers, strokes
+  attachments/       files the document uses, such as a background PDF or images
+    background.pdf
+    image 1.png
+```
+
+- `document.json` is required.
+- `attachments/` is written only when the document has attachments. Each attachment is a regular file directly inside it; its file name is the name elements use to refer to it. Names are a single path component without `/`, `:` or NUL, and do not start with a period. Readers skip files whose name starts with a period (Finder adds `.DS_Store` to packages a user browses) and refuse subfolders.
+- Readers ignore any other entry of the package.
+
+## `document.json`
+
+UTF-8 JSON. Writers sort object keys and add no whitespace, so saving the same document twice gives the same bytes.
+
+### Document
+
+| Key | Type | Description |
+|---|---|---|
+| `format` | string | Always `"kakimo"`. A file without it is not a Kakimo document. |
+| `version` | integer | The format version that wrote the file, at least 1. |
+| `pages` | array of [pages](#page) | The pages in reading order. At least one. |
+
+### Page
+
+| Key | Type | Description |
+|---|---|---|
+| `width` | number | Page width, in PostScript points (1/72 inch). Finite and positive. |
+| `height` | number | Page height, in points. Finite and positive. |
+| `layers` | array of [layers](#layer) | The layers from bottom to top. At least one; their `id`s are distinct. |
+| `activeLayer` | string (UUID) | The `id` of the layer new strokes go to. If no layer has this `id`, readers use the top layer. |
+
+### Layer
+
+| Key | Type | Description |
+|---|---|---|
+| `id` | string (UUID) | Identifies the layer on its page. |
+| `name` | string | The name shown in the layers panel. |
+| `visible` | boolean | Whether the layer is drawn. A hidden layer keeps its strokes. |
+| `strokes` | array of [strokes](#stroke) | The strokes in drawing order: later strokes cover earlier ones. |
+
+### Stroke
+
+| Key | Type | Description |
+|---|---|---|
+| `points` | array of numbers | The points of the stroke in drawing order, flat, six numbers per point (see below). Its length is a multiple of 6; it may be empty. |
+
+Each point is six consecutive numbers, all finite:
+
+| Offset | Value | Range |
+|---|---|---|
+| 0 | `x`: horizontal position, in points from the page's left edge | any |
+| 1 | `y`: vertical position, in points from the page's top edge | any |
+| 2 | `pressure`, from no force to full force | 0 to 1 |
+| 3 | `tiltX`: tilt along the horizontal axis, -1 leaning left, 1 leaning right, 0 upright | -1 to 1 |
+| 4 | `tiltY`: tilt along the vertical axis, -1 leaning up, 1 leaning down, 0 upright | -1 to 1 |
+| 5 | `time`: seconds since the stroke's first point, never decreasing | 0 or more |
+
+A flat array keeps files about half the size of one object per point. Strokes store raw pen input only: their width and color come from the pen settings, which are not part of the document in version 1.
+
+Readers normalize points as live input is: pressure and tilt are clamped to their ranges, a time earlier than the previous point's takes that point's time, and a point at the same position as the previous one is merged into it, keeping its pressure and tilt. A file written by Kakimo is unchanged by this.
+
+### Example
+
+A one-page US Letter document with one layer and a two-point stroke, indented here for reading:
+
+```json
+{
+  "format": "kakimo",
+  "pages": [
+    {
+      "activeLayer": "6F1C2A4E-0B7D-4E8A-9C3F-2D5B8E1A7C40",
+      "height": 792,
+      "layers": [
+        {
+          "id": "6F1C2A4E-0B7D-4E8A-9C3F-2D5B8E1A7C40",
+          "name": "Ink",
+          "strokes": [
+            { "points": [10, 20, 0.5, -0.25, 0.75, 0, 30.5, 40, 1, 0, 0, 0.125] }
+          ],
+          "visible": true
+        }
+      ],
+      "width": 612
+    }
+  ],
+  "version": 1
+}
+```
+
+## Versions and compatibility
+
+- A reader reads every version up to its own and refuses a file with a later `version`, reporting it as written by a newer Kakimo, rather than opening it and dropping what it does not know on the next save. It reads `format` and `version` before the rest, so a later version is reported as such even when its body no longer fits this schema.
+- Readers ignore keys they do not know.
+- Adding an element that older readers could ignore without losing data on save is still a new version, since they would drop it when saving: every change to what a document holds increases `version`, and this file describes each version's additions.
+- A reader refuses, as corrupted, a file that breaks a rule above: missing or mistyped keys, no page, a page without layers or with two layers sharing an `id`, a non-positive or non-finite page size, a `points` length that is not a multiple of 6, a non-finite number, or an `attachments` entry that is not a folder or holds a subfolder.
+
+## History
+
+| Version | Changes |
+|---|---|
+| 1 | First version: pages with size, layers with name and visibility, active layer, strokes with pressure, tilt and time, attachments. |

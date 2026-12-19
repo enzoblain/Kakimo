@@ -11,6 +11,14 @@ public final class Document {
   /// The pages, in reading order. Never empty.
   public private(set) var pages: [Page]
 
+  /// Files stored in the document package, such as a background PDF or an inserted image,
+  /// keyed by file name. Elements refer to them by that name. Not undoable: editing the
+  /// elements that use an attachment is.
+  ///
+  /// A name is a single path component that does not start with a period; saving a document
+  /// with any other name throws ``DocumentFormatError/invalidAttachmentName(_:)``.
+  public var attachments: [String: Data]
+
   /// Where edits are recorded. Setting it also hands it to every page, so strokes and page
   /// operations share one undo history.
   @ObservationIgnored public var undoManager: UndoManager? {
@@ -21,9 +29,13 @@ public final class Document {
   ///
   /// - Parameters:
   ///   - pages: The initial pages; a document given none starts with one empty A4 page.
+  ///   - attachments: The files stored in the package, keyed by file name.
   ///   - undoManager: Where edits are recorded for undo.
-  public init(pages: [Page] = [], undoManager: UndoManager? = nil) {
+  public init(
+    pages: [Page] = [], attachments: [String: Data] = [:], undoManager: UndoManager? = nil
+  ) {
     self.pages = pages.isEmpty ? [Page()] : pages
+    self.attachments = attachments
     self.undoManager = undoManager
     for page in self.pages { page.undoManager = undoManager }
   }
