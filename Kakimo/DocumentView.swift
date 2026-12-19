@@ -7,7 +7,7 @@ struct DocumentView: View {
   private let margin: CGFloat = 24
 
   /// The pages and their undo history.
-  @State private var document = Document()
+  @State private var document: KakimoKit.Document
   /// The page the page commands act on: the last one drawn on or added.
   @State private var currentIndex = 0
   /// The window's undo manager, which the Edit menu's Undo and Redo drive.
@@ -32,6 +32,16 @@ struct DocumentView: View {
 
   /// The size zoom-to-fit measures: the current page's.
   private var pageSize: PageSize { document.pages[current].size }
+
+  /// Creates a window's content.
+  ///
+  /// - Parameter templateID: The template the first page follows; the default setup of new
+  ///   documents when `nil` or when the template no longer exists.
+  init(templateID: PageTemplate.ID? = nil) {
+    let template =
+      pageTemplates.templates.first { $0.id == templateID } ?? pageTemplates.defaultTemplate
+    _document = State(initialValue: KakimoKit.Document(template: template))
+  }
 
   private struct Viewport: Equatable {
     var offset: CGPoint = .zero
@@ -129,7 +139,12 @@ struct DocumentView: View {
   private var pageActions: PageActions {
     PageActions(
       add: {
-        document.addPage()
+        // Without a chosen default, a new page keeps the paper format of the last one.
+        if pageTemplates.defaultID == nil {
+          document.addPage()
+        } else {
+          document.addPage(template: pageTemplates.defaultTemplate)
+        }
         currentIndex = document.pages.count - 1
       },
       duplicate: {
@@ -146,6 +161,8 @@ struct DocumentView: View {
       setPaper: { document.pages[current].setBackground($0) },
       pageSize: document.pages[current].size,
       setPageSize: { document.pages[current].setSize($0) },
+      makeTemplate: { document.pages[current].template(named: $0) },
+      applyTemplate: { document.pages[current].apply($0) },
       canDelete: document.pages.count > 1,
       canMoveUp: current > 0,
       canMoveDown: current < document.pages.count - 1
@@ -259,6 +276,8 @@ struct PageActions {
   var setPaper: (PageBackground) -> Void
   var pageSize: PageSize
   var setPageSize: (PageSize) -> Void
+  var makeTemplate: (String) -> PageTemplate
+  var applyTemplate: (PageTemplate) -> Void
   var canDelete: Bool
   var canMoveUp: Bool
   var canMoveDown: Bool

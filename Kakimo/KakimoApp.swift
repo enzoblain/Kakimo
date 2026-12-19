@@ -1,3 +1,4 @@
+import KakimoKit
 import SwiftUI
 
 /// The application entry point.
@@ -9,8 +10,10 @@ struct KakimoApp: App {
   var body: some Scene {
     // A plain window group until task 2.5 moves documents to NSDocument, which brings
     // opening, saving, autosave and versions.
-    WindowGroup("Untitled") {
-      DocumentView()
+    WindowGroup("Untitled", for: NewDocumentRequest.self) { $request in
+      DocumentView(templateID: request.templateID)
+    } defaultValue: {
+      NewDocumentRequest()
     }
     .defaultSize(width: 900, height: 1000)
     .commands {
@@ -31,6 +34,8 @@ struct KakimoApp: App {
           .disabled(!(pageActions?.canMoveDown ?? false))
         Divider()
         PaperCommands(actions: pageActions)
+        Divider()
+        TemplateCommands(actions: pageActions)
       }
       CommandGroup(after: .toolbar) {
         Button("Zoom In") { zoomActions?.zoomIn() }
