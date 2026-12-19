@@ -20,8 +20,9 @@ What works now:
 - **Paper**: the Page menu sets the current page's pattern (plain, ruled, ruled with margin, grid, dots, isometric), paper color (white, cream, yellow, blue, gray) and size (A4, A5, US Letter, portrait or landscape), undoably.
 - **Templates**: the Page menu saves the current page's size and paper as a named template, applies a template to the page, opens a new window from one, and picks the template new pages and documents start from. Templates are kept across launches.
 - **Zoom and scroll**: pinch on a trackpad, scroll with the trackpad or mouse, and use the View menu's Zoom In (⌘+), Zoom Out (⌘-), Actual Size (⌘0) and Zoom to Fit (⌘9), from 25 % to 400 %.
+- **Files**: documents open and save as `.kakimo` packages, with File > Open Recent, autosave in place, Revert To > Browse All Versions, and recovery of unsaved work after a crash or force quit.
 
-Planned, in order (see the [roadmap](docs/roadmap.md)): saving and autosave, PDF annotation and export, selection, shapes and geometry tools (set square, compass, grid snapping), text, images and LaTeX, display modes and presentation, customizable toolbars and shortcuts.
+Planned, in order (see the [roadmap](docs/roadmap.md)): PDF annotation and export, selection, shapes and geometry tools (set square, compass, grid snapping), text, images and LaTeX, display modes and presentation, customizable toolbars and shortcuts.
 
 ## Install
 
@@ -29,7 +30,7 @@ Not released yet. Kakimo will require macOS 26 or later and ship as a signed and
 
 ## How it works
 
-- **App** (`Kakimo.xcodeproj`): SwiftUI, with AppKit for the drawing view and tablet events; documents are `NSDocument`s (autosave, versions, crash recovery).
+- **App** (`Kakimo.xcodeproj`): SwiftUI, with AppKit for the drawing view and tablet events; documents are SwiftUI `DocumentGroup` documents, which SwiftUI backs with `NSDocument` (autosave, versions, crash recovery). `Info.plist` declares the `.kakimo` package type.
 - **KakimoKit** (`KakimoKit/`): a Swift package with the document model and the drawing engine, independent of the UI.
 - **Input**: the page's AppKit view turns `NSEvent`s from a tablet pen, a mouse or a Force Touch trackpad into `KakimoKit` strokes, whose points keep position, pressure, tilt and time; `StrokeRenderer` (Core Graphics) `BackgroundRenderer` draws each page's paper under them at any zoom, keeping lines at least one device pixel wide; `StrokeRenderer` draws them as one filled outline per stroke, smoothed with a Catmull-Rom spline and widened by pressure, while drawing and after. Debug builds show the latest sample in an overlay.
 - **PDF**: PDFKit for rendering, outline, links, search and text selection; annotations live in Kakimo's layers and are flattened on export.

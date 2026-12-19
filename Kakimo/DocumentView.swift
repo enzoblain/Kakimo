@@ -6,8 +6,8 @@ struct DocumentView: View {
   /// The margin around the page, in points.
   private let margin: CGFloat = 24
 
-  /// The pages and their undo history.
-  @State private var document: KakimoKit.Document
+  /// The pages and their undo history, owned by the `NSDocument` behind the window.
+  let document: KakimoKit.Document
   /// The page the page commands act on: the last one drawn on or added.
   @State private var currentIndex = 0
   /// The window's undo manager, which the Edit menu's Undo and Redo drive.
@@ -32,16 +32,6 @@ struct DocumentView: View {
 
   /// The size zoom-to-fit measures: the current page's.
   private var pageSize: PageSize { document.pages[current].size }
-
-  /// Creates a window's content.
-  ///
-  /// - Parameter templateID: The template the first page follows; the default setup of new
-  ///   documents when `nil` or when the template no longer exists.
-  init(templateID: PageTemplate.ID? = nil) {
-    let template =
-      pageTemplates.templates.first { $0.id == templateID } ?? pageTemplates.defaultTemplate
-    _document = State(initialValue: KakimoKit.Document(template: template))
-  }
 
   private struct Viewport: Equatable {
     var offset: CGPoint = .zero
@@ -242,7 +232,7 @@ struct PageView: View {
 }
 
 #Preview {
-  DocumentView()
+  DocumentView(document: KakimoKit.Document())
 }
 
 /// The zoom commands of the focused document window, called by the View menu.

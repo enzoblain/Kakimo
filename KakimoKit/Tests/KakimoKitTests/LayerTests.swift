@@ -159,6 +159,20 @@ struct LayerTests {
     #expect(page.layers.count == 2)
   }
 
+  /// The app marks a document edited when an undo is registered, so hiding and renaming a
+  /// layer must register one or autosave would never save them.
+  @Test func hidingAndRenamingRegisterUndoSteps() {
+    let (page, manager) = makePage()
+    let id = page.layers[0].id
+    #expect(!manager.canUndo)
+    step(manager) { page.setLayerVisible(false, for: id) }
+    #expect(manager.canUndo)
+    manager.undo()
+    #expect(!manager.canUndo)
+    step(manager) { page.renameLayer("Notes", for: id) }
+    #expect(manager.canUndo)
+  }
+
   @Test func activeLayerFallsBackWhenUndoRemovesIt() {
     let (page, manager) = makePage()
     step(manager) { page.addLayer() }

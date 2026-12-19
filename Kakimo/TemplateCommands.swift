@@ -5,19 +5,11 @@ import SwiftUI
 /// The templates of the app, shared by every window and saved in Application Support.
 @MainActor let pageTemplates = PageTemplateStore.standard()
 
-/// What a window is opened for: a new document, from a template or the default setup. The
-/// token makes each request a distinct window value, so every request opens a new window.
-struct NewDocumentRequest: Codable, Hashable {
-  var templateID: PageTemplate.ID?
-  var token = UUID()
-}
-
 /// The Page menu's template commands: save the page setup, apply a template to the page, start
 /// a document from one, choose the default for new pages and documents.
 struct TemplateCommands: View {
   /// The focused window's page commands, `nil` when no document is focused.
   let actions: PageActions?
-  @Environment(\.openWindow) private var openWindow
 
   var body: some View {
     Menu("Templates") {
@@ -29,7 +21,8 @@ struct TemplateCommands: View {
           Button("Apply to Page") { actions?.applyTemplate(template) }
             .disabled(actions == nil)
           Button("New Document from Template") {
-            openWindow(value: NewDocumentRequest(templateID: template.id))
+            KakimoDocument.nextTemplateID = template.id
+            NSDocumentController.shared.newDocument(nil)
           }
           Toggle(
             "Use for New Pages and Documents",
