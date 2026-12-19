@@ -21,9 +21,23 @@ import Testing
   @Test func anchorStaysUnderTheSamePagePoint() {
     let anchor = CGPoint(x: 300, y: 200)
     let old = CGPoint(x: 100, y: 50)
-    let new = Zoom.offset(keeping: anchor, from: old, margin: 24, oldZoom: 1, newZoom: 2)
+    let new = Zoom.offset(
+      keeping: anchor, from: old, page: PageSize(width: 300, height: 400),
+      in: CGSize(width: 200, height: 200), margin: 24, oldZoom: 1, newZoom: 2)
     let before = (old.x + anchor.x - 24) / 1
     let after = (new.x + anchor.x - 24) / 2
     #expect(abs(before - after) < 1e-9)
+  }
+
+  @Test func centeredPageKeepsItsPointUnderTheAnchor() {
+    let page = PageSize(width: 100, height: 100)
+    let viewport = CGSize(width: 400, height: 400)
+    let anchor = CGPoint(x: 200, y: 200)
+    // At 100 % the page is centered at 150...250, so the viewport center is page point 50.
+    let new = Zoom.offset(
+      keeping: anchor, from: .zero, page: page, in: viewport, margin: 24, oldZoom: 1, newZoom: 4)
+    // The zoomed page is 400 wide, so it starts at the margin: point 50 sits at 24 + 200.
+    #expect(abs(new.x - 24) < 1e-9)
+    #expect(abs(new.y - 24) < 1e-9)
   }
 }

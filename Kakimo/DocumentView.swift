@@ -78,7 +78,8 @@ struct DocumentView: View {
     guard new != zoom else { return }
     let fixed = anchor ?? CGPoint(x: viewport.size.width / 2, y: viewport.size.height / 2)
     let offset = Zoom.offset(
-      keeping: fixed, from: viewport.offset, margin: margin, oldZoom: zoom, newZoom: new)
+      keeping: fixed, from: viewport.offset, page: page, in: viewport.size,
+      margin: margin, oldZoom: zoom, newZoom: new)
     zoom = new
     scrollPosition.scrollTo(point: offset)
   }

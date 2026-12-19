@@ -45,22 +45,30 @@ public enum Zoom {
 
   /// Returns the scroll offset that keeps the page point under `anchor` still while zooming.
   ///
+  /// The page sits `margin` points from the content edge, or centered when it is smaller
+  /// than the viewport; both zooms use that rule to place it.
+  ///
   /// - Parameters:
   ///   - anchor: The fixed point, in viewport coordinates (the viewport center for menu zoom,
   ///     the pinch location for a pinch).
   ///   - offset: The current scroll offset of the content.
+  ///   - page: The page size, in points at 100 %.
+  ///   - viewport: The visible area, in points.
   ///   - margin: The space around the page inside the content, in points.
   ///   - oldZoom: The zoom before the change.
   ///   - newZoom: The zoom after the change.
   /// - Returns: The scroll offset to apply with the new zoom.
   public static func offset(
-    keeping anchor: CGPoint, from offset: CGPoint, margin: Double,
-    oldZoom: Double, newZoom: Double
+    keeping anchor: CGPoint, from offset: CGPoint, page: PageSize, in viewport: CGSize,
+    margin: Double, oldZoom: Double, newZoom: Double
   ) -> CGPoint {
-    func axis(_ offset: Double, _ anchor: Double) -> Double {
-      let pagePoint = (offset + anchor - margin) / oldZoom
-      return max(0, pagePoint * newZoom + margin - anchor)
+    func axis(_ offset: Double, _ anchor: Double, _ page: Double, _ viewport: Double) -> Double {
+      func origin(_ zoom: Double) -> Double { max(margin, (viewport - page * zoom) / 2) }
+      let pagePoint = (offset + anchor - origin(oldZoom)) / oldZoom
+      return max(0, pagePoint * newZoom + origin(newZoom) - anchor)
     }
-    return CGPoint(x: axis(offset.x, anchor.x), y: axis(offset.y, anchor.y))
+    return CGPoint(
+      x: axis(offset.x, anchor.x, page.width, viewport.width),
+      y: axis(offset.y, anchor.y, page.height, viewport.height))
   }
 }
