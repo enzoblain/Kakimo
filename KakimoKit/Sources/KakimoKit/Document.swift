@@ -54,7 +54,7 @@ public final class Document {
   }
 
   /// Inserts a copy of a page right after it, as one undo step. The copy has its own undo
-  /// history but the same size and strokes.
+  /// history but the same size and layers.
   ///
   /// - Parameter index: The position of the page to copy.
   /// - Returns: The copy, or `nil` if `index` is out of range.
@@ -62,7 +62,9 @@ public final class Document {
   public func duplicatePage(at index: Int) -> Page? {
     guard pages.indices.contains(index) else { return nil }
     let source = pages[index]
-    let copy = Page(size: source.size, strokes: source.strokes, undoManager: undoManager)
+    let copy = Page(
+      size: source.size, layers: source.layers, activeLayerID: source.activeLayerID,
+      undoManager: undoManager)
     var new = pages
     new.insert(copy, at: index + 1)
     replace(with: new, actionName: "Duplicate Page")

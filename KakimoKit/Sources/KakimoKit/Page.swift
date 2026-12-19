@@ -1,19 +1,24 @@
 import Foundation
 import Observation
 
-/// The strokes of one page, with unlimited undo and redo.
+/// The layers of one page, with unlimited undo and redo.
 ///
-/// Every edit is recorded on an `UndoManager` as the strokes before and after it, so undo and
-/// redo are exact whatever the edit was (a stroke, a partial erasure that split several strokes,
-/// a whole-stroke erasure). Strokes are value types with copy-on-write storage, so a snapshot
-/// shares memory with the page until the edit actually changes a stroke.
+/// A page has at least one layer, and exactly one is active: new strokes go to it and erasers
+/// work on it. Every edit is recorded on an `UndoManager` as the layers before and after it, so
+/// undo and redo are exact whatever the edit was (a stroke, a partial erasure that split
+/// several strokes, a merge). Strokes are value types with copy-on-write storage, so a
+/// snapshot shares memory with the page until the edit actually changes a stroke.
 ///
-/// The page is observable: undo and redo change `strokes` outside any view event, and SwiftUI
+/// The page is observable: undo and redo change the layers outside any view event, and SwiftUI
 /// only redraws the canvas if it can see that change.
 @MainActor @Observable
 public final class Page: Identifiable {
-  /// The strokes, in drawing order.
-  public private(set) var strokes: [Stroke]
+  /// The layers, from bottom to top. Never empty.
+  public private(set) var layers: [Layer]
+
+  /// The identity of the active layer. Selection is not undoable; if an undo removes the
+  /// active layer, ``activeLayer`` falls back to the top one.
+  public private(set) var activeLayerID: Layer.ID
 
   /// The page size.
   public var size: PageSize
@@ -22,67 +27,203 @@ public final class Page: Identifiable {
   /// menu; with `nil`, edits apply but cannot be undone.
   @ObservationIgnored public var undoManager: UndoManager?
 
-  /// The strokes as they were when the open erasure gesture started, `nil` between gestures.
-  @ObservationIgnored private var erasureStart: [Stroke]?
+  /// The layers as they were when the open erasure gesture started, `nil` between gestures.
+  @ObservationIgnored private var erasureStart: [Layer]?
 
-  /// Creates a page.
+  /// Creates a page with a single layer holding the given strokes.
   ///
   /// - Parameters:
   ///   - size: The page size.
   ///   - strokes: The strokes already on the page, in drawing order.
   ///   - undoManager: Where edits are recorded for undo.
-  public init(size: PageSize = .a4, strokes: [Stroke] = [], undoManager: UndoManager? = nil) {
+  public convenience init(
+    size: PageSize = .a4, strokes: [Stroke] = [], undoManager: UndoManager? = nil
+  ) {
+    self.init(size: size, layers: [Layer(strokes: strokes)], undoManager: undoManager)
+  }
+
+  /// Creates a page from layers.
+  ///
+  /// - Parameters:
+  ///   - size: The page size.
+  ///   - layers: The layers from bottom to top; a page given none gets one empty layer.
+  ///   - activeLayerID: The active layer; the top layer if it is `nil` or not among `layers`.
+  ///   - undoManager: Where edits are recorded for undo.
+  public init(
+    size: PageSize = .a4, layers: [Layer], activeLayerID: Layer.ID? = nil,
+    undoManager: UndoManager? = nil
+  ) {
+    let layers = layers.isEmpty ? [Layer()] : layers
     self.size = size
-    self.strokes = strokes
+    self.layers = layers
+    self.activeLayerID =
+      layers.first { $0.id == activeLayerID }?.id ?? layers[layers.count - 1].id
     self.undoManager = undoManager
   }
 
-  /// Adds a finished stroke on top of the others, as one undo step.
+  /// The layer new strokes go to.
+  public var activeLayer: Layer { layers[activeIndex] }
+
+  /// The strokes of the active layer, in drawing order.
+  public var strokes: [Stroke] { layers[activeIndex].strokes }
+
+  /// The position of the active layer in ``layers``.
+  private var activeIndex: Int {
+    layers.firstIndex { $0.id == activeLayerID } ?? layers.count - 1
+  }
+
+  /// The strokes of the visible layers below the active one, in drawing order.
+  public var visibleStrokesBelow: [Stroke] {
+    layers[..<activeIndex].filter(\.isVisible).flatMap(\.strokes)
+  }
+
+  /// The strokes of the visible layers above the active one, in drawing order.
+  public var visibleStrokesAbove: [Stroke] {
+    layers[(activeIndex + 1)...].filter(\.isVisible).flatMap(\.strokes)
+  }
+
+  /// The strokes to draw, bottom layer first: those of the visible layers only.
+  public var visibleStrokes: [Stroke] {
+    layers.filter(\.isVisible).flatMap(\.strokes)
+  }
+
+  // MARK: Strokes
+
+  /// Adds a finished stroke on top of the active layer, as one undo step. Drawing on a hidden
+  /// layer shows it, so ink never disappears as it is drawn.
   ///
   /// - Parameter stroke: The stroke to add.
   public func add(_ stroke: Stroke) {
-    replace(with: strokes + [stroke], actionName: "Draw")
+    var new = layers
+    new[activeIndex].strokes.append(stroke)
+    new[activeIndex].isVisible = true
+    replace(with: new, actionName: "Draw")
   }
 
-  /// Applies one move of an eraser. All moves between ``beginErasure()`` and ``endErasure()``
-  /// become a single undo step, so one sweep of the pen undoes in one ⌘Z, not one per event.
+  /// Applies one move of an eraser to the active layer. All moves between ``beginErasure()``
+  /// and ``endErasure()`` become a single undo step, so one sweep of the pen undoes in one ⌘Z,
+  /// not one per event.
   ///
-  /// - Parameter remaining: The strokes left after the move. Outside a gesture it is its own
-  ///   undo step.
+  /// - Parameter remaining: The active layer's strokes left after the move. Outside a gesture
+  ///   it is its own undo step.
   public func erase(leaving remaining: [Stroke]) {
+    var new = layers
+    new[activeIndex].strokes = remaining
     if erasureStart == nil {
-      replace(with: remaining, actionName: "Erase")
+      replace(with: new, actionName: "Erase")
     } else {
-      strokes = remaining
+      layers = new
     }
   }
 
   /// Starts grouping the following ``erase(leaving:)`` calls into one undo step.
   public func beginErasure() {
-    if erasureStart == nil { erasureStart = strokes }
+    if erasureStart == nil { erasureStart = layers }
   }
 
   /// Ends the erasure gesture and records it, unless it removed nothing.
   public func endErasure() {
     guard let start = erasureStart else { return }
     erasureStart = nil
-    guard start != strokes else { return }
-    record(from: start, to: strokes, actionName: "Erase")
+    guard start != layers else { return }
+    record(from: start, to: layers, actionName: "Erase")
   }
 
-  /// Replaces the strokes and records the change.
-  private func replace(with new: [Stroke], actionName: String) {
-    let old = strokes
-    strokes = new
+  // MARK: Layers
+
+  /// Adds an empty layer above the active one and makes it active, as one undo step.
+  ///
+  /// - Parameter name: The layer's name; "Layer N" by default, N being the layer count.
+  /// - Returns: The new layer.
+  @discardableResult
+  public func addLayer(named name: String? = nil) -> Layer {
+    let layer = Layer(name: name ?? "Layer \(layers.count + 1)")
+    var new = layers
+    new.insert(layer, at: activeIndex + 1)
+    replace(with: new, actionName: "Add Layer")
+    activeLayerID = layer.id
+    return layer
+  }
+
+  /// Makes a layer the active one. Not an undo step.
+  ///
+  /// - Parameter id: The layer's identity.
+  /// - Returns: Whether the layer exists on this page.
+  @discardableResult
+  public func setActiveLayer(_ id: Layer.ID) -> Bool {
+    guard layers.contains(where: { $0.id == id }) else { return false }
+    activeLayerID = id
+    return true
+  }
+
+  /// Shows or hides a layer, as one undo step.
+  ///
+  /// - Parameters:
+  ///   - isVisible: Whether the layer is drawn.
+  ///   - id: The layer's identity.
+  /// - Returns: Whether the visibility changed.
+  @discardableResult
+  public func setLayerVisible(_ isVisible: Bool, for id: Layer.ID) -> Bool {
+    guard let index = layers.firstIndex(where: { $0.id == id }),
+      layers[index].isVisible != isVisible
+    else { return false }
+    var new = layers
+    new[index].isVisible = isVisible
+    replace(with: new, actionName: isVisible ? "Show Layer" : "Hide Layer")
+    return true
+  }
+
+  /// Renames a layer, as one undo step. Surrounding whitespace is trimmed and an empty name
+  /// is refused.
+  ///
+  /// - Parameters:
+  ///   - name: The new name.
+  ///   - id: The layer's identity.
+  /// - Returns: Whether the name changed.
+  @discardableResult
+  public func renameLayer(_ name: String, for id: Layer.ID) -> Bool {
+    let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !name.isEmpty, let index = layers.firstIndex(where: { $0.id == id }),
+      layers[index].name != name
+    else { return false }
+    var new = layers
+    new[index].name = name
+    replace(with: new, actionName: "Rename Layer")
+    return true
+  }
+
+  /// Merges a layer into the one right below it, as one undo step: its strokes go on top of
+  /// the lower layer's, which keeps its name and visibility, and the merged layer disappears.
+  /// The bottom layer has nothing below to merge into.
+  ///
+  /// - Parameter id: The identity of the layer to merge down.
+  /// - Returns: Whether the layers were merged.
+  @discardableResult
+  public func mergeLayerDown(_ id: Layer.ID) -> Bool {
+    guard let index = layers.firstIndex(where: { $0.id == id }), index > 0 else { return false }
+    var new = layers
+    let upper = new.remove(at: index)
+    new[index - 1].strokes += upper.strokes
+    replace(with: new, actionName: "Merge Layer")
+    if activeLayerID == id { activeLayerID = new[index - 1].id }
+    return true
+  }
+
+  // MARK: Undo
+
+  /// Replaces the layers and records the change.
+  private func replace(with new: [Layer], actionName: String) {
+    let old = layers
+    layers = new
     record(from: old, to: new, actionName: actionName)
   }
 
   /// Registers the undo that restores `old`; running it registers the redo that restores `new`.
-  private func record(from old: [Stroke], to new: [Stroke], actionName: String) {
+  private func record(from old: [Layer], to new: [Layer], actionName: String) {
     guard let undoManager else { return }
     undoManager.registerUndo(withTarget: self) { page in
       MainActor.assumeIsolated {
-        page.strokes = old
+        page.layers = old
         page.record(from: new, to: old, actionName: actionName)
       }
     }
