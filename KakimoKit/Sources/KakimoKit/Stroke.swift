@@ -1,8 +1,11 @@
 /// A freehand stroke: the ordered points of one pen gesture, from touch-down to lift-off.
 ///
-/// A stroke stores raw input only; its width, color and smoothing come from the tool that
-/// renders it, so the same points can be redrawn when those settings change.
-public struct Stroke: Hashable, Sendable {
+/// A stroke stores its raw input and the ``Pen`` that styles it, so the same points can be
+/// redrawn when the style changes.
+public struct Stroke: Hashable, Sendable, Codable {
+  /// The style the stroke is drawn with: color, width, dashes, fill and kind.
+  public var pen: Pen
+
   /// The points, in the order they were drawn. Their times never decrease.
   public private(set) var points: [StrokePoint]
 
@@ -10,8 +13,11 @@ public struct Stroke: Hashable, Sendable {
   ///
   /// The points go through ``append(_:)``, so they get the same clean-up as live input.
   ///
-  /// - Parameter points: The points, in the order they were drawn.
-  public init(points: [StrokePoint] = []) {
+  /// - Parameters:
+  ///   - points: The points, in the order they were drawn.
+  ///   - pen: The style of the stroke. Defaults to ``Pen/standard``.
+  public init(points: [StrokePoint] = [], pen: Pen = .standard) {
+    self.pen = pen
     self.points = []
     self.points.reserveCapacity(points.count)
     for point in points {

@@ -20,13 +20,29 @@ enum DrawingTool: Hashable {
   case partialEraser
   /// Erases every stroke the tip touches.
   case strokeEraser
+  /// Draws wide translucent strokes that leave the ink underneath visible.
+  case highlighter
+  /// Draws opaque white strokes that hide the ink underneath.
+  case whiteout
+  /// Shows a fading trail under the tip without drawing anything on the page.
+  case laser
 
-  /// The eraser mode of this tool, or `nil` for the pen.
+  /// The eraser mode of this tool, or `nil` if it is not an eraser.
   var eraserMode: Eraser.Mode? {
     switch self {
-    case .pen: nil
+    case .pen, .highlighter, .whiteout, .laser: nil
     case .partialEraser: .partial
     case .strokeEraser: .stroke
+    }
+  }
+}
+
+extension DrawingTool {
+  /// Whether the tool leaves strokes on the page.
+  var drawsStrokes: Bool {
+    switch self {
+    case .pen, .highlighter, .whiteout: true
+    case .partialEraser, .strokeEraser, .laser: false
     }
   }
 }
@@ -53,6 +69,8 @@ struct StrokeInput: NSViewRepresentable {
   var strokes: [Stroke] = []
   /// The selected tool. The eraser end of a tablet pen erases whatever tool is selected.
   var tool: DrawingTool = .pen
+  /// The style of the strokes drawn by the selected tool.
+  var pen: Pen = .standard
   /// Called for every sample of the stroke being drawn.
   var onSample: (InputSample) -> Void
   /// Called with each finished stroke.
@@ -69,6 +87,7 @@ struct StrokeInput: NSViewRepresentable {
     view.pageSize = pageSize
     view.strokes = strokes
     view.tool = tool
+    view.pen = pen
     view.onSample = onSample
     view.onStroke = onStroke
     view.onErase = onErase
@@ -81,6 +100,7 @@ struct StrokeInput: NSViewRepresentable {
     view.pageSize = pageSize
     view.strokes = strokes
     view.tool = tool
+    view.pen = pen
     view.onSample = onSample
     view.onStroke = onStroke
     view.onErase = onErase
@@ -117,6 +137,13 @@ final class StrokeInputView: NSView {
   var onEraseEnd: () -> Void = {}
   /// The selected tool.
   var tool: DrawingTool = .pen
+  /// The style given to each new stroke.
+  var pen: Pen = .standard
+
+  /// The laser pointer's trail, which is never saved.
+  private var laser = LaserPointer()
+  /// Redraws the fading trail until it is gone.
+  private var laserTimer: Timer?
 
   /// The eraser tip radius, in points; the size setting arrives with the toolbar.
   private let eraserRadius = 6.0
@@ -125,8 +152,6 @@ final class StrokeInputView: NSView {
   /// Where the eraser tip was at the previous event of the gesture.
   private var eraserPosition: (x: Double, y: Double) = (0, 0)
 
-  /// The pen that draws every stroke; the tool settings arrive with the toolbar.
-  private let pen = Pen()
   /// The stroke being drawn, `nil` between strokes.
   private var stroke: Stroke?
   /// The timestamp of the stroke's first event, which point times are measured from.
@@ -181,7 +206,11 @@ final class StrokeInputView: NSView {
       erase(mode: mode, to: eraserPosition)
       return
     }
-    stroke = Stroke()
+    if tool == .laser {
+      pointLaser(at: convert(event.locationInWindow, from: nil))
+      return
+    }
+    stroke = Stroke(pen: pen)
     strokeStart = event.timestamp
     trackpadPressure = nil
     add(event)
@@ -194,15 +223,20 @@ final class StrokeInputView: NSView {
       erase(mode: mode, to: (location.x, location.y))
       return
     }
+    if tool == .laser {
+      pointLaser(at: convert(event.locationInWindow, from: nil))
+      return
+    }
     add(event)
   }
 
   override func draw(_ dirtyRect: NSRect) {
     guard let context = NSGraphicsContext.current?.cgContext else { return }
-    StrokeRenderer.draw(strokes, pen: pen, in: context, dirtyRect: dirtyRect)
+    StrokeRenderer.draw(strokes, in: context, dirtyRect: dirtyRect)
     if let stroke {
-      StrokeRenderer.draw([stroke], pen: pen, in: context, dirtyRect: dirtyRect)
+      StrokeRenderer.draw([stroke], in: context, dirtyRect: dirtyRect)
     }
+    laser.draw(at: ProcessInfo.processInfo.systemUptime, in: context)
   }
 
   override func mouseUp(with event: NSEvent) {
@@ -211,6 +245,7 @@ final class StrokeInputView: NSView {
       onEraseEnd()
       return
     }
+    if tool == .laser { return }
     // The release event is not added: a pen reports zero pressure as it lifts, which would
     // end every stroke on a hairline.
     if let finished = stroke, !finished.isEmpty {
@@ -271,6 +306,38 @@ final class StrokeInputView: NSView {
     tabletDevice = event.pointingDeviceType == .eraser ? .eraser : .pen
   }
 
+  /// Moves the laser dot and starts the timer that fades its trail.
+  private func pointLaser(at location: CGPoint) {
+    let now = ProcessInfo.processInfo.systemUptime
+    let before = laserBounds()
+    laser.move(to: .init(x: location.x, y: location.y, time: now))
+    setNeedsDisplay(before.union(laserBounds()))
+    guard laserTimer == nil else { return }
+    laserTimer = Timer.scheduledTimer(withTimeInterval: 1.0 / 60, repeats: true) {
+      [weak self] _ in
+      MainActor.assumeIsolated {
+        guard let self else { return }
+        let area = self.laserBounds()
+        self.laser.forget(before: ProcessInfo.processInfo.systemUptime)
+        self.setNeedsDisplay(area)
+        if self.laser.trail.isEmpty {
+          self.laserTimer?.invalidate()
+          self.laserTimer = nil
+        }
+      }
+    }
+  }
+
+  /// The region the laser's trail and dot cover.
+  private func laserBounds() -> CGRect {
+    guard let first = laser.trail.first else { return .zero }
+    var box = CGRect(x: first.x, y: first.y, width: 0, height: 0)
+    for sample in laser.trail {
+      box = box.union(CGRect(x: sample.x, y: sample.y, width: 0, height: 0))
+    }
+    return box.insetBy(dx: -laser.radius - 2, dy: -laser.radius - 2)
+  }
+
   /// Moves the eraser tip to a new position, erasing what it sweeps over.
   private func erase(mode: Eraser.Mode, to position: (x: Double, y: Double)) {
     let eraser = Eraser(mode: mode, radius: eraserRadius)
@@ -326,7 +393,8 @@ final class StrokeInputView: NSView {
     for point in tail {
       box = box.union(CGRect(x: point.x, y: point.y, width: 0, height: 0))
     }
-    setNeedsDisplay(box.insetBy(dx: -pen.width - 2, dy: -pen.width - 2))
+    let reach = (stroke?.pen.width ?? 0) + 2
+    setNeedsDisplay(box.insetBy(dx: -reach, dy: -reach))
   }
 
   /// Whether the event comes from a tablet pen rather than a mouse or a trackpad.

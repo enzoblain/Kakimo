@@ -12,6 +12,12 @@ struct DocumentView: View {
   @Environment(\.undoManager) private var undoManager
   /// The selected tool.
   @State private var tool: DrawingTool = .pen
+  /// The style of each drawing tool, kept apart so switching tools keeps their settings.
+  @State private var pens: [DrawingTool: Pen] = [
+    .pen: .standard, .highlighter: .highlighter, .whiteout: .whiteout,
+  ]
+  /// Whether the style popover is open.
+  @State private var showsStyle = false
   /// The latest input sample, shown by the debug overlay.
   @State private var lastSample: InputSample?
   /// The zoom factor, 1 being 100 %.
@@ -33,7 +39,8 @@ struct DocumentView: View {
   var body: some View {
     ScrollView([.horizontal, .vertical]) {
       PageView(
-        size: pageSize, zoom: zoom, strokes: page.strokes, tool: tool, onSample: recordSample,
+        size: pageSize, zoom: zoom, strokes: page.strokes, tool: tool, pen: activePen,
+        onSample: recordSample,
         onStroke: { page.add($0) }, onEraseStart: { page.beginErasure() },
         onErase: { page.erase(leaving: $0) }, onEraseEnd: { page.endErasure() }
       )
@@ -48,9 +55,29 @@ struct DocumentView: View {
           Label("Pen", systemImage: "pencil.tip").tag(DrawingTool.pen)
           Label("Eraser", systemImage: "eraser").tag(DrawingTool.partialEraser)
           Label("Stroke Eraser", systemImage: "eraser.line.dashed").tag(DrawingTool.strokeEraser)
+          Label("Highlighter", systemImage: "highlighter").tag(DrawingTool.highlighter)
+          Label("Whiteout", systemImage: "square.fill").tag(DrawingTool.whiteout)
+          Label("Laser Pointer", systemImage: "dot.radiowaves.left.and.right")
+            .tag(DrawingTool.laser)
         }
         .pickerStyle(.segmented)
-        .help("Choose the pen or an eraser")
+        .help("Choose a drawing tool, an eraser or the laser pointer")
+      }
+      ToolbarItem {
+        Button("Style", systemImage: "paintpalette") { showsStyle.toggle() }
+          .disabled(!tool.drawsStrokes)
+          .help("Color, opacity, width, dashes and fill")
+          .popover(isPresented: $showsStyle) {
+            StyleControls(
+              pen: Binding(get: { activePen }, set: { pens[tool] = $0 }), tool: tool)
+          }
+      }
+      ToolbarItem {
+        Button("Default Tool", systemImage: "arrow.uturn.backward.circle") {
+          tool = .pen
+          pens[.pen] = .standard
+        }
+        .help("Back to the default pen: thin black ink")
       }
     }
     .scrollPosition($scrollPosition)
@@ -103,6 +130,9 @@ struct DocumentView: View {
     scrollPosition.scrollTo(point: offset)
   }
 
+  /// The style of the selected tool's strokes.
+  private var activePen: Pen { pens[tool] ?? .standard }
+
   private func recordSample(_ sample: InputSample) {
     // Only the debug overlay reads samples: release builds skip the per-event view update.
     #if DEBUG
@@ -121,6 +151,8 @@ struct PageView: View {
   var strokes: [Stroke] = []
   /// The selected tool.
   var tool: DrawingTool = .pen
+  /// The style of the strokes drawn by the selected tool.
+  var pen: Pen = .standard
   /// Called for every input sample of the stroke being drawn.
   var onSample: (InputSample) -> Void = { _ in }
   /// Called with each finished stroke.
@@ -141,7 +173,7 @@ struct PageView: View {
       .overlay {
         StrokeInput(
           pageSize: CGSize(width: size.width, height: size.height), strokes: strokes,
-          tool: tool, onSample: onSample, onStroke: onStroke, onErase: onErase,
+          tool: tool, pen: pen, onSample: onSample, onStroke: onStroke, onErase: onErase,
           onEraseStart: onEraseStart, onEraseEnd: onEraseEnd)
       }
       .accessibilityElement(children: .ignore)
