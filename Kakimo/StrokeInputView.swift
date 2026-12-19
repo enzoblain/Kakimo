@@ -56,6 +56,10 @@ struct StrokeInput: NSViewRepresentable {
   var onStroke: (Stroke) -> Void
   /// Called with the page's strokes after each erasure that changed them.
   var onErase: ([Stroke]) -> Void = { _ in }
+  /// Called when an eraser gesture starts.
+  var onEraseStart: () -> Void = {}
+  /// Called when an eraser gesture ends.
+  var onEraseEnd: () -> Void = {}
 
   func makeNSView(context: Context) -> StrokeInputView {
     let view = StrokeInputView()
@@ -64,6 +68,8 @@ struct StrokeInput: NSViewRepresentable {
     view.onSample = onSample
     view.onStroke = onStroke
     view.onErase = onErase
+    view.onEraseStart = onEraseStart
+    view.onEraseEnd = onEraseEnd
     return view
   }
 
@@ -73,6 +79,8 @@ struct StrokeInput: NSViewRepresentable {
     view.onSample = onSample
     view.onStroke = onStroke
     view.onErase = onErase
+    view.onEraseStart = onEraseStart
+    view.onEraseEnd = onEraseEnd
   }
 }
 
@@ -93,6 +101,10 @@ final class StrokeInputView: NSView {
   var onStroke: (Stroke) -> Void = { _ in }
   /// Called with the page's strokes after each erasure that changed them.
   var onErase: ([Stroke]) -> Void = { _ in }
+  /// Called when an eraser gesture starts.
+  var onEraseStart: () -> Void = {}
+  /// Called when an eraser gesture ends.
+  var onEraseEnd: () -> Void = {}
   /// The selected tool.
   var tool: DrawingTool = .pen
 
@@ -141,6 +153,7 @@ final class StrokeInputView: NSView {
     // A pen flipped to its eraser end uses the selected eraser, or the partial one.
     erasing = tabletDevice == .eraser ? (tool.eraserMode ?? .partial) : tool.eraserMode
     if let mode = erasing {
+      onEraseStart()
       let location = convert(event.locationInWindow, from: nil)
       eraserPosition = (location.x, location.y)
       erase(mode: mode, to: eraserPosition)
@@ -154,6 +167,7 @@ final class StrokeInputView: NSView {
 
   override func mouseDragged(with event: NSEvent) {
     if let mode = erasing {
+      onEraseStart()
       let location = convert(event.locationInWindow, from: nil)
       erase(mode: mode, to: (location.x, location.y))
       return
@@ -172,6 +186,7 @@ final class StrokeInputView: NSView {
   override func mouseUp(with event: NSEvent) {
     if erasing != nil {
       erasing = nil
+      onEraseEnd()
       return
     }
     // The release event is not added: a pen reports zero pressure as it lifts, which would
