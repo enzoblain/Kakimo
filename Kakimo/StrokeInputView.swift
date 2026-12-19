@@ -27,6 +27,8 @@ struct InputSample: Equatable {
 /// Its coordinates are the page's own, in points with the origin at the top left, so a
 /// stroke's points need no conversion while the page is shown at 100 %.
 struct StrokeInput: NSViewRepresentable {
+  /// The finished strokes of the page, drawn under the one in progress.
+  var strokes: [Stroke] = []
   /// Called for every sample of the stroke being drawn.
   var onSample: (InputSample) -> Void
   /// Called with each finished stroke.
@@ -34,12 +36,14 @@ struct StrokeInput: NSViewRepresentable {
 
   func makeNSView(context: Context) -> StrokeInputView {
     let view = StrokeInputView()
+    view.strokes = strokes
     view.onSample = onSample
     view.onStroke = onStroke
     return view
   }
 
   func updateNSView(_ view: StrokeInputView, context: Context) {
+    view.strokes = strokes
     view.onSample = onSample
     view.onStroke = onStroke
   }
@@ -50,11 +54,19 @@ struct StrokeInput: NSViewRepresentable {
 /// AppKit, not SwiftUI, because only `NSEvent` carries tablet pressure, tilt, proximity and
 /// the precise timestamps of each sample.
 final class StrokeInputView: NSView {
+  /// The finished strokes of the page. Replacing them redraws the whole view.
+  var strokes: [Stroke] = [] {
+    didSet {
+      if strokes != oldValue { needsDisplay = true }
+    }
+  }
   /// Called for every sample of the stroke being drawn.
   var onSample: (InputSample) -> Void = { _ in }
   /// Called with each finished stroke.
   var onStroke: (Stroke) -> Void = { _ in }
 
+  /// The pen that draws every stroke; the tool settings arrive with the toolbar.
+  private let pen = Pen()
   /// The stroke being drawn, `nil` between strokes.
   private var stroke: Stroke?
   /// The timestamp of the stroke's first event, which point times are measured from.
@@ -94,11 +106,22 @@ final class StrokeInputView: NSView {
     add(event)
   }
 
+  override func draw(_ dirtyRect: NSRect) {
+    guard let context = NSGraphicsContext.current?.cgContext else { return }
+    StrokeRenderer.draw(strokes, pen: pen, in: context, dirtyRect: dirtyRect)
+    if let stroke {
+      StrokeRenderer.draw([stroke], pen: pen, in: context, dirtyRect: dirtyRect)
+    }
+  }
+
   override func mouseUp(with event: NSEvent) {
     // The release event is not added: a pen reports zero pressure as it lifts, which would
     // end every stroke on a hairline.
-    if let stroke, !stroke.isEmpty {
-      onStroke(stroke)
+    if let finished = stroke, !finished.isEmpty {
+      // The finished stroke joins `strokes` through the owner; until that update lands it
+      // stays drawn here so the ink never blinks.
+      strokes.append(finished)
+      onStroke(finished)
     }
     stroke = nil
   }
@@ -138,6 +161,7 @@ final class StrokeInputView: NSView {
       time: event.timestamp - strokeStart
     )
     stroke?.append(point)
+    invalidateTail()
     onSample(
       InputSample(
         device: isTablet ? (tabletDevice ?? .pen) : .pointer,
@@ -145,6 +169,21 @@ final class StrokeInputView: NSView {
         pointCount: stroke?.points.count ?? 0
       )
     )
+  }
+
+  /// Redraws the part of the page the latest point changed.
+  ///
+  /// A spline segment depends on its neighbors, so the last few points can move when a new one
+  /// arrives; the region covers them and the pen's width. A lone point has no tail to cover.
+  private func invalidateTail() {
+    guard let points = stroke?.points else { return }
+    let tail = points.suffix(4)
+    guard let first = tail.first else { return }
+    var box = CGRect(x: first.x, y: first.y, width: 0, height: 0)
+    for point in tail {
+      box = box.union(CGRect(x: point.x, y: point.y, width: 0, height: 0))
+    }
+    setNeedsDisplay(box.insetBy(dx: -pen.width - 2, dy: -pen.width - 2))
   }
 
   /// Whether the event comes from a tablet pen rather than a mouse or a trackpad.

@@ -13,7 +13,7 @@ struct DocumentView: View {
 
   var body: some View {
     ScrollView([.horizontal, .vertical]) {
-      PageView(size: .a4, onSample: recordSample) { strokes.append($0) }
+      PageView(size: .a4, strokes: strokes, onSample: recordSample) { strokes.append($0) }
         .padding(margin)
     }
     .defaultScrollAnchor(.top)
@@ -38,6 +38,8 @@ struct DocumentView: View {
 struct PageView: View {
   /// The page size.
   let size: PageSize
+  /// The finished strokes to draw.
+  var strokes: [Stroke] = []
   /// Called for every input sample of the stroke being drawn.
   var onSample: (InputSample) -> Void = { _ in }
   /// Called with each finished stroke.
@@ -50,7 +52,7 @@ struct PageView: View {
       .frame(width: size.width, height: size.height)
       .shadow(color: .black.opacity(0.2), radius: 3, y: 1)
       .overlay {
-        StrokeInput(onSample: onSample, onStroke: onStroke)
+        StrokeInput(strokes: strokes, onSample: onSample, onStroke: onStroke)
       }
       .accessibilityElement(children: .ignore)
       .accessibilityLabel("Page")
