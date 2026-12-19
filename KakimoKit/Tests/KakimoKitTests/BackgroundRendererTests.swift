@@ -24,10 +24,16 @@ import UniformTypeIdentifiers
   /// The number of pixels that are not the paper color.
   static func inkedPixels(_ image: CGImage, paper: [UInt8]) -> Int {
     let data = StrokeRendererTests.pixels(of: image)
-    return stride(from: 0, to: data.count, by: 4).filter {
-      abs(Int(data[$0]) - Int(paper[0])) > 8 || abs(Int(data[$0 + 1]) - Int(paper[1])) > 8
-        || abs(Int(data[$0 + 2]) - Int(paper[2])) > 8
-    }.count
+    var count = 0
+    for index in stride(from: 0, to: data.count, by: 4) {
+      var differs = false
+      for channel in 0..<3 {
+        let difference: Int = Int(data[index + channel]) - Int(paper[channel])
+        if abs(difference) > 8 { differs = true }
+      }
+      if differs { count += 1 }
+    }
+    return count
   }
 
   @Test(arguments: PageBackground.Style.allCases)
