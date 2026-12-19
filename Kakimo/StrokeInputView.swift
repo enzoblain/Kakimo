@@ -120,6 +120,10 @@ final class StrokeInputView: NSView {
 
   /// The eraser tip radius, in points; the size setting arrives with the toolbar.
   private let eraserRadius = 6.0
+  /// The button that started the gesture in progress, `nil` between gestures.
+  private var activeButton: Int?
+  /// Whether the gesture in progress is dropped: a resting palm or an unassigned button.
+  private var ignoringGesture = false
   /// The eraser mode of the gesture in progress, `nil` while drawing or between gestures.
   private var erasing: Eraser.Mode?
   /// Where the eraser tip was at the previous event of the gesture.
@@ -170,10 +174,48 @@ final class StrokeInputView: NSView {
   // touching an inactive window is meant to write, not to activate it first.
   override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
-  override func mouseDown(with event: NSEvent) {
+  override func mouseDown(with event: NSEvent) { begin(event) }
+  override func rightMouseDown(with event: NSEvent) { begin(event) }
+  override func otherMouseDown(with event: NSEvent) { begin(event) }
+  override func mouseDragged(with event: NSEvent) { move(event) }
+  override func rightMouseDragged(with event: NSEvent) { move(event) }
+  override func otherMouseDragged(with event: NSEvent) { move(event) }
+  override func mouseUp(with event: NSEvent) { end(event) }
+  override func rightMouseUp(with event: NSEvent) { end(event) }
+  override func otherMouseUp(with event: NSEvent) { end(event) }
+
+  /// Starts a gesture with the tool the pressed button is assigned to.
+  private func begin(_ event: NSEvent) {
+    // A second button pressed mid-gesture must not restart it: the first one owns the gesture
+    // until its own release.
+    guard activeButton == nil else { return }
+    activeButton = event.buttonNumber
+    let settings = InputSettingsStore.shared.settings
+    let isTablet = isTabletEvent(event)
+    // A resting palm, or a button assigned to nothing, is ignored until its release.
+    if settings.rejects(isPointer: !isTablet, penIsNear: tabletDevice != nil) {
+      ignoringGesture = true
+      return
+    }
+    let button = InputButton.resolve(
+      buttonNumber: event.buttonNumber, isTablet: isTablet, isEraserEnd: tabletDevice == .eraser)
+    let gestureTool: DrawingTool?
+    switch button.map(settings.assignment(for:)) ?? .selected {
+    case .selected:
+      // The eraser end never draws: with the pen selected it still erases.
+      gestureTool = button == .eraserTip && tool == .pen ? .partialEraser : tool
+    case .pen: gestureTool = .pen
+    case .partialEraser: gestureTool = .partialEraser
+    case .strokeEraser: gestureTool = .strokeEraser
+    case .none: gestureTool = nil
+    }
+    guard let gestureTool else {
+      ignoringGesture = true
+      return
+    }
+    ignoringGesture = false
     // The mode is fixed for the whole gesture, so lifting the pen mid-way cannot switch it.
-    // A pen flipped to its eraser end uses the selected eraser, or the partial one.
-    erasing = tabletDevice == .eraser ? (tool.eraserMode ?? .partial) : tool.eraserMode
+    erasing = gestureTool.eraserMode
     if let mode = erasing {
       onEraseStart()
       let location = convert(event.locationInWindow, from: nil)
@@ -187,7 +229,8 @@ final class StrokeInputView: NSView {
     add(event)
   }
 
-  override func mouseDragged(with event: NSEvent) {
+  private func move(_ event: NSEvent) {
+    guard event.buttonNumber == activeButton, !ignoringGesture else { return }
     if let mode = erasing {
       onEraseStart()
       let location = convert(event.locationInWindow, from: nil)
@@ -205,7 +248,13 @@ final class StrokeInputView: NSView {
     }
   }
 
-  override func mouseUp(with event: NSEvent) {
+  private func end(_ event: NSEvent) {
+    guard event.buttonNumber == activeButton else { return }
+    activeButton = nil
+    if ignoringGesture {
+      ignoringGesture = false
+      return
+    }
     if erasing != nil {
       erasing = nil
       onEraseEnd()
@@ -334,7 +383,8 @@ final class StrokeInputView: NSView {
     switch event.type {
     case .tabletPoint:
       return true
-    case .leftMouseDown, .leftMouseDragged, .leftMouseUp:
+    case .leftMouseDown, .leftMouseDragged, .leftMouseUp, .rightMouseDown, .rightMouseDragged,
+      .rightMouseUp, .otherMouseDown, .otherMouseDragged, .otherMouseUp:
       return event.subtype == .tabletPoint
     default:
       return false
