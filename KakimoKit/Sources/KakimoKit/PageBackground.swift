@@ -3,7 +3,7 @@
 /// Kept apart from the strokes so that changing the paper never touches the ink.
 public struct PageBackground: Hashable, Sendable {
   /// The pattern printed on the paper.
-  public enum Style: String, CaseIterable, Hashable, Sendable {
+  public enum Style: String, CaseIterable, Hashable, Sendable, Codable {
     /// Blank paper.
     case plain
     /// Horizontal lines.
