@@ -6,8 +6,8 @@ struct DocumentView: View {
   /// The margin around the page, in points.
   private let margin: CGFloat = 24
 
-  /// The pages and their undo history.
-  @State private var document = Document()
+  /// The pages and their undo history, owned by the `NSDocument` behind the window.
+  let document: KakimoKit.Document
   /// The page the page commands act on: the last one drawn on or added.
   @State private var currentIndex = 0
   /// The window's undo manager, which the Edit menu's Undo and Redo drive.
@@ -225,7 +225,7 @@ struct PageView: View {
 }
 
 #Preview {
-  DocumentView()
+  DocumentView(document: KakimoKit.Document())
 }
 
 /// The zoom commands of the focused document window, called by the View menu.

@@ -7,10 +7,10 @@ struct KakimoApp: App {
   @FocusedValue(\.pageActions) private var pageActions
 
   var body: some Scene {
-    // A plain window group until task 2.5 moves documents to NSDocument, which brings
-    // opening, saving, autosave and versions.
-    WindowGroup("Untitled") {
-      DocumentView()
+    // SwiftUI backs each document with an `NSDocument`, which brings the Open Recent menu,
+    // autosave in place, Revert To > Browse All Versions and recovery of unsaved documents.
+    DocumentGroup(newDocument: { KakimoDocument() }) { file in
+      DocumentView(document: file.document.model)
     }
     .defaultSize(width: 900, height: 1000)
     .commands {
