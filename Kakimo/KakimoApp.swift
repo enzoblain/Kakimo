@@ -1,3 +1,4 @@
+import KakimoKit
 import SwiftUI
 
 /// The application entry point.
@@ -31,6 +32,8 @@ struct KakimoApp: App {
           .disabled(!(pageActions?.canMoveDown ?? false))
         Divider()
         PaperCommands(actions: pageActions)
+        Divider()
+        TemplateCommands(actions: pageActions)
       }
       CommandGroup(after: .toolbar) {
         Button("Zoom In") { zoomActions?.zoomIn() }

@@ -19,9 +19,18 @@ final class KakimoDocument: ReferenceFileDocument, @unchecked Sendable {
   /// The document model the window edits.
   let model: KakimoKit.Document
 
-  /// Creates an empty document with one page.
+  /// The template the next new document follows, set by the "New Document from Template"
+  /// command and consumed by the next ``init()``; `nil` means the default setup.
+  @MainActor static var nextTemplateID: PageTemplate.ID?
+
+  /// Creates an empty document with one page that follows the requested or default template.
   init() {
-    model = MainActor.assumeIsolated { KakimoKit.Document() }
+    model = MainActor.assumeIsolated {
+      let id = Self.nextTemplateID
+      Self.nextTemplateID = nil
+      let template = pageTemplates.templates.first { $0.id == id } ?? pageTemplates.defaultTemplate
+      return KakimoKit.Document(template: template)
+    }
   }
 
   /// Opens a document package.

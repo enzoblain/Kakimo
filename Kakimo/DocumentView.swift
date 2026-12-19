@@ -129,7 +129,12 @@ struct DocumentView: View {
   private var pageActions: PageActions {
     PageActions(
       add: {
-        document.addPage()
+        // Without a chosen default, a new page keeps the paper format of the last one.
+        if pageTemplates.defaultID == nil {
+          document.addPage()
+        } else {
+          document.addPage(template: pageTemplates.defaultTemplate)
+        }
         currentIndex = document.pages.count - 1
       },
       duplicate: {
@@ -146,6 +151,8 @@ struct DocumentView: View {
       setPaper: { document.pages[current].setBackground($0) },
       pageSize: document.pages[current].size,
       setPageSize: { document.pages[current].setSize($0) },
+      makeTemplate: { document.pages[current].template(named: $0) },
+      applyTemplate: { document.pages[current].apply($0) },
       canDelete: document.pages.count > 1,
       canMoveUp: current > 0,
       canMoveDown: current < document.pages.count - 1
@@ -259,6 +266,8 @@ struct PageActions {
   var setPaper: (PageBackground) -> Void
   var pageSize: PageSize
   var setPageSize: (PageSize) -> Void
+  var makeTemplate: (String) -> PageTemplate
+  var applyTemplate: (PageTemplate) -> Void
   var canDelete: Bool
   var canMoveUp: Bool
   var canMoveDown: Bool
