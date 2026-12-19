@@ -16,6 +16,10 @@ struct DocumentView: View {
   @State private var pens: [DrawingTool: Pen] = [
     .pen: .standard, .highlighter: .highlighter, .whiteout: .whiteout,
   ]
+  /// Whether shape endpoints snap to the grid.
+  @State private var snapsToGrid = false
+  /// Whether shape directions and the set square snap to 15° steps.
+  @State private var snapsAngles = false
   /// Whether the style popover is open.
   @State private var showsStyle = false
   /// The latest input sample, shown by the debug overlay.
@@ -40,7 +44,7 @@ struct DocumentView: View {
     ScrollView([.horizontal, .vertical]) {
       PageView(
         size: pageSize, zoom: zoom, strokes: page.strokes, tool: tool, pen: activePen,
-        onSample: recordSample,
+        snapsToGrid: snapsToGrid, snapsAngles: snapsAngles, onSample: recordSample,
         onStroke: { page.add($0) }, onEraseStart: { page.beginErasure() },
         onErase: { page.erase(leaving: $0) }, onEraseEnd: { page.endErasure() }
       )
@@ -82,6 +86,20 @@ struct DocumentView: View {
         }
         .help(
           "Draw a line, rectangle, ellipse, arrow, axes or spline; a spline ends on a double click")
+      }
+      ToolbarItem {
+        Menu("Geometry", systemImage: "triangle") {
+          Picker("Instrument", selection: $tool) {
+            Label("Set Square", systemImage: "triangle").tag(DrawingTool.setSquare)
+            Label("Compass", systemImage: "circle.dotted").tag(DrawingTool.compass)
+          }
+          .pickerStyle(.inline)
+          Divider()
+          Toggle("Snap to Grid", isOn: $snapsToGrid)
+          Toggle("Snap to 15° Angles", isOn: $snapsAngles)
+        }
+        .help(
+          "Set square and compass to draw straight lines and arcs; snap to a grid or 15° steps")
       }
       ToolbarItem {
         Button("Style", systemImage: "paintpalette") { showsStyle.toggle() }
@@ -173,6 +191,10 @@ struct PageView: View {
   var tool: DrawingTool = .pen
   /// The style of the strokes drawn by the selected tool.
   var pen: Pen = .standard
+  /// Whether shape endpoints snap to the grid.
+  var snapsToGrid = false
+  /// Whether shape directions and the set square snap to 15° steps.
+  var snapsAngles = false
   /// Called for every input sample of the stroke being drawn.
   var onSample: (InputSample) -> Void = { _ in }
   /// Called with each finished stroke.
@@ -193,7 +215,8 @@ struct PageView: View {
       .overlay {
         StrokeInput(
           pageSize: CGSize(width: size.width, height: size.height), strokes: strokes,
-          tool: tool, pen: pen, onSample: onSample, onStroke: onStroke, onErase: onErase,
+          tool: tool, pen: pen, snapsToGrid: snapsToGrid, snapsAngles: snapsAngles,
+          onSample: onSample, onStroke: onStroke, onErase: onErase,
           onEraseStart: onEraseStart, onEraseEnd: onEraseEnd)
       }
       .accessibilityElement(children: .ignore)

@@ -143,7 +143,7 @@ public enum ShapeBuilder {
 
   /// Turns vertices into a stroke, spreading the drag's duration over them so that times
   /// never decrease.
-  private static func makeStroke(
+  static func makeStroke(
     _ vertices: [(x: Double, y: Double)], start: StrokePoint, end: StrokePoint, pen: Pen
   ) -> Stroke {
     let count = max(vertices.count - 1, 1)

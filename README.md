@@ -16,12 +16,13 @@ What works now, on a single page:
 - **Erasing**: a partial eraser that cuts strokes where it passes, and a stroke eraser that removes whole strokes, both in the toolbar; flipping a stylus to its eraser end erases without changing tools.
 - **Stroke styles**: each stroke keeps its own color (a palette or any custom color), opacity, width, line style (solid, dashed, dotted, dash-dot) and fill, set from the toolbar's Style popover; the Default Tool button returns to thin black ink.
 - **Shapes**: the toolbar's Shapes menu draws a line, rectangle, ellipse, arrow, double arrow or axes by dragging, and a spline through clicked points (double click ends it); Shape Recognition draws freehand and, when the pen lifts, replaces a stroke that resembles a line, rectangle or ellipse with the clean shape. Shapes are ordinary vector strokes.
+- **Geometry**: the toolbar's Geometry menu lays a set square on the page (drag its body to move it, two-finger rotate to turn it) and draws straight lines along its edges; the compass is set by dragging from its center, then draws arcs along its circle (drag its center to move it). Snap to Grid and Snap to 15° Angles constrain shape endpoints and directions, and 15° snapping also applies to the set square.
 - **Highlighter and whiteout**: a translucent marker that leaves the ink underneath visible, and opaque white strokes that hide it.
 - **Laser pointer**: a dot with a fading trail that points at the page without drawing on it.
 - **Undo and redo**: unlimited, for strokes and erasures, with ⌘Z and ⇧⌘Z.
 - **Zoom and scroll**: pinch on a trackpad, scroll with the trackpad or mouse, and use the View menu's Zoom In (⌘+), Zoom Out (⌘-), Actual Size (⌘0) and Zoom to Fit (⌘9), from 25 % to 400 %.
 
-Planned, in order (see the [roadmap](docs/roadmap.md)): pages with paper backgrounds and layers, saving and autosave, PDF annotation and export, selection, shapes and geometry tools (set square, compass, grid snapping), text, images and LaTeX, display modes and presentation, customizable toolbars and shortcuts.
+Planned, in order (see the [roadmap](docs/roadmap.md)): pages with paper backgrounds and layers, saving and autosave, PDF annotation and export, selection, text, images and LaTeX, display modes and presentation, customizable toolbars and shortcuts.
 
 ## Install
 
