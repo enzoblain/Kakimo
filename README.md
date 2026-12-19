@@ -2,7 +2,7 @@
 
 > A native Mac app to handwrite and annotate PDFs with a stylus, with the full toolset of Xournal++ and a modern macOS interface.
 
-**Status: early development.** The drawing engine prototype (milestone M1) is done: a document window holds one page you can write on, erase, undo and zoom. Documents are not saved yet; multi-page documents, backgrounds come next (M2), see the [roadmap](docs/roadmap.md).
+**Status: early development.** The drawing engine prototype (milestone M1) is done: a document window holds one page you can write on, erase, undo and zoom. Documents are not saved yet; saving comes next (M2), see the [roadmap](docs/roadmap.md).
 
 ## Why
 
@@ -17,9 +17,10 @@ What works now:
 - **Undo and redo**: unlimited, for strokes and erasures, with ⌘Z and ⇧⌘Z.
 - **Layers**: the toolbar's Layers button opens a panel to add a layer above the active one, pick the active layer (new strokes and erasers work on it), show or hide a layer, rename it (double-click) and merge it into the layer below; every layer operation can be undone.
 - **Pages**: the Page menu adds a page at the end (⇧⌘N), duplicates, deletes or moves the current page (⌥⌘↑ and ⌥⌘↓); every page operation can be undone.
+- **Paper**: the Page menu sets the current page's pattern (plain, ruled, ruled with margin, grid, dots, isometric), paper color (white, cream, yellow, blue, gray) and size (A4, A5, US Letter, portrait or landscape), undoably.
 - **Zoom and scroll**: pinch on a trackpad, scroll with the trackpad or mouse, and use the View menu's Zoom In (⌘+), Zoom Out (⌘-), Actual Size (⌘0) and Zoom to Fit (⌘9), from 25 % to 400 %.
 
-Planned, in order (see the [roadmap](docs/roadmap.md)): paper backgrounds, saving and autosave, PDF annotation and export, selection, shapes and geometry tools (set square, compass, grid snapping), text, images and LaTeX, display modes and presentation, customizable toolbars and shortcuts.
+Planned, in order (see the [roadmap](docs/roadmap.md)): saving and autosave, PDF annotation and export, selection, shapes and geometry tools (set square, compass, grid snapping), text, images and LaTeX, display modes and presentation, customizable toolbars and shortcuts.
 
 ## Install
 
@@ -29,7 +30,7 @@ Not released yet. Kakimo will require macOS 26 or later and ship as a signed and
 
 - **App** (`Kakimo.xcodeproj`): SwiftUI, with AppKit for the drawing view and tablet events; documents are `NSDocument`s (autosave, versions, crash recovery).
 - **KakimoKit** (`KakimoKit/`): a Swift package with the document model and the drawing engine, independent of the UI.
-- **Input**: the page's AppKit view turns `NSEvent`s from a tablet pen, a mouse or a Force Touch trackpad into `KakimoKit` strokes, whose points keep position, pressure, tilt and time; `StrokeRenderer` (Core Graphics) draws them as one filled outline per stroke, smoothed with a Catmull-Rom spline and widened by pressure, while drawing and after. Debug builds show the latest sample in an overlay.
+- **Input**: the page's AppKit view turns `NSEvent`s from a tablet pen, a mouse or a Force Touch trackpad into `KakimoKit` strokes, whose points keep position, pressure, tilt and time; `StrokeRenderer` (Core Graphics) `BackgroundRenderer` draws each page's paper under them at any zoom, keeping lines at least one device pixel wide; `StrokeRenderer` draws them as one filled outline per stroke, smoothed with a Catmull-Rom spline and widened by pressure, while drawing and after. Debug builds show the latest sample in an overlay.
 - **PDF**: PDFKit for rendering, outline, links, search and text selection; annotations live in Kakimo's layers and are flattened on export.
 - **File format**: an open, documented package format: a `.kakimo` folder holding the document as JSON and its attachments as plain files, specified in [`docs/file-format.md`](docs/file-format.md).
 

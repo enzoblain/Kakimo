@@ -33,3 +33,12 @@ public struct PageSize: Hashable, Sendable {
   /// ISO 216 A4 portrait, 210 × 297 mm: the default size of a new page.
   public static let a4 = PageSize(widthInMillimetres: 210, heightInMillimetres: 297)
 }
+
+extension PageSize {
+  /// ISO 216 A5 portrait, 148 × 210 mm.
+  public static let a5 = PageSize(widthInMillimetres: 148, heightInMillimetres: 210)
+  /// US Letter portrait, 8.5 × 11 inches.
+  public static let letter = PageSize(width: 612, height: 792)
+  /// The size turned a quarter turn: portrait becomes landscape and the reverse.
+  public var rotated: PageSize { PageSize(width: height, height: width) }
+}
