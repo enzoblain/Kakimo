@@ -37,7 +37,7 @@ Feature branch: `feature/document-model`.
 
 | # | Task | Depends on | Branch | Files | Done when | Status |
 |---|------|------------|--------|-------|-----------|--------|
-| 2.1 | Pages: add, delete, duplicate, reorder, page appended at the end | 1.4, 1.5, 1.6 | `feat/document-model-pages` | `KakimoKit` model, app | Unit tests on page operations, all undoable; menu commands in the app | ⬜ |
+| 2.1 | Pages: add, delete, duplicate, reorder, page appended at the end | 1.4, 1.5, 1.6 | `feat/document-model-pages` | `KakimoKit` model, app | Unit tests on page operations, all undoable; menu commands in the app | 🔄 |
 | 2.2 | Backgrounds and paper: plain, ruled, ruled with margin, grid, dots, isometric; sizes and colors | 2.1 | `feat/document-model-backgrounds` | renderer, page settings | Each background renders at every zoom; snapshot tests per background | ⬜ |
 | 2.3 | Layers: add, hide, merge, rename, active layer | 2.1 | `feat/document-model-layers` | model, layers panel | Unit tests; strokes go to the active layer; hidden layers do not render | ⬜ |
 | 2.4 | File format: package with JSON, attachments, version, spec in `docs/file-format.md` (hard) | 2.3 | `feat/document-model-format` | `KakimoKit` coding, `docs/file-format.md` | Round-trip tests (save, load, compare) on documents with every element; spec matches the code | ⬜ |
