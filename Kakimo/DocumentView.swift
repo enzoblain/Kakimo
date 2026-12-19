@@ -14,6 +14,8 @@ struct DocumentView: View {
   @Environment(\.undoManager) private var undoManager
   /// The selected tool.
   @State private var tool: DrawingTool = .pen
+  /// Whether the layers panel is shown.
+  @State private var showsLayers = false
   /// The latest input sample, shown by the debug overlay.
   @State private var lastSample: InputSample?
   /// The zoom factor, 1 being 100 %.
@@ -41,7 +43,11 @@ struct DocumentView: View {
       VStack(spacing: margin) {
         ForEach(Array(document.pages.enumerated()), id: \.element.id) { index, page in
           PageView(
-            size: page.size, zoom: zoom, strokes: page.strokes, tool: tool,
+            size: page.size, zoom: zoom,
+            // A hidden active layer shows nothing, so the eraser has nothing to touch in it.
+            strokes: page.activeLayer.isVisible ? page.strokes : [],
+            strokesBelow: page.visibleStrokesBelow, strokesAbove: page.visibleStrokesAbove,
+            tool: tool,
             onSample: { sample in
               if index != currentIndex { currentIndex = index }
               recordSample(sample)
@@ -72,6 +78,14 @@ struct DocumentView: View {
         .pickerStyle(.segmented)
         .help("Choose the pen or an eraser")
       }
+      ToolbarItem {
+        Toggle("Layers", systemImage: "square.3.layers.3d", isOn: $showsLayers)
+          .help("Show or hide the layers panel")
+      }
+    }
+    .inspector(isPresented: $showsLayers) {
+      LayersPanel(page: document.pages[current])
+        .inspectorColumnWidth(min: 180, ideal: 220, max: 320)
     }
     .scrollPosition($scrollPosition)
     .onScrollGeometryChange(for: Viewport.self) {
@@ -163,6 +177,10 @@ struct PageView: View {
   var zoom: Double = 1
   /// The finished strokes to draw.
   var strokes: [Stroke] = []
+  /// The strokes of the visible layers below the active one.
+  var strokesBelow: [Stroke] = []
+  /// The strokes of the visible layers above the active one.
+  var strokesAbove: [Stroke] = []
   /// The selected tool.
   var tool: DrawingTool = .pen
   /// Called for every input sample of the stroke being drawn.
@@ -185,6 +203,7 @@ struct PageView: View {
       .overlay {
         StrokeInput(
           pageSize: CGSize(width: size.width, height: size.height), strokes: strokes,
+          strokesBelow: strokesBelow, strokesAbove: strokesAbove,
           tool: tool, onSample: onSample, onStroke: onStroke, onErase: onErase,
           onEraseStart: onEraseStart, onEraseEnd: onEraseEnd)
       }
