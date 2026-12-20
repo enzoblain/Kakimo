@@ -23,7 +23,7 @@ struct PaperCommands: View {
   ]
 
   private static let sizes: [(name: LocalizedStringKey, size: PageSize)] = [
-    ("A4", .a4), ("A5", .a5), ("US Letter", .letter),
+    ("A3", .a3), ("A4", .a4), ("A5", .a5), ("US Letter", .letter), ("US Legal", .legal),
   ]
 
   private static func name(of style: PageBackground.Style) -> LocalizedStringKey {
@@ -48,6 +48,10 @@ struct PaperCommands: View {
     .disabled(actions == nil)
     Picker("Page Size", selection: pageSize) {
       ForEach(Self.sizes, id: \.size) { Text($0.name).tag($0.size) }
+    }
+    .disabled(actions == nil)
+    Button("Apply Paper to All Pages") {
+      if let paper = actions?.paper { actions?.setPaperOnAllPages(paper) }
     }
     .disabled(actions == nil)
     Button("Rotate Page") { actions?.setPageSize(actions?.pageSize.rotated ?? .a4) }

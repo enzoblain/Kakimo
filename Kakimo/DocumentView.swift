@@ -255,7 +255,8 @@ struct DocumentView: View {
           ThumbnailsSidebar(
             document: document, current: current,
             onSelect: { go(to: $0) },
-            onMove: { currentIndex = $0 })
+            onMove: { currentIndex = $0 },
+            onInsert: { insertPage(at: $0) })
           Divider()
         }
         .background(.regularMaterial)
@@ -357,6 +358,7 @@ struct DocumentView: View {
         )
       )
       .focusedSceneValue(\.pageActions, pageActions)
+      .focusedSceneValue(\.layerActions, layerActions)
       .focusedSceneValue(\.layoutActions, LayoutActions(layout: layout, setLayout: { layout = $0 }))
       .focusedSceneValue(\.selectionActions, selectionActions)
       .focusedSceneValue(
@@ -1076,15 +1078,9 @@ struct DocumentView: View {
   /// The Page menu's commands, acting on the current page.
   private var pageActions: PageActions {
     PageActions(
-      add: {
-        // Without a chosen default, a new page keeps the paper format of the last one.
-        if pageTemplates.defaultID == nil {
-          document.addPage()
-        } else {
-          document.addPage(template: pageTemplates.defaultTemplate)
-        }
-        currentIndex = document.pages.count - 1
-      },
+      add: { insertPage(at: current + 1) },
+      addBefore: { insertPage(at: current) },
+      addAtEnd: { insertPage(at: document.pages.count) },
       duplicate: {
         if document.duplicatePage(at: current) != nil { currentIndex = current + 1 }
       },
@@ -1097,6 +1093,7 @@ struct DocumentView: View {
       },
       paper: document.pages[current].background,
       setPaper: { document.pages[current].setBackground($0) },
+      setPaperOnAllPages: { document.setBackgroundOnAllPages($0) },
       pageSize: document.pages[current].size,
       setPageSize: { document.pages[current].setSize($0) },
       makeTemplate: { document.pages[current].template(named: $0) },
@@ -1105,6 +1102,37 @@ struct DocumentView: View {
       canMoveUp: current > 0,
       canMoveDown: current < document.pages.count - 1
     )
+  }
+
+  /// Inserts a new page at a position and shows it. Without a chosen default template, the new
+  /// page keeps the paper format of the page before it.
+  private func insertPage(at index: Int) {
+    if pageTemplates.defaultID == nil {
+      document.insertPage(at: index)
+    } else {
+      document.addPage(template: pageTemplates.defaultTemplate, at: index)
+    }
+    currentIndex = min(max(index, 0), document.pages.count - 1)
+  }
+
+  /// The Layer menu's commands, acting on the current page.
+  private var layerActions: LayerActions {
+    let page = document.pages[current]
+    return LayerActions(
+      layers: page.layers, activeID: page.activeLayerID,
+      activate: { page.setActiveLayer($0) },
+      add: { page.addLayer() },
+      addBelow: { page.addLayer(below: true) },
+      delete: { page.removeLayer(page.activeLayerID) },
+      duplicate: { page.duplicateLayer(page.activeLayerID) },
+      moveUp: { page.moveLayer(page.activeLayerID, up: true) },
+      moveDown: { page.moveLayer(page.activeLayerID, up: false) },
+      mergeDown: { page.mergeLayerDown(page.activeLayerID) },
+      showAll: { page.setAllLayersVisible(true) },
+      hideAll: { page.setAllLayersVisible(false) },
+      next: { page.activateLayer(offsetBy: 1) },
+      previous: { page.activateLayer(offsetBy: -1) },
+      top: { page.activateLayer(offsetBy: page.layers.count) })
   }
 
   /// Sets the zoom and scrolls so the point under `anchor` (the viewport center by default)
@@ -1321,12 +1349,15 @@ extension FocusedValues {
 /// The page commands of the focused document window, called by the Page menu.
 struct PageActions {
   var add: () -> Void
+  var addBefore: () -> Void
+  var addAtEnd: () -> Void
   var duplicate: () -> Void
   var delete: () -> Void
   var moveUp: () -> Void
   var moveDown: () -> Void
   var paper: PageBackground
   var setPaper: (PageBackground) -> Void
+  var setPaperOnAllPages: (PageBackground) -> Void
   var pageSize: PageSize
   var setPageSize: (PageSize) -> Void
   var makeTemplate: (String) -> PageTemplate
@@ -1436,5 +1467,39 @@ extension FocusedValues {
   var showsThumbnails: Binding<Bool>? {
     get { self[ShowsThumbnailsKey.self] }
     set { self[ShowsThumbnailsKey.self] = newValue }
+  }
+}
+
+/// The layer commands of the focused document window, called by the Layer menu.
+struct LayerActions {
+  var layers: [Layer]
+  var activeID: Layer.ID
+  var activate: (Layer.ID) -> Void
+  var add: () -> Void
+  var addBelow: () -> Void
+  var delete: () -> Void
+  var duplicate: () -> Void
+  var moveUp: () -> Void
+  var moveDown: () -> Void
+  var mergeDown: () -> Void
+  var showAll: () -> Void
+  var hideAll: () -> Void
+  var next: () -> Void
+  var previous: () -> Void
+  var top: () -> Void
+
+  /// The position of the active layer, 0 being the bottom.
+  var activeIndex: Int { layers.firstIndex { $0.id == activeID } ?? layers.count - 1 }
+}
+
+private struct LayerActionsKey: FocusedValueKey {
+  typealias Value = LayerActions
+}
+
+extension FocusedValues {
+  /// The focused window's layer commands, `nil` when no document is focused.
+  var layerActions: LayerActions? {
+    get { self[LayerActionsKey.self] }
+    set { self[LayerActionsKey.self] = newValue }
   }
 }

@@ -6,6 +6,7 @@ import SwiftUI
 struct KakimoApp: App {
   @FocusedValue(\.zoomActions) private var zoomActions
   @FocusedValue(\.pageActions) private var pageActions
+  @FocusedValue(\.layerActions) private var layerActions
   @AppStorage(DisplayDefaults.nightMode) private var nightMode = false
   @FocusedValue(\.layoutActions) private var layoutActions
   @FocusedValue(\.presentationActions) private var presentationActions
@@ -37,9 +38,14 @@ struct KakimoApp: App {
         Button("New Page") { pageActions?.add() }
           .shortcut(.newPage)
           .disabled(pageActions == nil)
+        Button("New Page Before") { pageActions?.addBefore() }
+          .disabled(pageActions == nil)
+        Button("New Page at End") { pageActions?.addAtEnd() }
+          .disabled(pageActions == nil)
         Button("Duplicate Page") { pageActions?.duplicate() }
           .disabled(pageActions == nil)
         Button("Delete Page") { pageActions?.delete() }
+          .shortcut(.deletePage)
           .disabled(!(pageActions?.canDelete ?? false))
         Divider()
         Button("Move Page Up") { pageActions?.moveUp() }
@@ -98,6 +104,9 @@ struct KakimoApp: App {
       Group {
         CommandMenu("Plugins") {
           PluginCommands(host: plugins, target: pluginTarget)
+        }
+        CommandMenu("Layer") {
+          LayerCommands(actions: layerActions)
         }
         CommandMenu("Tools") {
           ToolCommands(actions: toolActions)

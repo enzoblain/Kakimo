@@ -575,18 +575,111 @@ public final class Page: Identifiable {
 
   // MARK: Layers
 
-  /// Adds an empty layer above the active one and makes it active, as one undo step.
+  /// Adds an empty layer next to the active one and makes it active, as one undo step.
   ///
-  /// - Parameter name: The layer's name; "Layer N" by default, N being the layer count.
+  /// - Parameters:
+  ///   - name: The layer's name; "Layer N" by default, N being the layer count.
+  ///   - below: Whether the layer goes under the active one instead of above it.
   /// - Returns: The new layer.
   @discardableResult
-  public func addLayer(named name: String? = nil) -> Layer {
+  public func addLayer(named name: String? = nil, below: Bool = false) -> Layer {
     let layer = Layer(name: name ?? String(format: localized("Layer %lld"), layers.count + 1))
     var new = layers
-    new.insert(layer, at: activeIndex + 1)
+    new.insert(layer, at: below ? activeIndex : activeIndex + 1)
     replace(with: new, actionName: "Add Layer")
     activeLayerID = layer.id
     return layer
+  }
+
+  /// Deletes a layer and its strokes, as one undo step. The active layer falls to the one
+  /// below, or above for the bottom layer. A page keeps at least one layer.
+  ///
+  /// - Parameter id: The layer's identity.
+  /// - Returns: Whether the layer was deleted.
+  @discardableResult
+  public func removeLayer(_ id: Layer.ID) -> Bool {
+    guard layers.count > 1, let index = layers.firstIndex(where: { $0.id == id }) else {
+      return false
+    }
+    var new = layers
+    new.remove(at: index)
+    replace(with: new, actionName: "Delete Layer")
+    if activeLayerID == id { activeLayerID = new[max(index - 1, 0)].id }
+    return true
+  }
+
+  /// Inserts a copy of a layer right above it and makes the copy active, as one undo step.
+  ///
+  /// - Parameter id: The identity of the layer to copy.
+  /// - Returns: The copy, or `nil` if the layer is not on this page.
+  @discardableResult
+  public func duplicateLayer(_ id: Layer.ID) -> Layer? {
+    guard let index = layers.firstIndex(where: { $0.id == id }) else { return nil }
+    var copy = layers[index]
+    copy = Layer(
+      name: String(format: localized("%@ copy"), copy.name), isVisible: copy.isVisible,
+      strokes: copy.strokes)
+    var new = layers
+    new.insert(copy, at: index + 1)
+    replace(with: new, actionName: "Duplicate Layer")
+    activeLayerID = copy.id
+    return copy
+  }
+
+  /// Moves a layer one step up or down the stack, as one undo step.
+  ///
+  /// - Parameters:
+  ///   - id: The layer's identity.
+  ///   - up: Whether it moves toward the top, covering more layers.
+  /// - Returns: Whether the order changed; a layer at the end of the stack stays.
+  @discardableResult
+  public func moveLayer(_ id: Layer.ID, up: Bool) -> Bool {
+    guard let index = layers.firstIndex(where: { $0.id == id }) else { return false }
+    let target = up ? index + 1 : index - 1
+    return moveLayer(from: index, to: target)
+  }
+
+  /// Moves a layer to another position in the stack, as one undo step.
+  ///
+  /// - Parameters:
+  ///   - source: The layer's position, 0 being the bottom.
+  ///   - destination: The position it ends at, once moved.
+  /// - Returns: Whether the order changed.
+  @discardableResult
+  public func moveLayer(from source: Int, to destination: Int) -> Bool {
+    guard layers.indices.contains(source), layers.indices.contains(destination),
+      source != destination
+    else { return false }
+    var new = layers
+    new.insert(new.remove(at: source), at: destination)
+    replace(with: new, actionName: "Move Layer")
+    return true
+  }
+
+  /// Shows or hides every layer at once, as one undo step.
+  ///
+  /// - Parameter isVisible: Whether the layers are drawn.
+  /// - Returns: Whether any layer changed.
+  @discardableResult
+  public func setAllLayersVisible(_ isVisible: Bool) -> Bool {
+    guard layers.contains(where: { $0.isVisible != isVisible }) else { return false }
+    var new = layers
+    for index in new.indices { new[index].isVisible = isVisible }
+    replace(with: new, actionName: isVisible ? "Show All Layers" : "Hide All Layers")
+    return true
+  }
+
+  /// Makes another layer active by its distance from the active one, stopping at the ends of
+  /// the stack. Not an undo step.
+  ///
+  /// - Parameter offset: How many layers up; negative goes down.
+  /// - Returns: Whether the active layer changed.
+  @discardableResult
+  public func activateLayer(offsetBy offset: Int) -> Bool {
+    let target = min(max(activeIndex + offset, 0), layers.count - 1)
+    guard target != activeIndex else { return false }
+    activeLayerID = layers[target].id
+    return true
   }
 
   /// Makes a layer the active one. Not an undo step.
@@ -672,8 +765,9 @@ public final class Page: Identifiable {
   /// The stroke selection is cleared, as by any change to the layers.
   func replaceContents(with new: Contents, actionName: String) {
     let old = contents
+    let kept = (strokes: selection, objects: selectedObjects)
     apply(new)
-    recordContents(from: old, to: new, actionName: actionName)
+    recordContents(from: old, to: new, actionName: actionName, selecting: kept)
   }
 
   private func apply(_ new: Contents) {
@@ -684,15 +778,28 @@ public final class Page: Identifiable {
   }
 
   /// Registers the undo that restores `old` contents; running it registers the redo.
-  private func recordContents(from old: Contents, to new: Contents, actionName: String) {
+  ///
+  /// - Parameters:
+  ///   - old: The contents to restore.
+  ///   - new: The contents the edit made.
+  ///   - actionName: The undo menu title.
+  ///   - selecting: What was selected before the edit. Undo selects it again, and
+  ///     the redo selects what was selected when the undo ran, so a move or transform undoes
+  ///     with its objects still selected.
+  private func recordContents(
+    from old: Contents, to new: Contents, actionName: String,
+    selecting: (strokes: Set<StrokeReference>, objects: Set<PageObject>)
+  ) {
     guard let undoManager else { return }
     undoManager.registerUndo(withTarget: self) { page in
       MainActor.assumeIsolated {
+        let current = (strokes: page.selection, objects: page.selectedObjects)
         page.apply(old)
-        // Strokes lose their selection with the layers; objects go with them, so a later
-        // Delete never removes only part of what was selected.
+        // `select` drops what the restored page no longer has, so a stale name never points
+        // at another stroke.
         page.clearSelection()
-        page.recordContents(from: new, to: old, actionName: actionName)
+        page.select(selecting.strokes, objects: selecting.objects)
+        page.recordContents(from: new, to: old, actionName: actionName, selecting: current)
       }
     }
     if !undoManager.isUndoing && !undoManager.isRedoing {
