@@ -1,0 +1,7 @@
+{
+  "id": "app.kakimo.date-stamp",
+  "name": "Date Stamp",
+  "version": "1.0",
+  "description": "Writes today's date at the top of the current page and frames the page.",
+  "main": "main.js"
+}

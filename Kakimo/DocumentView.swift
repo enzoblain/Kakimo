@@ -245,6 +245,7 @@ struct DocumentView: View {
     .focusedSceneValue(\.textActions, textActions)
     .focusedSceneValue(\.exportActions, exportActions)
     .focusedSceneValue(\.imageActions, imageActions)
+    .focusedSceneValue(\.pluginTarget, PluginTarget(document: document, currentPage: current))
     .sheet(item: $formulaRequest) { request in
       FormulaEditor(
         request: request,

@@ -11,6 +11,12 @@ struct KakimoApp: App {
   @FocusedValue(\.navigationActions) private var navigationActions
   @FocusedValue(\.exportActions) private var exportActions
   @FocusedValue(\.imageActions) private var imageActions
+  @FocusedValue(\.pluginTarget) private var pluginTarget
+  @State private var plugins: PluginHost = {
+    let host = PluginHost()
+    host.loadInstalled()
+    return host
+  }()
 
   var body: some Scene {
     // SwiftUI backs each document with an `NSDocument`, which brings the Open Recent menu,
@@ -81,6 +87,9 @@ struct KakimoApp: App {
       }
       CommandMenu("Arrange") {
         ArrangeCommands(actions: selectionActions)
+      }
+      CommandMenu("Plugins") {
+        PluginCommands(host: plugins, target: pluginTarget)
       }
       CommandMenu("Go") {
         Button("Back") { navigationActions?.back() }
