@@ -57,6 +57,16 @@ struct DocumentView: View {
   @State private var scrollPosition = ScrollPosition(edge: .top)
   /// How the pages are arranged on the canvas.
   @State private var layout: PageLayout = .single
+  /// Empty cells before the first page, so a cover can sit alone.
+  @State private var firstPageOffset = 0
+  /// Whether rows read from right to left.
+  @State private var rightToLeft = false
+  /// Whether rows run from the bottom of the canvas up.
+  @State private var bottomToTop = false
+  /// The zoom the window opens at, from Settings.
+  @AppStorage(DisplayDefaults.openingZoom) private var openingZoom = OpeningZoom.actualSize
+  /// Whether the opening zoom was applied, once the window had a size.
+  @State private var appliedOpeningZoom = false
   /// The scroll offset and visible size, tracked for anchored zooming.
   @State private var viewport = Viewport()
   /// Until when scrolling does not change the current page: a jump just chose it.
@@ -94,10 +104,31 @@ struct DocumentView: View {
   /// The page the page commands act on, kept in range after deletions and undo.
   private var current: Int { min(currentIndex, document.pages.count - 1) }
 
+  /// The layout with its reading-order options, which says what each row holds.
+  private var arrangement: PageArrangement {
+    PageArrangement(
+      layout: layout, firstPageOffset: firstPageOffset, rightToLeft: rightToLeft,
+      bottomToTop: bottomToTop)
+  }
+
+  /// The layout commands of this window, for the menu and the toolbar.
+  private var layoutActions: LayoutActions {
+    LayoutActions(
+      arrangement: arrangement,
+      set: {
+        layout = $0.layout
+        firstPageOffset = $0.firstPageOffset
+        rightToLeft = $0.rightToLeft
+        bottomToTop = $0.bottomToTop
+        // The rows changed: keep the page being read in view.
+        Task { @MainActor in show(current) }
+      })
+  }
+
   /// The size zoom-to-fit and anchored zoom measure: the row holding the current page.
   private var pageSize: PageSize {
     let row =
-      layout.rows(pageCount: document.pages.count).first { $0.contains(current) } ?? [current]
+      arrangement.rows(pageCount: document.pages.count).first { $0.contains(current) } ?? [current]
     return PageLayout.rowSize(of: row.map { document.pages[$0].size }, spacing: margin)
   }
 
@@ -117,13 +148,16 @@ struct DocumentView: View {
     // Lazy: only the pages near the viewport are built, which keeps a 200-page PDF smooth.
     if layout.scrollsHorizontally {
       LazyHStack(alignment: .top, spacing: margin) {
-        ForEach(Array(document.pages.enumerated()), id: \.element.id) { index, page in
-          pageView(at: index, page: page)
+        // The arrangement's one row, so Right to Left shows the strip mirrored.
+        ForEach(arrangement.rows(pageCount: document.pages.count).first ?? [], id: \.self) {
+          index in
+          let page = document.pages[index]
+          pageView(at: index, page: page).id(page.id)
         }
       }
     } else {
       LazyVStack(spacing: margin) {
-        ForEach(layout.rows(pageCount: document.pages.count), id: \.self) { row in
+        ForEach(arrangement.rows(pageCount: document.pages.count), id: \.self) { row in
           // Pages of different sizes line up on their top edge, as in a book spread.
           HStack(alignment: .top, spacing: margin) {
             ForEach(row, id: \.self) { index in
@@ -192,6 +226,11 @@ struct DocumentView: View {
     .ignoresSafeArea()
     .background(PresentationKeys(onCommand: perform))
     .accessibilityLabel("Presentation, page \(current + 1) of \(document.pages.count)")
+    // Any tool stays usable while presenting, as in Xournal++: the Tools menu and its shortcuts.
+    .focusedSceneValue(
+      \.toolActions,
+      ToolActions(tool: $tool, showsSetSquare: $showsSetSquare, resetToDefault: resetToDefaultTool)
+    )
   }
 
   /// Moves through the presented pages, or ends the presentation.
@@ -250,6 +289,13 @@ struct DocumentView: View {
         }
         .onEnded { _ in pinchStartZoom = nil }
     )
+    .background {
+      ZoomGestures(
+        onScroll: { delta, location in
+          setZoom(Zoom.scrolled(from: zoom, delta: delta), anchor: location)
+        },
+        onSmartZoom: { smartZoom(at: $0) })
+    }
     // Also on the scroll view, inside the sidebars' insets: the toolbox floats in the visible
     // document area and never covers the thumbnails or the outline.
     .overlay { toolboxOverlay }
@@ -317,6 +363,7 @@ struct DocumentView: View {
         Viewport($0)
       } action: { _, new in
         viewport = new
+        applyOpeningZoom()
         followScroll()
       }
   }
@@ -326,7 +373,7 @@ struct DocumentView: View {
   private func followScroll() {
     // A jump scrolls to the top of its page, which may leave the middle on the next one.
     guard !presenting, Date.now >= ignoresScrollUntil else { return }
-    let rows = layout.rows(pageCount: document.pages.count)
+    let rows = arrangement.rows(pageCount: document.pages.count)
     let sizes = document.pages.map(\.size)
     let rowHeights = rows.map { row in (row.map { sizes[$0].height }.max() ?? 0) * zoom }
     let contentHeight = rowHeights.reduce(Double(margin) * Double(rows.count + 1), +)
@@ -350,15 +397,27 @@ struct DocumentView: View {
     currentIndex = page
   }
 
-  /// The page number and count, over the canvas.
+  /// The page number and count, and the zoom with a menu of preset zooms, over the canvas.
   private var pageIndicator: some View {
-    Text("Page \(current + 1) of \(document.pages.count)")
-      .font(.caption.monospacedDigit())
-      .padding(.horizontal, 10).padding(.vertical, 4)
-      .background(.regularMaterial, in: Capsule())
-      .padding(8)
-      .allowsHitTesting(false)
-      .accessibilityLabel("Page \(current + 1) of \(document.pages.count)")
+    HStack(spacing: 8) {
+      Text("Page \(current + 1) of \(document.pages.count)")
+        .accessibilityLabel("Page \(current + 1) of \(document.pages.count)")
+        .allowsHitTesting(false)
+      Menu("\(Int((zoom * 100).rounded())) %") {
+        ForEach([0.5, 0.75, 1, 1.5, 2, 4], id: \.self) { preset in
+          Button("\(Int(preset * 100)) %") { setZoom(preset) }
+        }
+        Divider()
+        Button("Fit Width") { fitToWidth() }
+        Button("Fit Page") { setZoom(Zoom.fit(page: fitSize, in: viewport.size, margin: margin)) }
+      }
+      .menuStyle(.button).buttonStyle(.plain).fixedSize()
+      .accessibilityLabel("Zoom")
+    }
+    .font(.caption.monospacedDigit())
+    .padding(.horizontal, 10).padding(.vertical, 4)
+    .background(.regularMaterial, in: Capsule())
+    .padding(8)
   }
 
   /// The canvas with the commands the menus act on in this window.
@@ -370,12 +429,13 @@ struct DocumentView: View {
           zoomIn: { setZoom(Zoom.stepped(from: zoom, zoomingIn: true)) },
           zoomOut: { setZoom(Zoom.stepped(from: zoom, zoomingIn: false)) },
           actualSize: { setZoom(realSizeZoom ?? 1) },
-          fit: { setZoom(Zoom.fit(page: fitSize, in: viewport.size, margin: margin)) }
+          fit: { setZoom(Zoom.fit(page: fitSize, in: viewport.size, margin: margin)) },
+          fitWidth: { fitToWidth() }
         )
       )
       .focusedSceneValue(\.pageActions, pageActions)
       .focusedSceneValue(\.layerActions, layerActions)
-      .focusedSceneValue(\.layoutActions, LayoutActions(layout: layout, setLayout: { layout = $0 }))
+      .focusedSceneValue(\.layoutActions, layoutActions)
       .focusedSceneValue(\.selectionActions, selectionActions)
       .focusedSceneValue(
         \.toolActions,
@@ -529,7 +589,7 @@ struct DocumentView: View {
         .help("Show or hide the layers panel")
     case .pageLayout:
       Menu("Page Layout", systemImage: "rectangle.split.2x1") {
-        LayoutCommands(actions: LayoutActions(layout: layout, setLayout: { layout = $0 }))
+        LayoutCommands(actions: layoutActions)
       }
       .help("Arrange the pages in one column, in pairs, in a horizontal row or in columns")
     case .nightMode:
@@ -1030,7 +1090,7 @@ struct DocumentView: View {
     let id = document.pages[index].id
     if layout.scrollsHorizontally {
       scrollPosition.scrollTo(id: id, anchor: .topLeading)
-    } else if let row = layout.rows(pageCount: document.pages.count).first(where: {
+    } else if let row = arrangement.rows(pageCount: document.pages.count).first(where: {
       $0.contains(index)
     }) {
       scrollPosition.scrollTo(id: row, anchor: .top)
@@ -1181,6 +1241,29 @@ struct DocumentView: View {
       next: { page.activateLayer(offsetBy: 1) },
       previous: { page.activateLayer(offsetBy: -1) },
       top: { page.activateLayer(offsetBy: page.layers.count) })
+  }
+
+  /// Zooms so the current row of pages fills the window's width, as Xournal++'s fit does.
+  private func fitToWidth() {
+    setZoom(Zoom.fitWidth(fitSize.width, in: viewport.size, margin: margin))
+  }
+
+  /// Applies the opening zoom the first time the window has a size.
+  private func applyOpeningZoom() {
+    guard !appliedOpeningZoom, viewport.size.width > 0 else { return }
+    appliedOpeningZoom = true
+    switch openingZoom {
+    case .actualSize: break
+    case .fitWidth: fitToWidth()
+    case .fitPage: setZoom(Zoom.fit(page: fitSize, in: viewport.size, margin: margin))
+    }
+  }
+
+  /// Toggles between the width fit and the real size under the pointer, as a two-finger
+  /// double tap does in Preview.
+  private func smartZoom(at location: CGPoint) {
+    let width = Zoom.fitWidth(fitSize.width, in: viewport.size, margin: margin)
+    setZoom(abs(zoom - width) < 0.01 ? (realSizeZoom ?? 1) : width, anchor: location)
   }
 
   /// Sets the zoom and scrolls so the point under `anchor` (the viewport center by default)
@@ -1380,6 +1463,7 @@ struct ZoomActions {
   var zoomOut: () -> Void
   var actualSize: () -> Void
   var fit: () -> Void
+  var fitWidth: () -> Void
 }
 
 private struct ZoomActionsKey: FocusedValueKey {
@@ -1429,7 +1513,7 @@ extension FocusedValues {
 }
 
 /// Inverts what a view shows when on; the page's data and its exports stay as they are.
-private struct NightMode: ViewModifier {
+struct NightMode: ViewModifier {
   let isOn: Bool
 
   func body(content: Content) -> some View {
@@ -1439,8 +1523,8 @@ private struct NightMode: ViewModifier {
 
 /// The page layout of the focused document window, driven by the View menu.
 struct LayoutActions {
-  var layout: PageLayout
-  var setLayout: (PageLayout) -> Void
+  var arrangement: PageArrangement
+  var set: (PageArrangement) -> Void
 }
 
 private struct LayoutActionsKey: FocusedValueKey {

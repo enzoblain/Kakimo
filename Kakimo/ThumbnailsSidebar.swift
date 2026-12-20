@@ -16,6 +16,8 @@ struct ThumbnailsSidebar: View {
 
   /// The widest a thumbnail is drawn, in points.
   private let thumbnailWidth: CGFloat = 120
+  /// Whether pages are shown inverted, so the previews match the canvas.
+  @AppStorage(DisplayDefaults.nightMode) private var nightMode = false
 
   var body: some View {
     List(
@@ -29,7 +31,9 @@ struct ThumbnailsSidebar: View {
         VStack(spacing: 4) {
           PageThumbnail(
             page: page, pdfPage: document.pdfPage(of: page), width: thumbnailWidth,
-            images: document.image(named:), formulas: document.formulaPage(named:))
+            images: document.image(named:), formulas: document.formulaPage(named:)
+          )
+          .modifier(NightMode(isOn: nightMode))
           Text("\(index + 1)").font(.caption).foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity)
