@@ -124,6 +124,25 @@ struct PluginHostTests {
     }
   }
 
+  @Test func failingPluginKeepsCommandsOfAPluginWithALongerIdentifier() throws {
+    let root = try folder([
+      "a": (
+        manifest("com.example.tools"),
+        #"kakimo.registerCommand({ id: "c", title: "C", run() {} });"#
+      ),
+      "b": (
+        manifest("com.example"), #"kakimo.registerCommand({ id: "d", title: "D", run() {} }); x.y;"#
+      ),
+      "c": (manifest("dotted"), #"kakimo.registerCommand({ id: "e.f", title: "E", run() {} });"#),
+    ])
+    let host = PluginHost()
+    host.load(from: [root])
+    #expect(host.plugins.map { $0.failure == nil } == [true, false, false])
+    #expect(host.plugins[2].failure?.contains("cannot contain a period") == true)
+    #expect(host.commands.map(\.id) == ["com.example.tools.c"])
+    try host.run(host.commands[0], on: Document(), currentPage: 0)
+  }
+
   @Test func manifestFillsOptionalFields() throws {
     let manifest = try JSONDecoder().decode(
       PluginManifest.self, from: Data(#"{"id": "x", "name": "X"}"#.utf8))

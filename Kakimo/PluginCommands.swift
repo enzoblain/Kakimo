@@ -23,7 +23,9 @@ extension FocusedValues {
 }
 
 extension PluginHost {
-  /// Where the user installs plugins: `~/Library/Application Support/Kakimo/Plugins`.
+  /// Where the user installs plugins: `Kakimo/Plugins` in the app's Application Support
+  /// folder, which the sandbox puts in the app's container,
+  /// `~/Library/Containers/io.github.enzoblain.Kakimo/Data/Library/Application Support`.
   static var userPluginsFolder: URL {
     URL.applicationSupportDirectory.appending(path: "Kakimo/Plugins", directoryHint: .isDirectory)
   }
@@ -47,6 +49,13 @@ struct PluginCommands: View {
     ForEach(host.commands) { command in
       Button(command.title) { run(command) }
         .disabled(target == nil)
+    }
+    if !failures.isEmpty {
+      Divider()
+      Button(
+        failures.count == 1
+          ? "1 Plugin Could Not Be Loaded…" : "\(failures.count) Plugins Could Not Be Loaded…"
+      ) { reportFailures() }
     }
     Divider()
     Button("Reload Plugins") {
@@ -72,11 +81,15 @@ struct PluginCommands: View {
     }
   }
 
-  /// Tells the user which plugins did not load, after they asked for a reload.
-  private func reportFailures() {
-    let failures = host.plugins.compactMap { plugin in
+  /// Why each plugin that did not load failed, one line per plugin.
+  private var failures: [String] {
+    host.plugins.compactMap { plugin in
       plugin.failure.map { "\(plugin.manifest?.name ?? plugin.folder.lastPathComponent): \($0)" }
     }
+  }
+
+  /// Tells the user which plugins did not load and why.
+  private func reportFailures() {
     guard !failures.isEmpty else { return }
     show(
       message: failures.count == 1

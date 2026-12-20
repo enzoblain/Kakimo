@@ -152,8 +152,10 @@ public final class PluginHost {
     let registeredBefore = commands.count
     context.evaluateScript(script, withSourceURL: scriptURL)
     if let exception = context.exception {
+      // Exactly the commands this script registered: a prefix match on identifiers would
+      // also drop those of a plugin whose identifier extends this one.
+      for command in commands[registeredBefore...] { handlers[command.id] = nil }
       commands.removeSubrange(registeredBefore...)
-      handlers = handlers.filter { !$0.key.hasPrefix(manifest.id + ".") }
       return failed("Its script threw: \(exception.toString() ?? "unknown error")")
     }
     contexts[manifest.id] = context
@@ -225,6 +227,10 @@ public final class PluginHost {
       run.isInstance(of: function)
     else {
       return fail("registerCommand needs an id, a title and a run function.")
+    }
+    // Without periods, `<plugin id>.<command id>` names one command of one plugin only.
+    guard !id.contains(".") else {
+      return fail("A command id cannot contain a period: “\(id)”.")
     }
     let command = PluginCommand(id: "\(pluginID).\(id)", title: title, pluginID: pluginID)
     guard handlers[command.id] == nil else {
