@@ -62,7 +62,14 @@ extension KeyShortcut {
     if event.modifierFlags.contains(.shift) { modifiers.insert(.shift) }
     if event.modifierFlags.contains(.option) { modifiers.insert(.option) }
     if event.modifierFlags.contains(.control) { modifiers.insert(.control) }
-    guard let characters = event.charactersIgnoringModifiers, characters.count == 1,
+    // Shift changes `charactersIgnoringModifiers` too (⇧5 gives "%"), but defaults and the
+    // reserved list name the base key, so conflicts would be missed. Layouts that type digits
+    // with Shift (AZERTY) still report the digit there, which is the key menus match.
+    let shifted = event.charactersIgnoringModifiers
+    let base = event.characters(byApplyingModifiers: [])
+    let characters =
+      shifted.flatMap { $0.count == 1 && $0.first?.isNumber == true ? $0 : nil } ?? base
+    guard let characters, characters.count == 1,
       let scalar = characters.unicodeScalars.first
     else { return nil }
     let key: String

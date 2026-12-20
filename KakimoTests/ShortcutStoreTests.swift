@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import KakimoKit
 import Testing
@@ -26,5 +27,18 @@ struct ShortcutStoreTests {
     let shortcut = KeyShortcut("upArrow", [.command, .option])
     #expect(shortcut.keyEquivalent == .upArrow)
     #expect(shortcut.eventModifiers == [.command, .option])
+  }
+
+  @Test func shiftedSymbolIsRecordedAsItsBaseKey() throws {
+    // Key code 23 is the 5 key on a US layout, where Shift makes the characters "%"; the
+    // base key depends on the layout, so only the shifted character is ruled out.
+    let event = try #require(
+      NSEvent.keyEvent(
+        with: .keyDown, location: .zero, modifierFlags: [.shift, .option, .command],
+        timestamp: 0, windowNumber: 0, context: nil, characters: "%",
+        charactersIgnoringModifiers: "%", isARepeat: false, keyCode: 23))
+    let shortcut = try #require(KeyShortcut(event: event))
+    #expect(shortcut.key != "%")
+    #expect(shortcut.key == event.characters(byApplyingModifiers: []))
   }
 }
