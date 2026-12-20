@@ -1,0 +1,469 @@
+# Kakimo ↔ Xournal++ behaviour parity checklist
+
+Reference: Xournal++ `master` cloned 2026-12-20 (1.3 development line, same behaviour as 1.2.x for everything below), read from `ui/mainmenubar.xml`, `src/core/control/actions/ActionProperties.h`, `ToolHandler.cpp`, `tools/EditSelection.cpp`, `tools/Selector.cpp`, `gui/PageViewFindObjectHelper.h`, `gui/PageView.cpp`, `gui/XournalView.cpp` (keys), `tools/*Handler.cpp`, `settings/Settings.cpp`, `ui/settings.glade`, `ui/exportSettings.glade`, `ui/sidebar.ui`, `resources-templates/toolbar.ini.in`.
+Kakimo: `~/Projects/Kakimo` working tree at `61635cf` (read only, another agent is editing).
+
+Scope: only what `Projet.md` puts in "Dans". Out of scope and skipped: audio (Play Object, record), `.xopp/.xoj`, touch drawing, music staves, image editing.
+
+Status legend: ✅ same behaviour · 🟡 partial or different (how) · ❌ missing · 🖐 needs a hand test (what to do, what to expect).
+Paths: `App/` = `Kakimo/`, `Kit/` = `KakimoKit/Sources/KakimoKit/`. `SIV` = `Kakimo/StrokeInputView.swift`, `DV` = `Kakimo/DocumentView.swift`.
+
+Counts are at the end.
+
+---
+
+## 1. Selection (tools, picking)
+
+| Behaviour | Xournal++ | Mac adaptation | Kakimo status | Where |
+|---|---|---|---|---|
+| Selection tools available | Select Rectangle (Ctrl+Shift+R), Select Region/lasso (Ctrl+Shift+G), Select Multi-Layer Rectangle, Select Multi-Layer Region, Select Object (Ctrl+Shift+O) | Same tools in a Tools menu and toolbar | 🟡 Select Object, Rectangle, Lasso in the toolbar "Selection" menu only; no menu items, no shortcuts; no separate single/multi-layer variants (all of Kakimo's are multi-layer) | `DV.toolbarControl(.selection)`, `SIV DrawingTool.selectObject/selectRectangle/selectLasso` |
+| Tap an object to select it | Select Object: nearest element within 5 pt of the click (`ACTION_RADIUS = 5`, distance to centerline minus half width; 0 inside an image/text/LaTeX box) | Same | 🟡 Strokes only, 4 pt beyond half the pen width, topmost hit wins (Xournal++ picks the *nearest*). Text boxes and formulas cannot be selected at all; images only through a separate image selection | `SIV.finishSelection`, `Kit/HitTesting.stroke(atX:y:tolerance:in:)` |
+| Tap with the rectangle or lasso tool | A drag shorter than 10 px counts as a tap and selects the object under it | Same | ✅ (3 pt slop) | `SIV.finishSelection` (`isTap`) |
+| Click inside an unfilled shape (rectangle/ellipse outline) | Not selected: only the outline within 5 pt counts | Mac users expect a click inside a *filled* shape to pick it | ✅ same as Xournal++ (centerline only); 🟡 fill area never hit even when the shape is filled | `Kit/HitTesting.distance(from:to:)` |
+| Rectangle selection rule | Element selected only if **all its points** are inside the rectangle (images/text: 4 corners inside); a rectangle touching the page edge extends to infinity | Same | 🟡 Kakimo selects every stroke that merely **touches** the rectangle; no page-edge extension | `Kit/HitTesting.strokes(in:of:)` |
+| Lasso selection rule | All points inside the outline; outline touching the page edge extends past it | Same | 🟡 all points inside ✅; no page-edge extension | `Kit/HitTesting.strokes(inLasso:of:)` |
+| Element types a selection can hold | Strokes, text, images, LaTeX, links, all together | Same | ❌ strokes only; images have their own one-at-a-time selection; text and LaTeX never | `Kit/Page.selection: Set<StrokeReference>`, `SIV.beginImageDrag` |
+| Layers searched (standard tools) | Active layer only | Same | 🟡 every visible layer at once (scope note says "sélection sur plusieurs calques", so acceptable, but the single-layer variant is missing) | `Kit/HitTesting.select(from:)` |
+| Multi-layer tools | Search from the top layer down, keep the **first layer** that has hits and make it the active layer | Same | 🟡 picks across several layers simultaneously, active layer unchanged | `Kit/HitTesting` |
+| Hidden layers | Never selected | Same | ✅ | `Kit/Page.select(_:extending:)` |
+| Shift-click / Shift-drag adds to selection | Shift adds to the current selection (same page only) | Shift adds, ⌘ toggles (Finder/Keynote) | 🟡 Shift adds ✅; no ⌘-click to toggle one object out; Shift on a selected stroke never removes it | `SIV.begin` → `onSelect(_, extending:)`, `Kit/Page.select` |
+| Empty click clears selection | Yes | Same | ✅ | `SIV.finishSelection` (empty `picked`) |
+| Escape clears selection | Yes (`XournalView::onKeyPressEvent`) | Same | ❌ no key handling for Escape on the canvas | `SIV.keyDown` |
+| Only one selection in the document | One `EditSelection` for the whole document | Same | 🟡 each `Page` keeps its own selection; two pages can show handles at once 🖐 (select on page 1, then on page 2: page 1 should deselect) | `Kit/Page.selection` |
+| Switching to a drawing tool | Selection is finalized/cleared | Same | 🟡 selection stays drawn until the page changes (any stroke drawn clears it because `layers` changes) 🖐 select, pick Pen: handles should disappear | `SIV.tool didSet`, `Kit/Page.layers didSet` |
+| Select All | Ctrl+A selects every element of the active layer of the current page | ⌘A in Edit menu | ❌ `selectAll(_:)` not implemented, menu item disabled | `SIV` (no `selectAll`) |
+| Selection colour | Settings colour, dashed box | System accent colour | ✅ accent colour, dashed box, translucent halo on strokes | `SIV.drawSelection` |
+
+## 2. Selection (editing)
+
+| Behaviour | Xournal++ | Mac adaptation | Kakimo status | Where |
+|---|---|---|---|---|
+| Move by dragging **anywhere inside the bounding box** | Yes (`CURSOR_SELECTION_MOVE` inside the box) | Same | ❌ a drag only moves if it starts **on a selected stroke** (within 4 pt); a drag inside the box on blank paper starts a new selection and loses the current one — matches the owner's "can't click a shape" report | `SIV.grip(at:extending:)` |
+| Move snaps to the grid | Nearest box corner snaps to grid when grid snapping is on; Alt inverts | Option inverts | ❌ no snapping on move | `SIV.pendingEdit`, `SelectionGeometry.edit` |
+| Drag selection onto another page | Selection follows the pointer and is moved to that page | Same | ❌ stays on its page (clipped) | `SIV` |
+| Edge panning while dragging | Scrolls when the pointer nears the window edge (speed setting) | Same (autoscroll) | ❌ | — |
+| Live preview while dragging | Selection redrawn at its new place | Same | ✅ semi-transparent preview with box | `SIV.drawPreview` |
+| 8 resize handles | 4 corners + 4 sides | Same, with resize cursors | ✅ handles drawn; ❌ no cursor change over them | `SelectionGeometry.handle(at:)`, `SIV.drawHandles` |
+| Corner resize keeps aspect ratio | Corners scale uniformly (single factor `f`); sides stretch one axis | Shift to unlock/lock (Mac apps lock with Shift) | ❌ corners scale freely on both axes; Shift does nothing for resize | `App/SelectionGeometry.edit(dragging:)` |
+| Mirroring by dragging past the opposite edge | Allowed (negative scale) | Same | ❌ scale clamped at 0.05 | `SelectionGeometry.minimumScale` |
+| Resize snaps to the grid | Moving edge snaps | Same | ❌ | — |
+| Line width on resize | Scaled with the selection unless "Preserve line width" setting | Same + setting | 🟡 width never scales (always "preserve"), no setting | `Kit/StrokeTransform.transformed(by:)` |
+| Rotation handle | Round handle to the **right** of the box; drag rotates around centre; cursor turns | Same | ✅ handle above the box on a stem; 🟡 placement differs | `SelectionGeometry.position(.rotate)` |
+| Rotation snapping | Angle snaps to 15° multiples within tolerance (0.30) when Rotation Snapping is on (Edit menu toggle) | Shift forces 15° steps | 🟡 snaps only while Shift is held; the toolbar "Snap to 15° Angles" toggle is ignored for selections | `SIV.move` (`snaps`), `SelectionGeometry.edit(snapsAngle:)` |
+| Rotation of images/text | Elements rotate with the selection (strokes; images/text via transformation) | Same | ❌ (not selectable) | — |
+| Delete key deletes the selection | Delete key / Edit ▸ Delete / red ✕ button at the box's top-left | ⌫ and ⌦, Edit ▸ Delete | ❌ **Delete only removes a selected picture; selected strokes are never deleted** (no `delete(_:)`, no `Page.deleteSelection`) | `SIV.keyDown`, `Kit/Page+Transform.swift` |
+| Delete button on the selection | ✕ handle left of the box | Not Mac-like; use ⌫ + context menu | ❌ | — |
+| Arrow keys nudge | 3 px; Alt = 1 px; Shift = 10 px; one undo step each; keeps selection in view | Same; Option = small, Shift = large | ❌ | `SIV.keyDown` |
+| Cut | Ctrl+X | ⌘X | ❌ `cut(_:)` not implemented, menu disabled | `SIV` |
+| Copy | Ctrl+C, internal + system clipboard (also as image/text for other apps) | ⌘C | 🟡 strokes only, Kakimo type `app.kakimo.strokes`; no PNG/PDF flavour for other apps; pictures cannot be copied | `SIV.copy`, `App/StrokePasteboard.swift` |
+| Paste | Ctrl+V pastes Xournal++ elements, text (as text box) or image; result is a live selection on the current page | ⌘V | 🟡 strokes (offset 12 pt from the original place) or a picture; plain text is not pasted as a text box; pasted strokes stay selected ✅ | `DV.paste(into:)`, `Kit/Page.paste` |
+| Duplicate | None in menu (copy+paste) | ⌘D Edit ▸ Duplicate | ✅ (Mac addition) | `DV.selectionActions.duplicate`, `Kit/Page.duplicateSelection` |
+| Arrange: Bring to Front / Forward / Backward / Send to Back | Edit ▸ Arrange Selection | Arrange menu, Keynote shortcuts | ✅ | `App/ArrangeCommands.swift`, `Kit/Page.reorderSelection` |
+| Move selection to layer above/below | Edit ▸ Move Selection Layer Up/Down | Arrange menu | ❌ | — |
+| Change colour of selection | Picking a colour in the toolbar recolours the selection | Same (style popover acts on selection) | 🟡 Arrange ▸ Color with 11 fixed swatches; the Style popover/palette does not touch the selection | `ArrangeCommands`, `Kit/Page.recolorSelection` |
+| Change size / line style / fill of selection | Toolbar size, line style and fill apply to the selection | Same | 🟡 Arrange ▸ Stroke Width (6 fixed widths); dash, fill, opacity not applicable | `ArrangeCommands` |
+| Change font of selected text | Font button applies to selected text | Same | ❌ | — |
+| Double-click a selected text / LaTeX / link | Opens it for editing (text tool / LaTeX dialog / link dialog) | Same | ❌ | — |
+| Right-click / context menu | No canvas menu (right button = mapped tool) | Context menu with Cut, Copy, Paste, Duplicate, Delete, Arrange, Color | ❌ right button is a mappable tool button (default "Do Nothing") | `SIV.rightMouseDown` |
+| Undo of each selection edit | One step per move/resize/rotate/recolor | ⌘Z | ✅ | `Kit/Page+Transform.editSelection` |
+| Selection kept after an edit | Yes | Same | ✅ (cleared after undo, since references are positional) | `Kit/Page+Transform.editSelection` |
+
+## 3. Pen
+
+| Behaviour | Xournal++ | Mac adaptation | Kakimo status | Where |
+|---|---|---|---|---|
+| Pen tool selectable from menu and shortcut | Tools ▸ Pen, Ctrl+Shift+P | Tools menu + shortcut (e.g. single key P on the canvas, or ⌃⌘P) | 🟡 toolbar segmented control and floating toolbox only; no menu, no shortcut | `DV.toolbarControl(.tools)` |
+| Thickness presets | 5 sizes: very fine 0.42, fine 0.85, medium 1.41, thick 2.26, very thick 5.67 pt (menu Pen Options + toolbar) | Same presets in the Style popover + slider | 🟡 continuous slider 0.5–24 pt, default 1.41; no presets | `App/StyleControls.swift` |
+| Colour palette | Palette file (GIMP .gpl, editable in Settings), toolbar colour buttons, custom colour chooser | Same; system colour panel | 🟡 11 fixed swatches + `ColorPicker`; palette not editable | `Kit/ColorPalette.swift`, `StyleControls` |
+| Number keys pick palette colours | 1–9, 0 pick colours 1–10 | Same when the canvas has focus | ❌ | — |
+| Opacity | Pen has no opacity (only fill opacity); highlighter is translucent | Slider | ✅ (Kakimo extra: 10–100 %) | `StyleControls` |
+| Pressure sensitivity | On/off setting, minimum pressure (0.05), pressure multiplier | Same in Settings ▸ Input | 🟡 always on; minimum width share fixed (0.25), no multiplier, no toggle | `Kit/Pen.radius(atPressure:)` |
+| Pressure from trackpad Force Touch | n/a | Force Touch pressure | ✅ (Kakimo extra) 🖐 press harder on a Force Touch trackpad: line thickens | `SIV.pressureChange` |
+| Stroke stabilizer / smoothing | Settings: averaging method (none, arithmetic, velocity Gaussian), preprocessor (deadzone, inertia), buffer size, cusp detection, finalize stroke | Same in Settings | 🟡 fixed Catmull-Rom smoothing + pressure inertia; no settings | `Kit/StrokeRenderer.smoothedSamples` |
+| Line styles | Standard, dashed, dash-dot, dotted | Same | ✅ | `Kit/Pen.Dash` |
+| Fill | Toggle + fill opacity (closed area of the stroke) | Same | ✅ fill slider (0 = off) | `Kit/StrokeRenderer.fillArea` |
+| Tap without moving draws a dot | Yes | Same | 🖐 click once with the pen: a dot should appear | `SIV.end` |
+| Ignore short accidental strokes (stroke filter) | Setting: time/length limits, "try to select object first" on tap | Same | ❌ | — |
+| Tool settings remembered per tool | Each tool keeps its own colour/size; saved across launches | Same | 🟡 per tool ✅ while the window is open; reset to defaults in every new window and at launch | `DV.pens` (`@State`) |
+| Pen cursor | Small dot in the pen colour (setting: dot, arrow, none; highlight cursor position) | Same | ❌ no custom cursor | — |
+| Default tool button | Resets to the configured default tool (Settings ▸ Tools) | Same | 🟡 resets to the black standard pen, not configurable | `DV.toolbarControl(.defaultTool)` |
+
+## 4. Highlighter
+
+| Behaviour | Xournal++ | Mac adaptation | Kakimo status | Where |
+|---|---|---|---|---|
+| Tool, menu, shortcut | Tools ▸ Highlighter, Ctrl+Shift+H | Tools menu + shortcut | 🟡 toolbar/toolbox only | `DV.toolbarControl(.tools)` |
+| Sizes | 1, 2.83, 8.5, 19.84, 30 pt presets | Presets | 🟡 slider, default 10 pt | `Kit/Pen.highlighter` |
+| Look | Translucent, no pressure, overlapping parts of one stroke not darker | Same | 🟡 multiply blend, no pressure ✅; 🖐 draw a self-crossing highlighter stroke: crossing should not get darker | `Kit/StrokeRenderer.draw` |
+| Shapes with the highlighter | Drawing types (ruler, rectangle, recognizer…) apply to the highlighter too | Same | ❌ shape tools always use the pen style | `SIV DrawingTool.styleTool` |
+| Fill | Highlighter fill + fill opacity | Same | ❌ fill shown for the pen only | `StyleControls.isPen` |
+
+## 5. Erasers
+
+| Behaviour | Xournal++ | Mac adaptation | Kakimo status | Where |
+|---|---|---|---|---|
+| Eraser tool, shortcut | Tools ▸ Eraser, Ctrl+Shift+E | Tools menu + shortcut | 🟡 toolbar/toolbox only | `DV` |
+| Standard eraser splits strokes | Yes | Same | ✅ | `Kit/Eraser.swift` (`.partial`) |
+| Delete-stroke eraser | Yes | Same | ✅ "Stroke Eraser" | `Kit/Eraser` (`.stroke`) |
+| Whiteout eraser | Eraser type that paints with the paper colour | Same | ✅ as a "Whiteout" drawing tool (paper colour, or white on PDF) | `Kit/Pen.whiteout`, `PageBackground.whiteoutColor` |
+| Eraser sizes | 1, 2.83, 8.5, 12, 18 pt presets | Presets in Style popover | ❌ fixed radius 6 pt, Style button disabled for erasers | `SIV.eraserRadius` |
+| Eraser cursor | Circle of the eraser size | Same | ❌ | — |
+| Acts on active layer only | Yes | Same | ✅ | `SIV.erase(mode:to:)` |
+| Does not erase text, images, LaTeX | Yes (strokes only) | Same | ✅ | `SIV.erase` |
+| One undo step per gesture | Yes | Same | ✅ | `Kit/Page.beginErasure/endErasure` |
+| Stylus eraser end erases | Default button config: eraser end = eraser | Same | ✅ (setting "Selected Eraser" or any tool) 🖐 flip a Wacom pen: should erase whatever tool is selected | `SIV.assignedTool`, `Kit/InputSettings` |
+| Erasing a hidden active layer | n/a | — | ✅ hidden active layer is not erasable | `DV.pageView` (`strokes: []`) |
+
+## 6. Shapes, shape recognizer
+
+| Behaviour | Xournal++ | Mac adaptation | Kakimo status | Where |
+|---|---|---|---|---|
+| Drawing types | Shape recognizer (Ctrl+1), rectangle (Ctrl+2), ellipse (Ctrl+3), arrow (Ctrl+4), double arrow (Ctrl+5), coordinate system (Ctrl+6), line/ruler (Ctrl+7), spline (Ctrl+8) | Tools ▸ Shape submenu with ⌘1…⌘8 (conflicts with nothing standard) | 🟡 all exist in the toolbar "Shapes" menu; no menu bar items, no shortcuts | `DV.toolbarControl(.shapes)`, `Kit/ShapeKind.swift` |
+| Drawing type combines with pen/highlighter | Drawing type is a modifier of the current pen/highlighter | Same | 🟡 shapes are separate tools that always draw with the pen style | `DrawingTool.styleTool` |
+| Rectangle/ellipse from corner to corner | Yes | Same | ✅ | `SIV.move` (`shapeAnchor`) |
+| Shift = square / circle | Yes | Same | ❌ no modifier handling | `SIV.move` |
+| Ctrl = draw from centre | Yes | ⌥ (Mac convention for "from centre") | ❌ | `SIV.move` |
+| Alt toggles grid snapping temporarily | Yes | ⌘ or ⌥ | ❌ | — |
+| Line/arrow angle snapping | Rotation snapping (15°) when enabled | Shift forces 15° (Mac convention) | 🟡 only when the toolbar toggle is on; Shift does nothing | `SIV.move`, `Kit/Snapping.snapAngle` |
+| Arrow, double arrow | Yes | Same | ✅ | `Kit/ShapeKind.swift` |
+| Coordinate system (axes) | Yes | Same | ✅ "Axes" | `ShapeKind.axes` |
+| Spline: click adds knots, double-click ends | Click adds a knot, **drag sets the tangent**, double-click or Escape ends | Same; Return also ends | 🟡 clicks add knots, double-click ends ✅; no tangent drag, no Escape/Return | `SIV.begin` (`.spline`), `ShapeBuilder.spline` |
+| Spline: Backspace removes last knot; arrows move it; r/R rotate, s/S scale tangent | Yes | Same | ❌ | — |
+| Spline ends when switching tool/page | Yes | Same | ✅ | `SIV.tool didSet`, `isCurrentPage didSet` |
+| Shape recognizer shapes | Lines (snapped to horizontal/vertical), triangles, rectangles, circles, arrows; **multi-stroke** polygons built from successive strokes | Same | 🟡 line, axis-aligned rectangle, ellipse from one stroke; no triangle, arrow, multi-stroke polygons, no h/v snapping | `Kit/ShapeRecognizer.swift` |
+| Recognized shapes snap to grid | Setting "Use snapping for recognized shapes" | Same | ❌ | — |
+| Shape recognizer undo | Recognized stroke replaces the drawn one, one step | Same | ✅ | `SIV.end` |
+
+## 7. Geometry: set square, compass, snapping
+
+| Behaviour | Xournal++ | Mac adaptation | Kakimo status | Where |
+|---|---|---|---|---|
+| Set square as an overlay toggle | Tools ▸ Setsquare toggles an instrument that stays while you draw with the pen | Same | 🟡 a separate tool; disappears when another tool is chosen | `SIV DrawingTool.setSquare`, `drawInstruments` |
+| Draw along set square edges | Pen strokes near an edge are drawn straight along it | Same | ✅ | `Kit/SetSquare.stroke(along:)` |
+| Move set square | Drag with mouse/touch | Same | ✅ drag inside | `SIV.beginInstrument` |
+| Rotate set square | Two-finger rotate; keys r/R (Alt = small steps) | Trackpad rotate | ✅ trackpad rotation (15° steps when snapping on); ❌ keys | `SIV.rotate(with:)` |
+| Scale set square | Pinch; keys s/S | Pinch | ❌ | — |
+| Move with arrow keys (Shift = along its own axes), mark origin with m | Yes | Same | ❌ | — |
+| Ruler marks on the set square | cm/mm marks, angle marks | Same | ❌ plain triangle | `SIV.drawInstruments` |
+| Compass overlay | Circle with radius handle; draw arcs along the circle, radial lines | Same | 🟡 press-drag sets centre+radius, drag the centre to move, draw arcs on the circle ✅; no radial lines, no keyboard | `Kit/Compass.swift`, `SIV.beginInstrument` |
+| Grid snapping toggle | Edit ▸ Grid Snapping, toolbar button | Edit or View menu item | 🟡 toolbar Geometry menu toggle only, not saved | `DV.snapsToGrid` |
+| Rotation snapping toggle | Edit ▸ Rotation Snapping | Same | 🟡 toolbar toggle only | `DV.snapsAngles` |
+| Grid size & tolerance settings | Grid size 0.5 cm, tolerance 0.5, rotation tolerance 0.3 | Settings | 🟡 spacing follows the paper grid (default 14 pt); always snaps fully (no tolerance); no settings | `Kit/Snapping.swift` |
+| What snaps to the grid | Shapes, spline, selection move/resize, vertical space, image insert, recognized shapes | Same | 🟡 shape and spline endpoints only | `SIV.shapePoint` |
+| Grid shown while snapping | No (uses page grid) | — | ✅ (Kakimo extra) draws a light grid | `SIV.drawGrid` |
+
+## 8. Vertical space
+
+| Behaviour | Xournal++ | Mac adaptation | Kakimo status | Where |
+|---|---|---|---|---|
+| Tool, shortcut | Tools ▸ Vertical Space, Ctrl+Shift+V | Tools menu | 🟡 toolbar toggle only | `DV.toolbarControl(.verticalSpace)` |
+| Drag down inserts space below the press | Yes, live preview of moved elements | Same | 🟡 inserts ✅; preview is a shaded band, elements do not move until release | `SIV.drawSpaceDrag`, `Kit/Document+Space.insertSpace` |
+| Drag up removes space | Yes | Same | ❌ upward drags are ignored | `SIV.end` |
+| Ctrl reverses (moves what is above) | Yes | ⌥ | ❌ | — |
+| Elements moved | Active layer only, every element type (text, images, LaTeX) | Same | 🟡 strokes of **all** layers; text boxes, images and formulas stay put | `Kit/Document+Space.swift` |
+| Overflow past the page bottom | Elements may go below the page (page not enlarged) | — | 🟡 overflow flows onto the next pages, new pages added (Kakimo extra, matches roadmap 4.3) | `Kit/Document+Space.swift` |
+| Snaps start to grid | Yes when grid snapping | Same | ❌ | — |
+| One undo step | Yes | Same | ✅ (grouped) | `insertSpace` |
+
+## 9. Text tool
+
+| Behaviour | Xournal++ | Mac adaptation | Kakimo status | Where |
+|---|---|---|---|---|
+| Tool, shortcut | Tools ▸ Text, Ctrl+Shift+T | Tools menu | 🟡 toolbar only | `DV` |
+| Click on paper creates a text field | Yes, grows with the text, no fixed width | Same | 🟡 creates a box 200 pt wide that wraps | `SIV.newTextBox` |
+| Click on existing text edits it | Yes | Same | ✅ | `SIV.begin` (`.text`) |
+| Escape / click elsewhere ends editing | Yes | Same | ✅ | `TextEditorView.cancelOperation`, `onResign` |
+| Empty text removed | Yes | Same | ✅ | `Kit/Page.commitText` |
+| Font: family, style, size | Font dialog (Ctrl+Shift+F): any family and style (bold, italic…) and size | Fonts panel (⌘T) | 🟡 family picker, size stepper, Bold; no italic or other styles, no Fonts panel | `App/TextStyleControls.swift` |
+| Ctrl+B bold, Ctrl+± size while editing | Yes | ⌘B, ⌘+ ⌘- | ❌ (plain-text view) | `TextEditorView` |
+| Alignment left/centre/right | Yes (+ justify) | Same | ✅ left/centre/right; ❌ justify | `TextStyleControls` |
+| Text colour = tool colour | Yes | Same | ✅ colour picker | `TextStyleControls` |
+| Word/paragraph select by double/triple click | Yes | Native | ✅ (NSTextView) | `TextEditorView` |
+| Standard editing keys, clipboard, undo inside text | Yes | Native | ✅ | `TextEditorView` |
+| Text edit is one undo step | Yes | Same | ✅ | `Kit/Page.previewTextBox` |
+| Move / resize / delete a text box as an object | Via selection tools | Same | ❌ not selectable | — |
+| Text is on a layer | Text belongs to the active layer | Same | 🟡 page-level, always over all strokes | `Kit/Page.textBoxes` |
+| Text exports as real text in PDF | Yes | Same | ✅ | `Kit/TextBox`, PDF export |
+
+## 10. LaTeX
+
+| Behaviour | Xournal++ | Mac adaptation | Kakimo status | Where |
+|---|---|---|---|---|
+| Tool, shortcut | Tools ▸ LaTeX, Ctrl+Shift+X | Tools menu | 🟡 toolbar "Formula" only | `DV` |
+| Click opens editor with live preview | Yes (internal editor, optional external editor) | Sheet | ✅ sheet with live preview, packages, colour, size | `App/FormulaEditor.swift` |
+| Click an existing formula edits it | Yes (also double-click with selection) | Same | ✅ with the Formula tool; ❌ double-click with selection | `SIV.begin` (`.latex`) |
+| Formula is an object (move, resize, delete, copy) | Yes, through selection | Same | ❌ only deletable from the sheet's "Delete Formula"; cannot move or resize | `DV.formulaRequest` |
+| Settings: template file, generation command, test, editor font/line numbers | Settings ▸ LaTeX | Settings tab | ❌ (pdflatex/tectonic auto-detected, math fallback) | `Kit/LaTeX.swift` |
+| Opens without TeX installed | Needs cached image | Same | ✅ cached PDF | `Kit/PageFormula.swift` |
+
+## 11. Images, screenshot
+
+| Behaviour | Xournal++ | Mac adaptation | Kakimo status | Where |
+|---|---|---|---|---|
+| Image tool: drag a rectangle, then choose a file; click = natural size | Tools ▸ Image, Ctrl+Shift+I | Insert ▸ Image… (⇧⌘I) + drag and drop | 🟡 File ▸ Insert Image… places it centred on the current page; no rectangle drag | `DV.imageActions`, `App/ImageCommands.swift` |
+| Paste image | Yes | ⌘V | ✅ | `DV.paste(into:)` |
+| Drag and drop image | Yes | Same | ✅ | `SIV.performDragOperation` |
+| Move / resize image | Via selection; corners keep aspect | Shift to unlock | ✅ drag body, corners keep aspect, ⌥ frees it | `SIV.beginImageDrag`, `Kit/PageImage.rect(dragging:)` |
+| Delete image | Delete key | ⌫ | ✅ | `SIV.keyDown` |
+| Copy/cut image | Yes | ⌘C ⌘X | ❌ | `SIV.validateUserInterfaceItem` |
+| Rotate image, z-order, mixed with strokes in one selection | Yes | Same | ❌ | — |
+| Image on a layer | Active layer | Same | 🟡 page-level, always under strokes | `Kit/Page.images` |
+| Screenshot of an area | n/a in Xournal++ (plugin QuickScreenshot) | `screencapture -i` | ✅ (in scope, Kakimo extra) | `ImageSource.captureArea` |
+
+## 12. Links
+
+| Behaviour | Xournal++ | Mac adaptation | Kakimo status | Where |
+|---|---|---|---|---|
+| Link tool creates a link object (text + URL) | Tools ▸ Link, Ctrl+Shift+U; dialog; hover popover; click opens | Edit ▸ Link… (⌘K) on the selected object | 🟡 link set on a text box (Style popover) or a picture (⌘K); no standalone link object; no hover popover | `TextStyleControls.link`, `DV.editLink` |
+| Open a link | Click with hand/select tool / popover | ⌘-click | ✅ ⌘-click or Hand tool | `SIV.begin` (`objectLink`) |
+| Links survive PDF export | Yes | Same | ✅ | `Kit/ObjectLink`, PDF export |
+
+## 13. Hand tool, laser pointer
+
+| Behaviour | Xournal++ | Mac adaptation | Kakimo status | Where |
+|---|---|---|---|---|
+| Hand tool drags the view | Tools ▸ Hand (Ctrl+Shift+A); middle mouse = hand by default | Space-bar hold = hand (Mac drawing apps) | ❌ **Kakimo's Hand only follows links; it does not scroll** | `SIV.begin` (`.hand`) |
+| Middle button scrolls | Default mapping | Same | ❌ default "Do Nothing"; "Hand" not offered as an assignment | `Kit/InputSettings.defaultAssignment` |
+| Laser pointer pen / highlighter variants | Two tools, own colour and 5 sizes, fade-out delay setting (500 ms) | Same | 🟡 one laser, red, fixed size, 0.6 s fade, no settings | `Kit/LaserPointer.swift` |
+
+## 14. Undo / redo
+
+| Behaviour | Xournal++ | Mac adaptation | Kakimo status | Where |
+|---|---|---|---|---|
+| Undo / Redo shortcuts | Ctrl+Z, Ctrl+Shift+Z / Ctrl+Y | ⌘Z, ⇧⌘Z | ✅ (NSDocument undo manager) | `Kit/Document.undoManager` |
+| Granularity: stroke, erase gesture, transform, text edit, page op, layer op | One step each | Same; action names in the menu ("Undo Move") | ✅ named steps | `Kit/Page.record`, `Kit/Document.record` |
+| Unlimited | Yes | Same | ✅ | — |
+| Undo selects the restored objects | Restores; selection kept for some actions | — | 🟡 selection cleared after undo | `Kit/Page.layers didSet` |
+
+## 15. Pages
+
+| Behaviour | Xournal++ | Mac adaptation | Kakimo status | Where |
+|---|---|---|---|---|
+| New Page Before | Journal menu | Page menu | ❌ | — |
+| New Page After (current) | Ctrl+D | Page ▸ New Page (⇧⌘N), inserted after the current page | 🟡 Kakimo's New Page always **appends at the end** | `DV.pageActions.add`, `Kit/Document.addPage` |
+| New Page at End | Journal menu | Page menu | ✅ (that is the only one) | same |
+| Auto-add empty last page | Setting: when scrolling past / drawing on the last page | Same | ❌ (scope "page ajoutée en fin") | — |
+| Duplicate page | Yes | Page menu | ✅ | `Kit/Document.duplicatePage` |
+| Delete page | Ctrl+Shift+Delete, undoable | ⌘⌫ | 🟡 Page ▸ Delete Page, undoable, no shortcut; refused on the last page ✅ | `DV.pageActions.delete` |
+| Move page up/down | Journal menu, sidebar buttons | ⌥⌘↑ / ⌥⌘↓ | ✅ | `KakimoApp` Page menu |
+| Reorder by drag in thumbnails | Yes | Same | ✅ | `App/ThumbnailsSidebar.swift` `.onMove` |
+| Thumbnail context menu (insert before/after, duplicate, move, delete) | Yes (`ui/sidebar.ui`) | Right-click menu | ❌ | `ThumbnailsSidebar` |
+| Paper format dialog | Presets (A3/A4/A5/Letter/Legal/custom), width/height in units, orientation | Sheet | 🟡 A4, A5, US Letter + Rotate Page; no custom size, no A3/Legal | `App/PaperCommands.swift` |
+| Paper colour | Colour chooser, any colour | Colour panel | 🟡 5 fixed colours | `PaperCommands.colors` |
+| Backgrounds | Plain, lined, ruled (lined+margin), graph, dotted, isometric dotted, isometric graph (+ PDF) | Same | 🟡 plain, ruled, ruled+margin, grid, dots, isometric (one isometric variant) | `Kit/PageBackground.Style` |
+| Apply background to all pages | "Apply to current page" / "Apply to all pages" | Same | ❌ current page only | `PaperCommands` |
+| Page template (settings for new pages), save/load template | Configure Page Template dialog | Templates submenu | ✅ save page setup, apply, new document from template, default for new pages | `App/TemplateCommands.swift`, `Kit/PageTemplateStore.swift` |
+| Append new PDF pages | Journal ▸ Append New PDF Pages | — | ❌ | — |
+| Page changes undoable | Yes | Same | ✅ | `Kit/Page.recordSetting` |
+
+## 16. Layers
+
+| Behaviour | Xournal++ | Mac adaptation | Kakimo status | Where |
+|---|---|---|---|---|
+| Add layer above active | Ctrl+L | Layers panel + button / menu | 🟡 panel "+" button; no menu, no shortcut | `App/LayersPanel.swift`, `Kit/Page.addLayer` |
+| Add layer below active | Journal menu | Same | ❌ | — |
+| Delete layer | Ctrl+Shift+L, sidebar button | Panel − button, ⌫ in panel | ❌ | `Kit/Page` (no remove) |
+| Merge down | Ctrl+M | Panel + context menu | ✅ panel button and context menu (no shortcut) | `Kit/Page.mergeLayerDown` |
+| Rename | Ctrl+R, dialog | Double-click name | ✅ double-click / context menu | `LayersPanel.beginRename` |
+| Duplicate (copy) layer | Sidebar Duplicate | Context menu | ❌ | — |
+| Move layer up/down | Sidebar buttons | Drag in the list | ❌ | — |
+| Show/hide a layer | Checkbox in layer combo/sidebar | Eye button | ✅ undoable | `LayersPanel.row` |
+| Show all / hide all | Toolbar layer menu | Panel menu | ❌ | — |
+| Background pseudo-layer (hide paper/PDF) | Layer 0 "Background" can be hidden | Same | ❌ | — |
+| Active layer = where new strokes go | Yes; drawing on a hidden layer | Same | ✅; drawing re-shows the hidden active layer | `Kit/Page.add(_ stroke:)` |
+| Next/previous/top layer navigation | Shift+PgUp/PgDn, menu | Menu + shortcuts | ❌ | — |
+| Layer selector in toolbar | Combo with page's layers | — | 🟡 inspector panel only | `DV.showsLayers` |
+| Layer preview / layer-stack preview sidebar | Sidebar tabs | — | ❌ list of names only | `LayersPanel` |
+| Layers are per page | Yes | Same | ✅ | `Kit/Page.layers` |
+
+## 17. PDF
+
+| Behaviour | Xournal++ | Mac adaptation | Kakimo status | Where |
+|---|---|---|---|---|
+| Open / annotate a PDF | File ▸ Annotate PDF | File ▸ Open a PDF | ✅ opens as a new Kakimo document with the PDF attached | `App/KakimoDocument.swift` |
+| Outline sidebar | Sidebar tab | Sidebar | ✅ | `App/PDFSidebar.swift` |
+| Follow internal/external links | Link popover / click | ⌘-click or Hand | ✅ | `SIV.begin`, `Kit/PDFNavigation.links` |
+| Search | Ctrl+F search bar, next/previous, highlights | ⌘F, ⌘G / ⇧⌘G | 🟡 ⌘F opens sidebar search with results list and highlights; Return cycles; ❌ ⌘G/⇧⌘G | `DV.navigationActions.find`, `PDFSidebar.search` |
+| Select text linear | Ctrl+Shift+W tool | Tool | ✅ "Select Text" (linear) | `Kit/PDFText.select` |
+| Select text in rectangle | Ctrl+Shift+Y tool | Tool or ⌥-drag | ❌ | — |
+| Double/triple click selects word/line | Yes | Same | ❌ 🖐 double-click a word: should select the word | `SIV.begin` (`.selectText`) |
+| Floating toolbox after selection: Copy, Highlight, Underline, Strikethrough, change selection type | Yes | Popover or Edit menu | 🟡 Edit ▸ Copy Selected Text (⇧⌘C) and Highlight Selected Text (⇧⌘H); no underline/strike; no popover; ⌘C does not copy PDF text | `DV.textActions` |
+| Highlight colour/opacity | Uses current highlighter colour, marker-opacity setting, creates strokes | Same | 🟡 fixed yellow annotation, not strokes | `Kit/Highlight.swift` |
+| Remove a highlight | Erase it like a stroke | Select + ⌫ | ❌ only by undo (`removeHighlight` never called) | `Kit/Page.removeHighlight` |
+| PDF stored with the document | Linked file path (or attached) | Attached in package | ✅ | `Kit/DocumentFormat` |
+
+## 18. View
+
+| Behaviour | Xournal++ | Mac adaptation | Kakimo status | Where |
+|---|---|---|---|---|
+| Zoom in / out | Ctrl++ / Ctrl+- (step setting 10 %) | ⌘+ / ⌘- | ✅ ×1.25 steps, 25–400 % | `Kit/Zoom.swift` |
+| Normal size 100 % | View ▸ Normal Size | ⌘0 Actual Size | ✅ (real size when calibrated) | `DV.zoomActions.actualSize` |
+| Zoom to fit | Fits page **width** | ⌘9 | 🟡 fits the whole page (row) | `Kit/Zoom.fit` |
+| Ctrl+scroll zoom | Yes (speed setting) | ⌘-scroll | ❌ 🖐 ⌘+wheel over the page: should zoom | — |
+| Pinch zoom anchored under fingers | Yes (touch) | Trackpad pinch | ✅ 🖐 pinch over a corner: that spot should stay under the fingers | `DV.scroller` MagnifyGesture |
+| Smart zoom (double-tap two fingers) | n/a | macOS convention | ❌ | — |
+| Zoom slider / percentage in toolbar | Zoom slider item | Zoom field/menu in toolbar | ❌ no zoom readout | — |
+| Default zoom / fit on load settings | Settings | Settings | ❌ always 100 % | — |
+| Pair pages (+ first page offset) | View ▸ Pair Pages, offset setting | Same | 🟡 pairs ✅; no first-page offset (cover alone) | `Kit/PageLayout.swift` |
+| Horizontal layout, right-to-left, bottom-to-top | View ▸ Layout | Same | 🟡 horizontal strip ✅; no RTL / bottom-to-top | `App/LayoutCommands.swift` |
+| Columns / rows 1–8 | Cols/Rows submenu | Same | 🟡 2–6 columns; no rows mode | `PageLayout.maximumColumns` |
+| Presentation mode | F5: hides chrome, single column of pages, arrows navigate, any tool usable | Start Presentation (⌥⌘P), full screen | 🟡 one page fitted, black background, laser forced, keys → ← Space PgUp/PgDn Home End Esc; other tools unavailable | `DV.presentation`, `App/Presentation.swift` |
+| Full screen | F11 | ⌃⌘F, green button | ✅ (system) | system |
+| Show/hide toolbar / sidebar / menubar | F9 / F12 / F10 | View ▸ Hide Toolbar, sidebar toggles | ✅ toolbar (system), thumbnails toggle ⌥⌘2, outline toggle; menubar n/a | `KakimoApp`, `DV` |
+| Dark mode of the app | Theme variant setting | System appearance | ✅ | system |
+| Night mode / recolour pages | "Recolor drawing area" with dark/light colours | Toggle | 🟡 colour inversion (⌥⌘N), no custom colours, sidebar previews not inverted | `DV` NightMode |
+| Real-scale calibration | DPI calibration with ruler (Settings) | Settings ▸ Display | ✅ + ruler at Actual Size | `App/DisplaySettings.swift` |
+| Current-page border colour, background between pages, page shadow | Settings | — | ✅ shadow; colours not configurable (fine) | `DV.PageView` |
+| Scroll beyond page edges | "Unlimited scrolling" / extra space settings | — | ❌ | — |
+
+## 19. Navigation
+
+| Behaviour | Xournal++ | Mac adaptation | Kakimo status | Where |
+|---|---|---|---|---|
+| Current page follows scrolling | Page under the viewport centre becomes current (spinner, sidebar highlight) | Same | ❌ **current page only changes on a click/press**, so thumbnails, Page menu and layers panel act on a page that may be off screen | `DV.currentIndex` |
+| Next / previous page | Ctrl+PgDn / Ctrl+PgUp, PgDn/PgUp keys | Go ▸ Next/Previous Page, ⌥↓/⌥↑ or PgDn/PgUp | ❌ (no menu; key scrolling 🖐 press PgDn with focus on the canvas) | — |
+| First / last page | Ctrl+Home / Ctrl+End, Home/End keys | Go menu, Home/End | ❌ | — |
+| Go to page | Ctrl+G dialog | Go ▸ Go to Page… (⌥⌘G) | ❌ | — |
+| Next / previous annotated page | Ctrl+Shift+PgDn/PgUp | Go menu | ❌ | — |
+| Jump back / forward | Alt+Left / Alt+Right | ⌘[ / ⌘] | 🟡 Back ⌘[ ✅; Forward ❌ | `Kit/PageHistory`, `KakimoApp` Go menu |
+| Arrow keys scroll, Shift+arrows by page, Space/Shift+Space by screen | Yes (also h/j/k/l) | Same | 🖐 click the canvas then press ↓, Space: should scroll (no key handling in `SIV.keyDown`) | `SIV.keyDown` |
+| Page number shown | Toolbar page spinner "x / y" | Status in toolbar or window subtitle | 🟡 number under each page; no "Page x of y" indicator | `DV.pageView` overlay |
+
+## 20. Files
+
+| Behaviour | Xournal++ | Mac adaptation | Kakimo status | Where |
+|---|---|---|---|---|
+| New, Open, Save, Save As | Ctrl+N/O/S, Ctrl+Shift+S | ⌘N ⌘O ⌘S ⇧⌘S (Duplicate/Rename/Move To) | ✅ (DocumentGroup) | `KakimoApp` |
+| Recent documents | File ▸ Recent | File ▸ Open Recent | ✅ | system |
+| Autosave | Every N minutes to a backup file (setting) | Autosave in place, versions | ✅ | `KakimoDocument` |
+| Crash recovery | Recovery of autosave file on next launch | NSDocument restore | ✅ 🖐 kill the app mid-edit, relaunch: document reopens with the edits | `KakimoDocument` |
+| Autoload last document on start | Setting | Window restoration | 🟡 system window restoration 🖐 | system |
+| Default save / export names | Placeholders setting | Document name | 🟡 PDF export proposes "Untitled.pdf", not the document's name | `App/DocumentExport.savePDF` |
+| Export as PDF | File ▸ Export as PDF + dialog | ⇧⌘E | ✅ all pages, vector, text selectable | `DocumentExport.savePDF` |
+| Export dialog: page range (all / current / 1-3,5) | Yes | Save panel accessory | ❌ | `DocumentExport` |
+| Export PNG: DPI or width/height | Yes | Accessory | ❌ fixed 2× (144 dpi) | `Kit/ImageExport.png` (`scale: 2`) |
+| Export background: none / no ruling / all | Yes | Accessory | ❌ | — |
+| Export layers progressively (PDF for presentations) | Yes | Accessory | ❌ | — |
+| Export layer by layer (images) | Per-layer range | Checkbox | 🟡 "Layer by layer" writes each layer alone (not cumulative) | `DocumentExport.saveImages` |
+| SVG export | Yes, with text and images | Same | 🟡 strokes as paths; no text, no images | `Kit/ImageExport.svg` |
+| Export via sheet attached to window | GTK dialog | Sheet on the window (HIG) | 🟡 app-modal panels (`runModal`) | `DocumentExport` |
+| Print | Ctrl+P | ⌘P, system print panel | ✅ | `DocumentExport.printDocument` |
+| Command line export | `-p` PDF, `-i` image, `--export-range`, `--export-png-dpi`, `--export-layers-progressively`, `--export-no-background/ruling` | `kakimo export` | 🟡 `--pdf` only | `Kit/CommandLineTool.swift` |
+
+## 21. Input
+
+| Behaviour | Xournal++ | Mac adaptation | Kakimo status | Where |
+|---|---|---|---|---|
+| Palm rejection | Hand recognition (disable touch while pen near, timeout) | Ignore mouse/trackpad while pen in proximity | ✅ 🖐 rest the palm on a trackpad while the pen hovers: no ink | `Kit/InputSettings.rejects` |
+| Stylus button 1 / 2 mapping | Any tool, with colour/size/eraser type/drawing type overrides | Settings ▸ Input | 🟡 choices: Selected tool, Pen, Eraser, Stroke Eraser, Do Nothing only | `App/SettingsView.swift` |
+| Eraser end mapping | Same | Same | ✅ | same |
+| Mouse buttons left/middle/right/4/5 mapping | All five, any tool (middle = Hand by default) | Same | 🟡 right and middle only, same 5 choices, middle defaults to nothing | `Kit/InputButton` |
+| Ignore first N stylus events (artifact workaround) | Setting | — | ❌ | — |
+| Trackpad two-finger scroll | GTK scroll | Native | ✅ | `DV.scroller` |
+| Pen works in a background window on first click | — | acceptsFirstMouse | ✅ | `SIV.acceptsFirstMouse` |
+| Device test area / device list | Settings | — | ❌ (debug overlay in DEBUG builds only) | `App/InputDebugOverlay.swift` |
+
+## 22. Customisation
+
+| Behaviour | Xournal++ | Mac adaptation | Kakimo status | Where |
+|---|---|---|---|---|
+| Customise toolbars (drag items, several toolbars, presets) | Toolbars ▸ Manage / Customize | Standard View ▸ Customize Toolbar… (NSToolbar palette) | 🟡 custom sheet: show/hide and reorder 13 controls; not the system customization palette | `App/ToolbarCustomization.swift` |
+| Floating toolbox | Appears at the pointer when a button mapped to "floating toolbox" is pressed / on tap | Palette | 🟡 permanent movable palette with 7 tools, placement saved | `FloatingToolbox` |
+| Editable keyboard shortcuts | Via GTK accels (limited) | Settings ▸ Shortcuts | 🟡 23 commands editable with conflict detection; no tool shortcuts exist to edit | `Kit/KeyboardShortcuts.swift` |
+| Plugins | Lua: menu entries, toolbar buttons, shortcuts, API to document/tools; Plugin Manager enable/disable | JavaScript plugins menu | 🟡 JS plugins add menu commands; no toolbar buttons, no per-plugin shortcuts, no enable/disable manager | `Kit/Plugins/PluginHost.swift`, `App/PluginCommands.swift` |
+| Languages | Many | English, French | ✅ (scope) | `Localizable.xcstrings` |
+| Settings saved | Yes | UserDefaults | ✅ input, shortcuts, toolbar, display; ❌ tool styles, snapping toggles, layout, zoom not saved | `*Store.swift` |
+
+## 23. Menus (complete Xournal++ list → Kakimo)
+
+| Behaviour | Xournal++ | Mac adaptation | Kakimo status | Where |
+|---|---|---|---|---|
+| File: New, Open, Recent, Annotate PDF, Save, Save As, Export as PDF, Export as… (Ctrl+E), Print, Quit | All | Standard File menu | 🟡 all except a single "Export As…" dialog (separate PDF/PNG/SVG items instead ✅ Mac-like) | `KakimoApp` |
+| Edit: Undo, Redo, Cut, Copy, Paste, Select All, Find, Delete | All | Standard Edit menu | 🟡 Undo/Redo/Copy/Paste/Find ✅; **Cut, Select All, Delete present but disabled for strokes** | `SIV` responders |
+| Edit: Arrange Selection (4), Move Selection Layer Up/Down | Yes | Arrange menu | 🟡 Arrange ✅; layer moves ❌ | `ArrangeCommands` |
+| Edit: Rotation Snapping, Grid Snapping (toggles) | Yes | Edit or View menu toggles | ❌ menu items (toolbar only) | `DV.toolbarControl(.geometry)` |
+| Edit: Preferences | Yes | Kakimo ▸ Settings… ⌘, | ✅ | `SettingsView` |
+| View: Toolbars ▸ Manage/Customize | Yes | View ▸ Customize Toolbar… | ✅ | `KakimoApp` |
+| View: Pair Pages, Presentation (F5), Fullscreen (F11), Show Toolbars/Menubar/Sidebar | Yes | View menu | ✅ (except menubar n/a) | `KakimoApp` |
+| View: Layout (H/V, LTR/RTL, TTB/BTT), Cols/Rows 1–8 | Yes | View ▸ Page Layout | 🟡 see §18 | `LayoutCommands` |
+| View: Zoom In/Out, Normal Size, Zoom to Fit | Yes | View | ✅ | `KakimoApp` |
+| Navigation: First, Previous, Jump Back, Go to Page, Jump Forward, Next, Last; Previous/Next/Top Layer; Next/Previous Annotated Page | Yes | Go menu | ❌ only Back | `KakimoApp` Go menu |
+| Journal: New Page Before/After/at End, Duplicate, Move Up/Down, Append PDF Pages, Configure Page Template, Delete Page | Yes | Page menu | 🟡 see §15 | `KakimoApp` Page menu |
+| Journal: Add Layer above/below, Delete Layer, Merge Layer Down, Rename Layer | Yes | Layer menu (or in Page menu) | ❌ no layer menu items | — |
+| Journal: Paper Format, Paper Colour, Paper Background | Yes | Page menu | 🟡 see §15 | `PaperCommands` |
+| Tools: Pen, Eraser, Select Linear Text, Select Text in Rectangle, Highlighter, Text, Link, LaTeX, Image, Default Tool, Drawing Type ▸ 8 types, Select Rectangle/Region/Multi-Layer ×2/Object, Vertical Space, Hand, Setsquare, Compass | Yes, each with a shortcut | Tools menu with shortcuts | ❌ **no Tools menu at all** | — |
+| Tools: Pen Options (5 sizes, 4 line styles, Fill, Fill opacity), Eraser Options (5 sizes, 3 types), Highlighter Options (5 sizes, Fill, opacity), PDF marker opacity, Text Font… | Yes | Format menu / Style popover | 🟡 Style popover only (no menu) | `StyleControls` |
+| Plugin menu | Plugin Manager + plugin entries | Plugins menu | 🟡 entries + Reload + Show Folder; no manager | `PluginCommands` |
+| Help: Help, About | Yes | Help menu, About Kakimo | 🟡 About ✅ (system); no help content | system |
+
+## 24. Default shortcuts (Xournal++ → Kakimo)
+
+| Behaviour | Xournal++ | Mac adaptation | Kakimo status | Where |
+|---|---|---|---|---|
+| New / Open / Save / Save As / Print / Quit | Ctrl+N/O/S, Ctrl+Shift+S, Ctrl+P, Ctrl+Q | ⌘N ⌘O ⌘S ⇧⌘S ⌘P ⌘Q | ✅ | system |
+| Export As | Ctrl+E | ⇧⌘E (Export as PDF) | ✅ | `ShortcutCommand.exportPDF` |
+| Undo / Redo | Ctrl+Z, Ctrl+Shift+Z, Ctrl+Y | ⌘Z ⇧⌘Z | ✅ | system |
+| Cut / Copy / Paste / Select All / Delete | Ctrl+X/C/V/A, Delete | ⌘X ⌘C ⌘V ⌘A ⌫ | 🟡 ⌘C ⌘V ✅; ⌘X ⌘A ⌫ ❌ for strokes | `SIV` |
+| Find | Ctrl+F | ⌘F, ⌘G next | 🟡 ⌘F ✅, ⌘G ❌ | `KakimoApp` |
+| Zoom in/out | Ctrl+= / Ctrl+- | ⌘+ ⌘- ⌘0 ⌘9 | ✅ | `ShortcutCommand` |
+| Presentation / Fullscreen | F5 / F11 | ⌥⌘P / ⌃⌘F | ✅ | `ShortcutCommand.presentation` |
+| Pages: new after, delete, first/last/prev/next, go to | Ctrl+D, Ctrl+Shift+Del, Ctrl+Home/End/PgUp/PgDn, Ctrl+G | ⇧⌘N, ⌘⌫, Home/End/PgUp/PgDn, ⌥⌘G | 🟡 ⇧⌘N (appends) ✅; others ❌ | `ShortcutCommand.newPage` |
+| Layers: new, delete, merge, rename, prev/next | Ctrl+L, Ctrl+Shift+L, Ctrl+M, Ctrl+R, Shift+PgDn/PgUp | ⇧⌘L etc. | ❌ | — |
+| Tools: Ctrl+Shift+P/E/H/T/U/X/I/D/R/G/O/V/A/W/Y, Ctrl+1…8 drawing types | Yes | Single-letter keys on the canvas or ⌃⌘letter, ⌘1…⌘8 | ❌ none | — |
+| Text font | Ctrl+Shift+F | ⌘T Fonts panel | ❌ | — |
+| Number keys = palette colours | 1–0 | Same | ❌ | — |
+| Selection nudge / Escape | Arrows, Alt/Shift; Esc | Same, ⌥/⇧ | ❌ | `SIV.keyDown` |
+| Navigation keys | PgUp/PgDn page, Home/End, arrows/hjkl scroll, Space | Same | 🖐 see §19 | — |
+| Jump back / forward | Alt+Left / Alt+Right | ⌘[ / ⌘] | 🟡 ⌘[ ✅, ⌘] ❌ | `ShortcutCommand.back` |
+
+## 25. Status bar, sidebar, cursors
+
+| Behaviour | Xournal++ | Mac adaptation | Kakimo status | Where |
+|---|---|---|---|---|
+| Page spinner "x of y" | Toolbar item | Toolbar or bottom bar | ❌ | — |
+| Zoom readout / slider | Toolbar item | Toolbar | ❌ | — |
+| Layer combo | Toolbar item | Inspector | 🟡 Layers inspector (toggle) | `LayersPanel` |
+| Sidebar: page previews, outline, layer previews, on the left or right (setting) | Yes | Left sidebar | 🟡 thumbnails and outline/search as two separate left sidebars, layers on the right; no side setting | `DV.scroller`, `DV.sidebar` |
+| Sidebar previews update after edits | Yes | Same | ✅ 🖐 draw on page 1: its thumbnail updates | `PageThumbnail` |
+| Current page highlighted in thumbnails | Follows scrolling | Same | 🟡 follows clicks only (§19) | `ThumbnailsSidebar` |
+| Tool cursors (pen dot, eraser circle, hand, resize arrows, rotate) | Yes | NSCursor per tool | ❌ arrow everywhere | — |
+
+## 26. Accessibility and Mac conventions (Kakimo-side checks)
+
+| Behaviour | Xournal++ | Mac adaptation | Kakimo status | Where |
+|---|---|---|---|---|
+| Edit menu items validated | n/a | Disabled when nothing to act on | ✅ copy/paste validated | `SIV.validateUserInterfaceItem` |
+| Errors in sheets attached to the window | n/a | HIG | 🟡 `NSAlert.runModal` (app-modal) for export, templates, links | `DocumentExport`, `TemplateCommands`, `DV.editLink` |
+| VoiceOver labels on tools | n/a | HIG | ✅ labels on toolbar/toolbox controls; canvas is one "Page" element | `DV`, `ToolbarCustomization` |
+| Keyboard-only use of tools | n/a | HIG | ❌ no tool shortcuts or Tools menu | — |
+
+---
+
+## Counts
+
+295 behaviours (one status per row; a row with two statuses is counted by the first):
+
+| Status | Count |
+|---|---|
+| ✅ same | 104 |
+| 🟡 partial / different | 98 |
+| ❌ missing | 90 |
+| 🖐 hand test needed | 3 rows whose status is 🖐 only, plus 13 🖐 checks attached to other rows |
+
+## The 15 most important gaps (priority order)
+
+1. **Delete selected strokes** (⌫/⌦, Edit ▸ Delete, Cut ⌘X): impossible today; Delete only removes a picture. Add `Page.deleteSelection()` and `delete(_:)`/`cut(_:)` responders. (`SIV.keyDown`, `Kit/Page+Transform`)
+2. **Move by dragging anywhere inside the selection box**, not only on the ink; today a drag on blank paper inside the box starts a new selection. (`SIV.grip`)
+3. **Selection holds every object type** (text boxes, images, LaTeX formulas together with strokes): move, resize, delete, copy, z-order. Text and formulas cannot be moved at all today. (`Kit/Page.selection`, `HitTesting`)
+4. **Tools menu with keyboard shortcuts** for every tool and drawing type (and number keys for palette colours); today tools are reachable only with the mouse in the toolbar.
+5. **Hand tool that scrolls the view** (and middle button / Space-hold = hand); today Hand only follows links.
+6. **Current page follows scrolling**, plus Go menu: next/previous/first/last page, Go to Page, Forward, PgUp/PgDn/Home/End keys, and a "Page x of y" indicator.
+7. **Selection keyboard**: Escape deselects, arrows nudge (⌥ small, ⇧ large), ⌘A Select All on the active layer.
+8. **Resize semantics**: corners keep the aspect ratio (Shift to free), optional line-width scaling, grid snapping on move/resize, rotation snapping honouring the toggle, mirroring, resize/rotate cursors.
+9. **Layer commands**: delete, add below, duplicate, move up/down (drag), show/hide all, next/previous layer, Background pseudo-layer, Layer menu items with shortcuts.
+10. **Page insertion where the user is**: New Page After/Before the current page (today always at the end), thumbnail context menu, auto-append an empty page at the end.
+11. **Shape modifiers**: Shift = square/circle/15°, ⌥ = from centre, shapes with the highlighter; spline tangent drag, Escape/Backspace; recognizer triangles/arrows/multi-stroke polygons.
+12. **Tool size presets and eraser size**: 5 Xournal++ thickness presets for pen/highlighter/eraser; eraser radius is fixed at 6 pt with no UI; eraser circle and pen cursors.
+13. **Export dialog options**: page range, PNG resolution, background none/no ruling, progressive layers; PDF default file name = document name; SVG with text and images.
+14. **PDF text tools**: rectangle text selection, double/triple click, ⌘C on selected text, underline/strikethrough, highlight in the current colour and removable (select/erase).
+15. **Settings that Xournal++ users rely on**: pressure on/off, minimum pressure and multiplier, stroke stabilizer, configurable default tool, palette editing, tool styles and snapping toggles remembered across launches.
