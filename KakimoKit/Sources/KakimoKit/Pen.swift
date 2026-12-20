@@ -126,7 +126,8 @@ public struct Pen: Hashable, Sendable, Codable {
 
   /// Decodes a pen, applying the same limits as ``init(kind:color:width:minimumPressureWidth:dash:fill:)``.
   ///
-  /// Fields added after the first format version are optional, so older documents still load.
+  /// Documents store pens in their own format (see `DocumentFormat`); this encoding carries
+  /// strokes on the clipboard, whose data may come from anywhere, so it is checked the same way.
   public init(from decoder: any Decoder) throws {
     let container = try decoder.container(keyedBy: CodingKeys.self)
     let color = try container.decode([Double].self, forKey: .color)
@@ -136,11 +137,11 @@ public struct Pen: Hashable, Sendable, Codable {
         debugDescription: "A color has red, green, blue and alpha components")
     }
     self.init(
-      kind: try container.decodeIfPresent(Kind.self, forKey: .kind) ?? .pen,
+      kind: try container.decode(Kind.self, forKey: .kind),
       color: color,
       width: try container.decode(Double.self, forKey: .width),
       minimumPressureWidth: try container.decode(Double.self, forKey: .minimumPressureWidth),
-      dash: try container.decodeIfPresent(Dash.self, forKey: .dash) ?? .solid,
-      fill: try container.decodeIfPresent(Double.self, forKey: .fill) ?? 0)
+      dash: try container.decode(Dash.self, forKey: .dash),
+      fill: try container.decode(Double.self, forKey: .fill))
   }
 }

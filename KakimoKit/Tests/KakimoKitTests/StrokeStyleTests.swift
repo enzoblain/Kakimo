@@ -169,7 +169,7 @@ import UniformTypeIdentifiers
     #expect(pieces.allSatisfy { $0.pen == pen })
   }
 
-  @Test func strokeStyleSurvivesSaving() throws {
+  @Test func strokeStyleSurvivesTheClipboardEncoding() throws {
     let stroke = Self.square(
       pen: Pen(
         kind: .highlighter, color: [0.2, 0.4, 0.6, 0.5], width: 9, dash: .dashDot, fill: 0.3)
@@ -179,14 +179,9 @@ import UniformTypeIdentifiers
     #expect(decoded == stroke)
   }
 
-  @Test func oldPenWithoutStyleFieldsLoads() throws {
-    let json = #"{"color":[0,0,0,1],"width":2,"minimumPressureWidth":0.25}"#
-    let pen = try JSONDecoder().decode(Pen.self, from: Data(json.utf8))
-    #expect(pen.kind == .pen && pen.dash == .solid && pen.fill == 0)
-  }
-
   @Test func malformedColorIsRejected() {
-    let json = #"{"color":[0,0],"width":2,"minimumPressureWidth":0.25}"#
+    let json =
+      #"{"kind":"pen","color":[0,0],"width":2,"minimumPressureWidth":0.25,"dash":"solid","fill":0}"#
     #expect(throws: DecodingError.self) {
       try JSONDecoder().decode(Pen.self, from: Data(json.utf8))
     }
