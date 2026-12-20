@@ -133,6 +133,8 @@ struct StrokeInput: NSViewRepresentable {
   var tool: DrawingTool = .pen
   /// The style of the strokes drawn by the selected tool.
   var pen: Pen = .standard
+  /// The pen tool's style, for a button assigned to the pen while another tool is selected.
+  var penToolStyle: Pen = .standard
   /// Whether shape endpoints snap to the grid, which is then drawn.
   var snapsToGrid = false
   /// Whether shape directions snap to multiples of 15° and the set square turns in 15° steps.
@@ -227,6 +229,7 @@ struct StrokeInput: NSViewRepresentable {
     view.onPaste = onPaste
     view.tool = tool
     view.pen = pen
+    view.penToolStyle = penToolStyle
     view.snapsToGrid = snapsToGrid
     view.snapsAngles = snapsAngles
     view.onPress = onPress
@@ -275,6 +278,7 @@ struct StrokeInput: NSViewRepresentable {
     view.onPaste = onPaste
     view.tool = tool
     view.pen = pen
+    view.penToolStyle = penToolStyle
     view.snapsToGrid = snapsToGrid
     view.snapsAngles = snapsAngles
     view.onPress = onPress
@@ -517,6 +521,9 @@ final class StrokeInputView: NSView, NSUserInterfaceValidations {
   }
   /// The style given to each new stroke.
   var pen: Pen = .standard
+  /// The pen tool's style, for strokes drawn by a button assigned to the pen while another
+  /// tool is selected.
+  var penToolStyle: Pen = .standard
   /// Whether shape endpoints snap to the grid.
   var snapsToGrid = false {
     didSet { if snapsToGrid != oldValue { needsDisplay = true } }
@@ -555,6 +562,12 @@ final class StrokeInputView: NSView, NSUserInterfaceValidations {
 
   /// The eraser tip radius, in points; the size setting arrives with the toolbar.
   private let eraserRadius = 6.0
+  /// The button that started the gesture in progress, `nil` between gestures.
+  private var activeButton: Int?
+  /// Whether the gesture in progress is dropped: a resting palm or an unassigned button.
+  private var ignoringGesture = false
+  /// The tool of the gesture in progress: the selected one, or the one its button is assigned to.
+  private var gestureTool: DrawingTool = .pen
   /// The eraser mode of the gesture in progress, `nil` while drawing or between gestures.
   private var erasing: Eraser.Mode?
   /// Where the eraser tip was at the previous event of the gesture.
@@ -620,25 +633,73 @@ final class StrokeInputView: NSView, NSUserInterfaceValidations {
   // touching an inactive window is meant to write, not to activate it first.
   override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
-  override func mouseDown(with event: NSEvent) {
+  override func mouseDown(with event: NSEvent) { begin(event) }
+  override func rightMouseDown(with event: NSEvent) { begin(event) }
+  override func otherMouseDown(with event: NSEvent) { begin(event) }
+  override func mouseDragged(with event: NSEvent) { move(event) }
+  override func rightMouseDragged(with event: NSEvent) { move(event) }
+  override func otherMouseDragged(with event: NSEvent) { move(event) }
+  override func mouseUp(with event: NSEvent) { end(event) }
+  override func rightMouseUp(with event: NSEvent) { end(event) }
+  override func otherMouseUp(with event: NSEvent) { end(event) }
+
+  /// The tool a pressed button acts with under the input settings, `nil` for a button
+  /// assigned to nothing.
+  private func assignedTool(for button: InputButton?, settings: InputSettings) -> DrawingTool? {
+    switch button.map(settings.assignment(for:)) ?? .selected {
+    case .selected:
+      // The eraser end never draws: with a tool that is not an eraser it still erases.
+      button == .eraserTip && tool.eraserMode == nil ? .partialEraser : tool
+    case .pen: .pen
+    case .partialEraser: .partialEraser
+    case .strokeEraser: .strokeEraser
+    case .none: nil
+    }
+  }
+
+  /// Starts a gesture with the tool the pressed button is assigned to.
+  private func begin(_ event: NSEvent) {
+    // A second button pressed mid-gesture must not restart it: the first one owns the gesture
+    // until its own release.
+    guard activeButton == nil else { return }
+    activeButton = event.buttonNumber
+    let settings = InputSettingsStore.shared.settings
+    let isTablet = isTabletEvent(event)
+    let button = InputButton.resolve(
+      buttonNumber: event.buttonNumber, isTablet: isTablet, isEraserEnd: tabletDevice == .eraser)
+    // A resting palm, or a button assigned to nothing, is ignored until its release, whatever
+    // the tool: it must not draw, select, follow a link or change the current page.
+    guard !settings.rejects(isPointer: !isTablet, penIsNear: tabletDevice != nil),
+      let mapped = assignedTool(for: button, settings: settings)
+    else {
+      ignoringGesture = true
+      return
+    }
+    ignoringGesture = false
+    gestureTool = mapped
+    // A button that switches to another tool ends the spline being placed, which shares the
+    // stroke in progress.
+    if mapped != .spline, !splineControls.isEmpty { finishSpline() }
+    // Likewise for the text box being edited, which the text tool keeps open between clicks.
+    if mapped != .text { endTextEditing() }
     onPress()
     window?.makeFirstResponder(self)
     let location = convert(event.locationInWindow, from: nil)
-    if tool == .hand || event.modifierFlags.contains(.command) {
+    if gestureTool == .hand || event.modifierFlags.contains(.command) {
       if let url = objectLink(at: location) {
         onLink(.url(url))
         return
       }
       if let link = links.last(where: { $0.rect.contains(location) }) { onLink(link.target) }
-      if tool == .hand { return }
+      if gestureTool == .hand { return }
       // A ⌘-click that missed every link draws like any other click.
       if links.contains(where: { $0.rect.contains(location) }) { return }
     }
-    if tool == .latex {
+    if gestureTool == .latex {
       onFormulaTap(formulas.last { $0.rect.contains(location) }?.id, location)
       return
     }
-    if tool == .text {
+    if gestureTool == .text {
       // A click outside the box being edited ends that edit; it then edits or places another.
       endTextEditing()
       let hit = textBoxes.last { $0.bounds.contains(location) }
@@ -646,31 +707,30 @@ final class StrokeInputView: NSView, NSUserInterfaceValidations {
       beginTextEditing(hit ?? newTextBox(at: location))
       return
     }
-    if tool == .selectText {
+    if gestureTool == .selectText {
       selectionStart = location
       onSelectText(nil)
       return
     }
     // The mode is fixed for the whole gesture, so lifting the pen mid-way cannot switch it.
-    // A pen flipped to its eraser end uses the selected eraser, or the partial one.
-    erasing = tabletDevice == .eraser ? (tool.eraserMode ?? .partial) : tool.eraserMode
+    erasing = gestureTool.eraserMode
     if let mode = erasing {
       onEraseStart()
       eraserPosition = (location.x, location.y)
       erase(mode: mode, to: eraserPosition)
       return
     }
-    if tool == .laser {
+    if gestureTool == .laser {
       pointLaser(at: location)
       return
     }
-    if tool == .verticalSpace {
+    if gestureTool == .verticalSpace {
       let y = Double(location.y)
       spaceDrag = (y, y)
       needsDisplay = true
       return
     }
-    if tool.selects {
+    if gestureTool.selects {
       if beginImageDrag(at: location, event: event) { return }
       if selectedImage != nil { onSelectImage(nil) }
       if let grip = grip(at: location, extending: event.modifierFlags.contains(.shift)) {
@@ -682,17 +742,17 @@ final class StrokeInputView: NSView, NSUserInterfaceValidations {
       selectionPath = [location]
       return
     }
-    if tool == .setSquare || tool == .compass {
+    if gestureTool == .setSquare || gestureTool == .compass {
       strokeStart = event.timestamp
       beginInstrument(at: location, event: event)
       return
     }
-    if case .shape = tool {
+    if case .shape = gestureTool {
       strokeStart = event.timestamp
       shapeAnchor = shapePoint(event)
       return
     }
-    if tool == .spline {
+    if gestureTool == .spline {
       if splineControls.isEmpty { strokeStart = event.timestamp }
       splineControls.append(shapePoint(event))
       if event.clickCount >= 2 {
@@ -703,7 +763,8 @@ final class StrokeInputView: NSView, NSUserInterfaceValidations {
       }
       return
     }
-    stroke = Stroke(pen: pen)
+    // A button assigned to the pen draws with the pen's style, whatever tool is selected.
+    stroke = Stroke(pen: gestureTool == tool ? pen : penToolStyle)
     strokeStart = event.timestamp
     trackpadPressure = nil
     add(event)
@@ -874,12 +935,12 @@ final class StrokeInputView: NSView, NSUserInterfaceValidations {
       {
         picked = [hit]
       }
-    } else if tool == .selectRectangle {
+    } else if gestureTool == .selectRectangle {
       let box = StrokeBounds(
         minX: min(start.x, end.x), minY: min(start.y, end.y), maxX: max(start.x, end.x),
         maxY: max(start.y, end.y))
       picked = HitTesting.strokes(in: box, of: layers)
-    } else if tool == .selectLasso {
+    } else if gestureTool == .selectLasso {
       picked = HitTesting.strokes(inLasso: path.map { (x: $0.x, y: $0.y) }, of: layers)
     }
     onSelect(picked, extending)
@@ -935,14 +996,14 @@ final class StrokeInputView: NSView, NSUserInterfaceValidations {
       }
     }
     if let path = selectionPath, let first = path.first, let last = path.last {
-      if tool == .selectRectangle {
+      if gestureTool == .selectRectangle {
         context.setFillColor(NSColor.controlAccentColor.withAlphaComponent(0.1).cgColor)
         let rect = CGRect(
           x: min(first.x, last.x), y: min(first.y, last.y), width: abs(last.x - first.x),
           height: abs(last.y - first.y))
         context.fill(rect)
         context.stroke(rect)
-      } else if tool == .selectLasso {
+      } else if gestureTool == .selectLasso {
         context.addLines(between: path)
         context.strokePath()
       }
@@ -1025,8 +1086,9 @@ final class StrokeInputView: NSView, NSUserInterfaceValidations {
     onStroke(finished)
   }
 
-  override func mouseDragged(with event: NSEvent) {
-    if tool == .text || tool == .latex { return }
+  private func move(_ event: NSEvent) {
+    guard event.buttonNumber == activeButton, !ignoringGesture else { return }
+    if gestureTool == .text || gestureTool == .latex { return }
     if let start = selectionStart {
       onSelectText((start, convert(event.locationInWindow, from: nil)))
       return
@@ -1037,7 +1099,7 @@ final class StrokeInputView: NSView, NSUserInterfaceValidations {
       erase(mode: mode, to: (location.x, location.y))
       return
     }
-    if tool == .laser {
+    if gestureTool == .laser {
       pointLaser(at: convert(event.locationInWindow, from: nil))
       return
     }
@@ -1067,7 +1129,7 @@ final class StrokeInputView: NSView, NSUserInterfaceValidations {
       needsDisplay = true
       return
     }
-    if let anchor = shapeAnchor, case .shape(let kind) = tool {
+    if let anchor = shapeAnchor, case .shape(let kind) = gestureTool {
       var end = shapePoint(event)
       // Angle snapping applies to the drag's direction; with the grid on too, the grid wins
       // as both cannot hold at once.
@@ -1076,7 +1138,7 @@ final class StrokeInputView: NSView, NSUserInterfaceValidations {
       needsDisplay = true
       return
     }
-    if tool == .spline { return }
+    if gestureTool == .spline { return }
     add(event)
   }
 
@@ -1119,8 +1181,14 @@ final class StrokeInputView: NSView, NSUserInterfaceValidations {
     laser.draw(at: ProcessInfo.processInfo.systemUptime, in: context)
   }
 
-  override func mouseUp(with event: NSEvent) {
-    if tool == .text || tool == .latex { return }
+  private func end(_ event: NSEvent) {
+    guard event.buttonNumber == activeButton else { return }
+    activeButton = nil
+    if ignoringGesture {
+      ignoringGesture = false
+      return
+    }
+    if gestureTool == .text || gestureTool == .latex { return }
     if selectionStart != nil {
       selectionStart = nil
       return
@@ -1130,7 +1198,7 @@ final class StrokeInputView: NSView, NSUserInterfaceValidations {
       onEraseEnd()
       return
     }
-    if tool == .laser { return }
+    if gestureTool == .laser { return }
     if let drag = spaceDrag {
       spaceDrag = nil
       needsDisplay = true
@@ -1153,7 +1221,7 @@ final class StrokeInputView: NSView, NSUserInterfaceValidations {
       finishSelection(extending: event.modifierFlags.contains(.shift))
       return
     }
-    if tool == .spline { return }
+    if gestureTool == .spline { return }
     if instrument != nil {
       endInstrument()
       return
@@ -1168,7 +1236,7 @@ final class StrokeInputView: NSView, NSUserInterfaceValidations {
     // The release event is not added: a pen reports zero pressure as it lifts, which would
     // end every stroke on a hairline.
     if var finished = stroke, !finished.isEmpty {
-      if tool == .recognizer, let clean = ShapeRecognizer.recognize(finished) {
+      if gestureTool == .recognizer, let clean = ShapeRecognizer.recognize(finished) {
         finished = clean.stroke
       }
       commit(finished)
@@ -1473,7 +1541,8 @@ final class StrokeInputView: NSView, NSUserInterfaceValidations {
     switch event.type {
     case .tabletPoint:
       return true
-    case .leftMouseDown, .leftMouseDragged, .leftMouseUp:
+    case .leftMouseDown, .leftMouseDragged, .leftMouseUp, .rightMouseDown, .rightMouseDragged,
+      .rightMouseUp, .otherMouseDown, .otherMouseDragged, .otherMouseUp:
       return event.subtype == .tabletPoint
     default:
       return false

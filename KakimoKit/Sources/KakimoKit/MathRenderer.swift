@@ -26,13 +26,13 @@ enum MathRenderer {
     let data = NSMutableData()
     guard let consumer = CGDataConsumer(data: data as CFMutableData),
       let context = CGContext(consumer: consumer, mediaBox: &mediaBox, nil)
-    else { throw LaTeXError.syntax("the formula could not be drawn.") }
+    else { throw LaTeXError.syntax(localized("the formula could not be drawn.")) }
     context.beginPDFPage(nil)
     box.draw(context, CGPoint(x: padding, y: padding + box.descent))
     context.endPDFPage()
     context.closePDF()
     guard let rendering = LaTeXRendering(pdfData: data as Data, source: .mathOnly) else {
-      throw LaTeXError.syntax("the formula could not be drawn.")
+      throw LaTeXError.syntax(localized("the formula could not be drawn."))
     }
     return rendering
   }
@@ -88,7 +88,7 @@ struct MathParser {
     while true {
       skipWhitespace()
       guard index < characters.count else {
-        if closing != nil { throw LaTeXError.syntax("a { is not closed.") }
+        if closing != nil { throw LaTeXError.syntax(localized("a { is not closed.")) }
         return nodes
       }
       let character = characters[index]
@@ -96,7 +96,7 @@ struct MathParser {
         index += 1
         return nodes
       }
-      if character == "}" { throw LaTeXError.syntax("a } has no matching {.") }
+      if character == "}" { throw LaTeXError.syntax(localized("a } has no matching {.")) }
       if character == "^" || character == "_" {
         index += 1
         let script = try parseArgument()
@@ -124,7 +124,8 @@ struct MathParser {
       if !upperScript, sub == nil {
         return .scripts(base: inner, upperScript: sup, lowerScript: script)
       }
-      throw LaTeXError.syntax("a symbol has two \(upperScript ? "superscripts" : "subscripts").")
+      throw LaTeXError.syntax(
+        localized(upperScript ? "a symbol has two superscripts." : "a symbol has two subscripts."))
     }
     return .scripts(
       base: base, upperScript: upperScript ? script : nil, lowerScript: upperScript ? nil : script)
@@ -133,7 +134,9 @@ struct MathParser {
   /// One symbol, command or braced group: the argument of `^`, `_` or a command.
   private mutating func parseArgument() throws -> MathNode {
     skipWhitespace()
-    guard index < characters.count else { throw LaTeXError.syntax("an argument is missing.") }
+    guard index < characters.count else {
+      throw LaTeXError.syntax(localized("an argument is missing."))
+    }
     if characters[index] == "{" {
       index += 1
       return .group(try parseRow(until: "}"))
@@ -158,14 +161,17 @@ struct MathParser {
     case ",", ";":
       return .symbol(String(character), .punctuation)
     case "&", "#", "%", "$", "~":
-      throw LaTeXError.syntax("“\(character)” cannot be used here.")
+      throw LaTeXError.syntax(
+        String(format: localized("“%@” cannot be used here."), String(character)))
     default:
       return .symbol(String(character), character.isLetter ? .variable : .ordinary)
     }
   }
 
   private mutating func parseCommand() throws -> MathNode {
-    guard index < characters.count else { throw LaTeXError.syntax("a \\ ends the formula.") }
+    guard index < characters.count else {
+      throw LaTeXError.syntax(localized("a \\ ends the formula."))
+    }
     var name = ""
     while index < characters.count, characters[index].isLetter, characters[index].isASCII {
       name.append(characters[index])
@@ -211,7 +217,8 @@ struct MathParser {
       // Delimiters are not stretched without TeX; the delimiter itself is kept.
       skipWhitespace()
       guard index < characters.count else {
-        throw LaTeXError.syntax("\\\(name) needs a delimiter.")
+        throw LaTeXError.syntax(
+          String(format: localized("%@ needs a delimiter."), "\\" + name))
       }
       if characters[index] == "." {
         index += 1
@@ -229,7 +236,7 @@ struct MathParser {
   private mutating func readRawGroup() throws -> String {
     skipWhitespace()
     guard index < characters.count, characters[index] == "{" else {
-      throw LaTeXError.syntax("text must be in braces.")
+      throw LaTeXError.syntax(localized("text must be in braces."))
     }
     index += 1
     var depth = 1
@@ -244,7 +251,7 @@ struct MathParser {
       }
       text.append(character)
     }
-    throw LaTeXError.syntax("a { is not closed.")
+    throw LaTeXError.syntax(localized("a { is not closed."))
   }
 
   private mutating func skipWhitespace() {
