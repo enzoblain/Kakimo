@@ -37,6 +37,10 @@ public struct PageSize: Hashable, Sendable {
 extension PageSize {
   /// ISO 216 A5 portrait, 148 × 210 mm.
   public static let a5 = PageSize(widthInMillimetres: 148, heightInMillimetres: 210)
+  /// ISO 216 A3 portrait, 297 × 420 mm.
+  public static let a3 = PageSize(widthInMillimetres: 297, heightInMillimetres: 420)
+  /// US Legal portrait, 8.5 × 14 inches.
+  public static let legal = PageSize(width: 612, height: 1008)
   /// US Letter portrait, 8.5 × 11 inches.
   public static let letter = PageSize(width: 612, height: 792)
   /// The size turned a quarter turn: portrait becomes landscape and the reverse.

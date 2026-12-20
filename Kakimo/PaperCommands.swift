@@ -23,7 +23,7 @@ struct PaperCommands: View {
   ]
 
   private static let sizes: [(name: LocalizedStringKey, size: PageSize)] = [
-    ("A4", .a4), ("A5", .a5), ("US Letter", .letter),
+    ("A3", .a3), ("A4", .a4), ("A5", .a5), ("US Letter", .letter), ("US Legal", .legal),
   ]
 
   private static func name(of style: PageBackground.Style) -> LocalizedStringKey {

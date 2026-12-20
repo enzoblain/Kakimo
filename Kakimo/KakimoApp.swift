@@ -45,6 +45,7 @@ struct KakimoApp: App {
         Button("Duplicate Page") { pageActions?.duplicate() }
           .disabled(pageActions == nil)
         Button("Delete Page") { pageActions?.delete() }
+          .shortcut(.deletePage)
           .disabled(!(pageActions?.canDelete ?? false))
         Divider()
         Button("Move Page Up") { pageActions?.moveUp() }

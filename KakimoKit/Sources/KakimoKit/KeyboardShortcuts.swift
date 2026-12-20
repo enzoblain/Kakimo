@@ -18,7 +18,7 @@ public struct KeyShortcut: Hashable, Codable, Sendable {
     public static let control = Modifiers(rawValue: 8)
   }
 
-  /// A lowercase character, or one of `upArrow`, `downArrow`, `leftArrow` and `rightArrow`.
+  /// A lowercase character, or one of `upArrow`, `downArrow`, `leftArrow`, `rightArrow` and `delete`.
   public var key: String
   /// The modifier keys held with the key.
   public var modifiers: Modifiers
@@ -32,12 +32,14 @@ public struct KeyShortcut: Hashable, Codable, Sendable {
   /// Whether the shortcut can be recorded: a known key with ⌘, ⌃ or ⌥, so typing text is never
   /// taken over.
   public var isValid: Bool {
-    let named = Self.arrowKeys.contains(key)
+    let named = Self.namedKeys.contains(key)
     return (key.count == 1 || named) && !modifiers.isDisjoint(with: [.command, .control, .option])
   }
 
-  /// The names of the arrow keys, which have no printable character.
-  public static let arrowKeys: Set<String> = ["upArrow", "downArrow", "leftArrow", "rightArrow"]
+  /// The names of the keys with no printable character: the arrows and Delete.
+  public static let namedKeys: Set<String> = [
+    "upArrow", "downArrow", "leftArrow", "rightArrow", "delete",
+  ]
 
   /// The shortcut as menus print it, such as `⇧⌘N`.
   public var display: String {
@@ -51,6 +53,7 @@ public struct KeyShortcut: Hashable, Codable, Sendable {
     case "downArrow": return text + "↓"
     case "leftArrow": return text + "←"
     case "rightArrow": return text + "→"
+    case "delete": return text + "⌫"
     default: return text + key.uppercased()
     }
   }
@@ -78,6 +81,8 @@ public struct KeyShortcut: Hashable, Codable, Sendable {
 public enum ShortcutCommand: String, CaseIterable, Codable, Sendable {
   /// Page menu: New Page.
   case newPage
+  /// Page menu: Delete Page.
+  case deletePage
   /// Page menu: Move Page Up.
   case movePageUp
   /// Page menu: Move Page Down.
@@ -203,6 +208,8 @@ public enum ShortcutCommand: String, CaseIterable, Codable, Sendable {
   public var defaultShortcut: KeyShortcut {
     switch self {
     case .newPage: KeyShortcut("n", [.command, .shift])
+    // Xournal++'s Ctrl+Shift+Delete.
+    case .deletePage: KeyShortcut("delete", [.command, .shift])
     case .movePageUp: KeyShortcut("upArrow", [.command, .option])
     case .movePageDown: KeyShortcut("downArrow", [.command, .option])
     // Xournal++'s Ctrl+L and Ctrl+Shift+L, moved to ⌥⌘ because ⌘L belongs to macOS text fields.

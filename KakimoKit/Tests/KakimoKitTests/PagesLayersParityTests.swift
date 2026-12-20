@@ -126,3 +126,16 @@ struct PagesLayersParityTests {
     #expect(page.selection == [reference])
   }
 }
+
+struct PageShortcutTests {
+  @Test func deletePageShortcutIsValidAndPrintsItsKey() {
+    let shortcut = ShortcutCommand.deletePage.defaultShortcut
+    #expect(shortcut.isValid)
+    #expect(shortcut.display == "⇧⌘⌫")
+  }
+
+  @Test func legalAndA3ArePortrait() {
+    #expect(PageSize.legal.height > PageSize.legal.width)
+    #expect(PageSize.a3.height > PageSize.a3.width)
+  }
+}

@@ -242,18 +242,18 @@ Counts are at the end.
 | New Page Before | Journal menu | Page menu, thumbnail context menu | ✅ | `DV.insertPage`, `Kit/Document.insertPage` |
 | New Page After (current) | Ctrl+D | Page ▸ New Page (⇧⌘N), inserted after the current page | ✅ | `DV.insertPage` |
 | New Page at End | Journal menu | Page menu | ✅ | `DV.pageActions.addAtEnd` |
-| Auto-add empty last page | Setting: when scrolling past / drawing on the last page | Same | ❌ (scope "page ajoutée en fin") | — |
+| Auto-add empty last page | Setting: when scrolling past / drawing on the last page | Same | ⏭ handed to task 9.10 (it is a saved setting; needs the settings pane and the drawing-end hook there) | — |
 | Duplicate page | Yes | Page menu | ✅ | `Kit/Document.duplicatePage` |
-| Delete page | Ctrl+Shift+Delete, undoable | ⌘⌫ | 🟡 Page ▸ Delete Page and thumbnail context menu, undoable; refused on the last page ✅; no shortcut (the shortcut model has no Delete key) | `DV.pageActions.delete` |
+| Delete page | Ctrl+Shift+Delete, undoable | ⇧⌘⌫ | ✅ Page ▸ Delete Page (⇧⌘⌫), thumbnail context menu; undoable; refused on the last page | `DV.pageActions.delete` |
 | Move page up/down | Journal menu, sidebar buttons | ⌥⌘↑ / ⌥⌘↓ | ✅ | `KakimoApp` Page menu |
 | Reorder by drag in thumbnails | Yes | Same | ✅ | `App/ThumbnailsSidebar.swift` `.onMove` |
 | Thumbnail context menu (insert before/after, duplicate, move, delete) | Yes (`ui/sidebar.ui`) | Right-click menu | ✅ | `ThumbnailsSidebar` |
-| Paper format dialog | Presets (A3/A4/A5/Letter/Legal/custom), width/height in units, orientation | Sheet | 🟡 A4, A5, US Letter + Rotate Page; no custom size, no A3/Legal | `App/PaperCommands.swift` |
-| Paper colour | Colour chooser, any colour | Colour panel | 🟡 5 fixed colours | `PaperCommands.colors` |
-| Backgrounds | Plain, lined, ruled (lined+margin), graph, dotted, isometric dotted, isometric graph (+ PDF) | Same | 🟡 plain, ruled, ruled+margin, grid, dots, isometric (one isometric variant) | `Kit/PageBackground.Style` |
+| Paper format dialog | Presets (A3/A4/A5/Letter/Legal/custom), width/height in units, orientation | Sheet | 🟡 A3, A4, A5, US Letter, US Legal + Rotate Page ✅; the custom width/height sheet is ⏭ handed to task 9.10 (settings and units) | `App/PaperCommands.swift` |
+| Paper colour | Colour chooser, any colour | Colour panel | ⏭ the 5 fixed colours stay; the free colour chooser is handed to task 9.10 with the editable colour palette | `PaperCommands.colors` |
+| Backgrounds | Plain, lined, ruled (lined+margin), graph, dotted, isometric dotted, isometric graph (+ PDF) | Same | ⏭ plain, ruled, ruled+margin, grid, dots, isometric ✅; the isometric graph variant is a new file-format value, handed to task 9.9 (files) | `Kit/PageBackground.Style` |
 | Apply background to all pages | "Apply to current page" / "Apply to all pages" | Same | ✅ Page ▸ Apply Paper to All Pages, one undo step | `Kit/Document.setBackgroundOnAllPages` |
 | Page template (settings for new pages), save/load template | Configure Page Template dialog | Templates submenu | ✅ save page setup, apply, new document from template, default for new pages | `App/TemplateCommands.swift`, `Kit/PageTemplateStore.swift` |
-| Append new PDF pages | Journal ▸ Append New PDF Pages | — | ❌ | — |
+| Append new PDF pages | Journal ▸ Append New PDF Pages | — | ⏭ handed to task 9.7 (PDF tools) | — |
 | Page changes undoable | Yes | Same | ✅ | `Kit/Page.recordSetting` |
 
 ## 16. Layers
@@ -269,7 +269,7 @@ Counts are at the end.
 | Move layer up/down | Sidebar buttons | Buttons and menu | ✅ panel buttons, context menu and Layer menu (no drag in the list) | `Kit/Page.moveLayer` |
 | Show/hide a layer | Checkbox in layer combo/sidebar | Eye button | ✅ undoable | `LayersPanel.row` |
 | Show all / hide all | Toolbar layer menu | Layer menu | ✅ one undo step | `Kit/Page.setAllLayersVisible` |
-| Background pseudo-layer (hide paper/PDF) | Layer 0 "Background" can be hidden | Same | ❌ not done: it needs a per-page flag in the file format and in every renderer, which is a format change for a separate reviewed task | — |
+| Background pseudo-layer (hide paper/PDF) | Layer 0 "Background" can be hidden | Same | ⏭ needs a per-page flag in the file format and in every renderer: handed to task 9.9 (files) | — |
 | Active layer = where new strokes go | Yes; drawing on a hidden layer | Same | ✅; drawing re-shows the hidden active layer | `Kit/Page.add(_ stroke:)` |
 | Next/previous/top layer navigation | Shift+PgUp/PgDn, menu | Menu + shortcuts | ✅ Layer ▸ Next (⌥⌘]), Previous (⌥⌘[), Top | `Kit/Page.activateLayer` |
 | Layer selector in toolbar | Combo with page's layers | — | ✅ as an Active Layer picker in the Layer menu plus the layers panel, not a toolbar combo | `LayerCommands` |
@@ -445,10 +445,10 @@ Counts are at the end.
 
 | Status | Count |
 |---|---|
-| ✅ same | 212 |
-| 🟡 partial / different | 42 |
-| ❌ missing | 29 |
-| ⏭ out of scope or handed to another task | 10 |
+| ✅ same | 213 |
+| 🟡 partial / different | 38 |
+| ❌ missing | 25 |
+| ⏭ out of scope or handed to another task | 17 |
 | 🖐 hand test needed | 2 rows whose status is 🖐 only, plus the 🖐 checks attached to other rows |
 
 ## The 15 most important gaps (priority order)

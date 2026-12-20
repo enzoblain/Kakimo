@@ -3794,6 +3794,16 @@
           }
         }
       }
+    },
+    "US Legal": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "US Legal"
+          }
+        }
+      }
     }
   },
   "version": "1.0"
