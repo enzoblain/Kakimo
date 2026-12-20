@@ -66,7 +66,7 @@ Feature branch: `feature/selection-shapes`.
 | 4.4 | Stroke styles and tools: dashes, dots, fill, opacity, color palette, highlighter, whiteout eraser, laser pointer, default tool | 1.4, 1.5, 1.6 | `feat/selection-shapes-styles` | tools, renderer, toolbar | Each style renders and saves; snapshot tests | ✅ |
 | 4.5 | Shape tools: line, rectangle, ellipse, arrow, double arrow, axes, spline, and shape recognition | 4.4 | `feat/selection-shapes-shapes` | tools, `KakimoKit` recognition | Recognition tests on recorded strokes; each shape tool draws a vector shape | ✅ |
 | 4.6 | Geometry: grid snapping, 15° rotation snapping, set square, compass | 4.5 | `feat/selection-shapes-geometry` | tools, overlays | Snapping tests; set square and compass draw along their edge and arc | ✅ |
-| 4.7 | Selection in the app: handles to move, resize and rotate, Edit menu copy/paste/duplicate (system clipboard), Arrange menu for z-order, recolor and stroke width | 4.2 | `feat/selection-shapes-transform-ui` | tools, menus, app | A user can select strokes and transform them from the canvas and menus; each action undoes with ⌘Z | 🔄 |
+| 4.7 | Selection in the app: handles to move, resize and rotate, Edit menu copy/paste/duplicate (system clipboard), Arrange menu for z-order, recolor and stroke width | 4.2 | `feat/selection-shapes-transform-ui` | tools, menus, app | A user can select strokes and transform them from the canvas and menus; each action undoes with ⌘Z | ✅ |
 
 ## M5 — Text, images and LaTeX
 Feature branch: `feature/text-media`.

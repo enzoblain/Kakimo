@@ -5,6 +5,8 @@ import SwiftUI
 struct DocumentView: View {
   /// The margin around the page, in points.
   private let margin: CGFloat = 24
+  /// How far a pasted copy sits from the original, so it does not hide it.
+  private static let pasteOffset = 12.0
 
   /// The pages and their undo history, owned by the `NSDocument` behind the window.
   let document: KakimoKit.Document
@@ -52,28 +54,13 @@ struct DocumentView: View {
     ScrollView([.horizontal, .vertical]) {
       VStack(spacing: margin) {
         ForEach(Array(document.pages.enumerated()), id: \.element.id) { index, page in
-          PageView(
-            size: page.size, background: page.background, zoom: zoom,
-            // A hidden active layer shows nothing, so the eraser has nothing to touch in it.
-            strokes: page.activeLayer.isVisible ? page.strokes : [],
-            strokesBelow: page.visibleStrokesBelow, strokesAbove: page.visibleStrokesAbove,
-            layers: page.layers, selection: page.selection,
-            tool: tool, pen: activePen, snapsToGrid: snapsToGrid, snapsAngles: snapsAngles,
-            // Any press makes this the current page, whatever the tool, so the page and layer
-            // commands act on the page last worked on.
-            onPress: { if index != currentIndex { currentIndex = index } },
-            onSample: recordSample,
-            onStroke: { page.add($0) }, onEraseStart: { page.beginErasure() },
-            onErase: { page.erase(leaving: $0) }, onEraseEnd: { page.endErasure() },
-            onSelect: { page.select($0, extending: $1) },
-            onInsertSpace: { document.insertSpace(at: $0, amount: $1, onPage: index) }
-          )
-          .overlay(alignment: .bottom) {
-            Text("\(index + 1)")
-              .font(.caption).foregroundStyle(.secondary)
-              .offset(y: 18)
-              .accessibilityHidden(true)
-          }
+          pageView(page, at: index)
+            .overlay(alignment: .bottom) {
+              Text("\(index + 1)")
+                .font(.caption).foregroundStyle(.secondary)
+                .offset(y: 18)
+                .accessibilityHidden(true)
+            }
         }
       }
       .padding(margin)
@@ -125,7 +112,9 @@ struct DocumentView: View {
           }
           .pickerStyle(.inline)
         }
-        .help("Select strokes on any layer by tapping, dragging a rectangle or a lasso")
+        .help(
+          "Select strokes on any layer by tapping, dragging a rectangle or a lasso; drag the handles to resize or rotate them"
+        )
       }
       ToolbarItem {
         Toggle(
@@ -202,6 +191,7 @@ struct DocumentView: View {
       )
     )
     .focusedSceneValue(\.pageActions, pageActions)
+    .focusedSceneValue(\.selectionActions, selectionActions)
     .onAppear { document.undoManager = undoManager }
     .onChange(of: undoManager) { document.undoManager = undoManager }
     .background(Color(nsColor: .underPageBackgroundColor))
@@ -211,6 +201,50 @@ struct DocumentView: View {
         .padding(margin)
       }
     #endif
+  }
+
+  /// One page of the canvas, wired to the document.
+  private func pageView(_ page: Page, at index: Int) -> PageView {
+    return PageView(
+      size: page.size, background: page.background, zoom: zoom,
+      // A hidden active layer shows nothing, so the eraser has nothing to touch in it.
+      strokes: page.activeLayer.isVisible ? page.strokes : [],
+      strokesBelow: page.visibleStrokesBelow, strokesAbove: page.visibleStrokesAbove,
+      layers: page.layers, selection: page.selection,
+      tool: tool, pen: activePen, snapsToGrid: snapsToGrid, snapsAngles: snapsAngles,
+      // Any press makes this the current page, whatever the tool, so the page and layer
+      // commands act on the page last worked on.
+      onPress: { if index != currentIndex { currentIndex = index } },
+      onSample: recordSample,
+      onStroke: { page.add($0) }, onEraseStart: { page.beginErasure() },
+      onErase: { page.erase(leaving: $0) }, onEraseEnd: { page.endErasure() },
+      onSelect: { page.select($0, extending: $1) },
+      onInsertSpace: { document.insertSpace(at: $0, amount: $1, onPage: index) },
+      onTransform: { page.apply($0) },
+      onCopy: { copySelection(of: page) }, onPaste: { paste(into: page) }
+    )
+  }
+
+  /// Puts the page's selected strokes on the system clipboard.
+  private func copySelection(of page: Page) {
+    if let copied = page.copySelection() { StrokePasteboard.write(copied) }
+  }
+
+  /// Pastes the strokes on the system clipboard onto the page, a little off the original.
+  private func paste(into page: Page) {
+    guard let clipboard = StrokePasteboard.read() else { return }
+    page.paste(clipboard, dx: Self.pasteOffset, dy: Self.pasteOffset)
+  }
+
+  /// The Edit and Arrange menus' commands, acting on the current page's selection.
+  private var selectionActions: SelectionActions {
+    let page = document.pages[current]
+    return SelectionActions(
+      hasSelection: !page.selection.isEmpty,
+      duplicate: { page.duplicateSelection(offset: Self.pasteOffset) },
+      reorder: { page.reorderSelection($0) },
+      recolor: { page.recolorSelection($0) },
+      setWidth: { page.setSelectionWidth($0) })
   }
 
   /// The Page menu's commands, acting on the current page.
@@ -313,6 +347,12 @@ struct PageView: View {
   var onSelect: (Set<StrokeReference>, Bool) -> Void = { _, _ in }
   /// Called with the height where a space gesture started and the distance dragged down.
   var onInsertSpace: (Double, Double) -> Void = { _, _ in }
+  /// Called with the edit a handle or body drag of the selection produced.
+  var onTransform: (SelectionEdit) -> Void = { _ in }
+  /// Called when the Edit menu copies the selection.
+  var onCopy: () -> Void = {}
+  /// Called when the Edit menu pastes the clipboard.
+  var onPaste: () -> Void = {}
 
   var body: some View {
     Rectangle()
@@ -334,7 +374,8 @@ struct PageView: View {
           tool: tool, pen: pen, snapsToGrid: snapsToGrid, snapsAngles: snapsAngles,
           onPress: onPress, onSample: onSample, onStroke: onStroke, onErase: onErase,
           onEraseStart: onEraseStart, onEraseEnd: onEraseEnd, onSelect: onSelect,
-          onInsertSpace: onInsertSpace)
+          onInsertSpace: onInsertSpace, onTransform: onTransform, onCopy: onCopy,
+          onPaste: onPaste)
       }
       .accessibilityElement(children: .ignore)
       .accessibilityLabel("Page")
