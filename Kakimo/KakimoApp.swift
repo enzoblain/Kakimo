@@ -183,6 +183,8 @@ struct KakimoApp: App {
         Button("Actual Size") { zoomActions?.actualSize() }
           .shortcut(.actualSize)
           .disabled(zoomActions == nil)
+        Button("Fit Width") { zoomActions?.fitWidth() }
+          .disabled(zoomActions == nil)
         Button("Zoom to Fit") { zoomActions?.fit() }
           .shortcut(.zoomToFit)
           .disabled(zoomActions == nil)

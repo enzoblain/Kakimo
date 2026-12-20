@@ -7,6 +7,24 @@ enum DisplayDefaults {
   static let nightMode = "displayNightMode"
   /// The calibrated screen points per physical inch, 0 until the user calibrates.
   static let screenPointsPerInch = "displayScreenPointsPerInch"
+  /// The zoom a window opens at.
+  static let openingZoom = "displayOpeningZoom"
+}
+
+/// The zoom a document window opens at.
+enum OpeningZoom: String, CaseIterable, Identifiable {
+  case actualSize, fitWidth, fitPage
+
+  var id: String { rawValue }
+
+  /// The name shown in Settings.
+  var title: LocalizedStringKey {
+    switch self {
+    case .actualSize: "Actual Size"
+    case .fitWidth: "Fit Width"
+    case .fitPage: "Fit Page"
+    }
+  }
 }
 
 /// The Display pane of Settings: night mode and real-scale calibration.
@@ -15,6 +33,7 @@ struct DisplaySettings: View {
   private let referenceMillimetres: Double = 100
 
   @AppStorage(DisplayDefaults.nightMode) private var nightMode = false
+  @AppStorage(DisplayDefaults.openingZoom) private var openingZoom = OpeningZoom.actualSize
   @AppStorage(DisplayDefaults.screenPointsPerInch) private var screenPointsPerInch: Double = 0
   /// The longest calibration bar, in screen points.
   private static let maxBarLength: Double = 800
@@ -27,6 +46,10 @@ struct DisplaySettings: View {
       Toggle("Night Mode", isOn: $nightMode)
       Text("Inverts the pages on screen. Printing and exporting are not affected.")
         .font(.caption).foregroundStyle(.secondary)
+
+      Picker("Open Documents at", selection: $openingZoom) {
+        ForEach(OpeningZoom.allCases) { Text($0.title).tag($0) }
+      }
 
       Section("Real Scale") {
         Text("Hold a ruler to the screen and adjust the bar until it measures 10 cm.")

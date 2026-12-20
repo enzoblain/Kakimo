@@ -40,4 +40,18 @@ import Testing
     #expect(abs(new.x - 24) < 1e-9)
     #expect(abs(new.y - 24) < 1e-9)
   }
+
+  @Test func fitWidthFillsTheViewportAndClamps() {
+    #expect(Zoom.fitWidth(500, in: CGSize(width: 548, height: 100), margin: 24) == 1)
+    #expect(Zoom.fitWidth(10, in: CGSize(width: 1000, height: 100), margin: 0) == Zoom.maximum)
+    #expect(Zoom.fitWidth(0, in: CGSize(width: 1000, height: 100), margin: 0) == 1)
+  }
+
+  @Test func scrollZoomIsSymmetricAndClamped() {
+    #expect(Zoom.scrolled(from: 1, delta: 0) == 1)
+    let there = Zoom.scrolled(from: 1, delta: 10)
+    #expect(there > 1)
+    #expect(abs(Zoom.scrolled(from: there, delta: -10) - 1) < 1e-9)
+    #expect(Zoom.scrolled(from: 1, delta: 10_000) == Zoom.maximum)
+  }
 }

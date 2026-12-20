@@ -298,20 +298,20 @@ Counts are at the end.
 |---|---|---|---|---|
 | Zoom in / out | Ctrl++ / Ctrl+- (step setting 10 %) | ⌘+ / ⌘- | ✅ ×1.25 steps, 25–400 % | `Kit/Zoom.swift` |
 | Normal size 100 % | View ▸ Normal Size | ⌘0 Actual Size | ✅ (real size when calibrated) | `DV.zoomActions.actualSize` |
-| Zoom to fit | Fits page **width** | ⌘9 | 🟡 fits the whole page (row) | `Kit/Zoom.fit` |
-| Ctrl+scroll zoom | Yes (speed setting) | ⌘-scroll | ❌ 🖐 ⌘+wheel over the page: should zoom | — |
+| Zoom to fit | Fits page **width** | ⌘9 fits the page; View ▸ Fit Width fits the width | ✅ both, measured on the current row | `Kit/Zoom.fit`, `Zoom.fitWidth`, `DV.fitToWidth` |
+| Ctrl+scroll zoom | Yes (speed setting) | ⌘-scroll | ✅ 🖐 ⌘+wheel over the page: it zooms under the pointer, plain scroll still scrolls | `Kit/Zoom.scrolled`, `App/ZoomGestures.swift` |
 | Pinch zoom anchored under fingers | Yes (touch) | Trackpad pinch | ✅ 🖐 pinch over a corner: that spot should stay under the fingers | `DV.scroller` MagnifyGesture |
-| Smart zoom (double-tap two fingers) | n/a | macOS convention | ❌ | — |
-| Zoom slider / percentage in toolbar | Zoom slider item | Zoom field/menu in toolbar | ❌ no zoom readout | — |
-| Default zoom / fit on load settings | Settings | Settings | ❌ always 100 % | — |
-| Pair pages (+ first page offset) | View ▸ Pair Pages, offset setting | Same | 🟡 pairs ✅; no first-page offset (cover alone) | `Kit/PageLayout.swift` |
-| Horizontal layout, right-to-left, bottom-to-top | View ▸ Layout | Same | 🟡 horizontal strip ✅; no RTL / bottom-to-top | `App/LayoutCommands.swift` |
-| Columns / rows 1–8 | Cols/Rows submenu | Same | 🟡 2–6 columns; no rows mode | `PageLayout.maximumColumns` |
-| Presentation mode | F5: hides chrome, single column of pages, arrows navigate, any tool usable | Start Presentation (⌥⌘P), full screen | 🟡 one page fitted, black background, laser forced, keys → ← Space PgUp/PgDn Home End Esc; other tools unavailable | `DV.presentation`, `App/Presentation.swift` |
+| Smart zoom (double-tap two fingers) | n/a | macOS convention | ✅ 🖐 double-tap with two fingers: toggles width fit and real size under the pointer | `DV.smartZoom`, `App/ZoomGestures.swift` |
+| Zoom slider / percentage in toolbar | Zoom slider item | Zoom field/menu in toolbar | ✅ the percentage in the page indicator is a menu of presets, Fit Width and Fit Page | `DV.pageIndicator` |
+| Default zoom / fit on load settings | Settings | Settings ▸ Display | ✅ "Open Documents at": Actual Size, Fit Width or Fit Page | `App/DisplaySettings.swift`, `DV.applyOpeningZoom` |
+| Pair pages (+ first page offset) | View ▸ Pair Pages, offset setting | Same | ✅ pairs, with "Cover Page Alone" (first-page offset) | `Kit/PageArrangement` |
+| Horizontal layout, right-to-left, bottom-to-top | View ▸ Layout | Same | ✅ horizontal strip, Right to Left, Bottom to Top | `Kit/PageArrangement`, `App/LayoutCommands.swift` |
+| Columns / rows 1–8 | Cols/Rows submenu | Same | ✅ 2–6 columns and 2–6 rows (one is the single column) | `PageLayout.columns`, `.rows` |
+| Presentation mode | F5: hides chrome, single column of pages, arrows navigate, any tool usable | Start Presentation (⌥⌘P), full screen | ✅ one page at a time, as Keynote does, fitted on black; laser at the start, any tool through the Tools menu and shortcuts; keys → ← Space PgUp/PgDn Home End Esc | `DV.presentation`, `App/Presentation.swift` |
 | Full screen | F11 | ⌃⌘F, green button | ✅ (system) | system |
 | Show/hide toolbar / sidebar / menubar | F9 / F12 / F10 | View ▸ Hide Toolbar, sidebar toggles | ✅ toolbar (system), thumbnails toggle ⌥⌘2, outline toggle; menubar n/a | `KakimoApp`, `DV` |
 | Dark mode of the app | Theme variant setting | System appearance | ✅ | system |
-| Night mode / recolour pages | "Recolor drawing area" with dark/light colours | Toggle | 🟡 colour inversion (⌥⌘N), no custom colours, sidebar previews not inverted | `DV` NightMode |
+| Night mode / recolour pages | "Recolor drawing area" with dark/light colours | Toggle | 🟡 colour inversion (⌥⌘N), sidebar previews inverted too; no custom colours | `DV` NightMode |
 | Real-scale calibration | DPI calibration with ruler (Settings) | Settings ▸ Display | ✅ + ruler at Actual Size | `App/DisplaySettings.swift` |
 | Current-page border colour, background between pages, page shadow | Settings | — | ✅ shadow; colours not configurable (fine) | `DV.PageView` |
 | Scroll beyond page edges | "Unlimited scrolling" / extra space settings | — | ❌ | — |
@@ -445,9 +445,9 @@ Counts are at the end.
 
 | Status | Count |
 |---|---|
-| ✅ same | 220 |
-| 🟡 partial / different | 35 |
-| ❌ missing | 22 |
+| ✅ same | 229 |
+| 🟡 partial / different | 30 |
+| ❌ missing | 18 |
 | ⏭ out of scope or handed to another task | 16 |
 | 🖐 hand test needed | 2 rows whose status is 🖐 only, plus the 🖐 checks attached to other rows |
 

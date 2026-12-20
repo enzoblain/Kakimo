@@ -1,4 +1,5 @@
 import CoreGraphics
+import Foundation
 
 /// The arithmetic of page zoom: limits, menu steps, fit and anchored scrolling.
 ///
@@ -41,6 +42,28 @@ public enum Zoom {
     let width = (viewport.width - 2 * margin) / page.width
     let height = (viewport.height - 2 * margin) / page.height
     return clamped(min(width, height))
+  }
+
+  /// Returns the zoom at which a page's width fills a viewport, as Xournal++'s fit does.
+  ///
+  /// - Parameters:
+  ///   - width: The width to fit, in points at 100 %.
+  ///   - viewport: The visible area, in points.
+  ///   - margin: The space kept at each side, in points.
+  /// - Returns: The zoom factor that fits the width.
+  public static func fitWidth(_ width: Double, in viewport: CGSize, margin: Double) -> Double {
+    guard width > 0 else { return 1 }
+    return clamped((viewport.width - 2 * margin) / width)
+  }
+
+  /// Returns the zoom after a ⌘-scroll of `delta` points, as Ctrl-scroll does in Xournal++.
+  ///
+  /// - Parameters:
+  ///   - factor: The current zoom factor.
+  ///   - delta: The vertical scroll delta; positive zooms in.
+  /// - Returns: The new zoom factor, 1 % per point of scroll, limited to the supported range.
+  public static func scrolled(from factor: Double, delta: Double) -> Double {
+    clamped(factor * exp(delta * 0.01))
   }
 
   /// Returns the scroll offset that keeps the page point under `anchor` still while zooming.
