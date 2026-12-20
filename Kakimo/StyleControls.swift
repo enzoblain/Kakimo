@@ -54,8 +54,8 @@ struct StyleControls: View {
               .frame(width: 20, height: 20)
           }
           .buttonStyle(.plain)
-          .help(swatch.name)
-          .accessibilityLabel(swatch.name)
+          .help(LocalizedStringKey(swatch.name))
+          .accessibilityLabel(LocalizedStringKey(swatch.name))
         }
       }
       ColorPicker("Custom Color", selection: customColor, supportsOpacity: false)
@@ -78,7 +78,7 @@ struct StyleControls: View {
 
 extension Pen.Dash {
   /// The name shown in the toolbar.
-  var title: String {
+  var title: LocalizedStringKey {
     switch self {
     case .solid: "Solid"
     case .dashed: "Dashed"

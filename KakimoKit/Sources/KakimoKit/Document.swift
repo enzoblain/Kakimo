@@ -142,7 +142,7 @@ public final class Document {
       }
     }
     if !undoManager.isUndoing && !undoManager.isRedoing {
-      undoManager.setActionName(actionName)
+      undoManager.setActionName(localized(actionName))
     }
   }
 }

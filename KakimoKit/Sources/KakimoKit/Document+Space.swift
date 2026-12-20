@@ -70,7 +70,7 @@ extension Document {
       carry = next
       index += 1
     }
-    undoManager?.setActionName("Insert Space")
+    undoManager?.setActionName(localized("Insert Space"))
     return true
   }
 }

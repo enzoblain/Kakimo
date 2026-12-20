@@ -8,24 +8,25 @@ struct PaperCommands: View {
 
   /// A paper color offered in the menu.
   private struct PaperColor: Identifiable {
-    let name: String
+    let key: String
+    var name: LocalizedStringKey { LocalizedStringKey(key) }
     let components: [Double]
-    var id: String { name }
+    var id: String { key }
   }
 
   private static let colors = [
-    PaperColor(name: "White", components: [1, 1, 1, 1]),
-    PaperColor(name: "Cream", components: [1, 0.97, 0.84, 1]),
-    PaperColor(name: "Light Yellow", components: [1, 0.99, 0.7, 1]),
-    PaperColor(name: "Light Blue", components: [0.85, 0.92, 1, 1]),
-    PaperColor(name: "Light Gray", components: [0.93, 0.93, 0.93, 1]),
+    PaperColor(key: "White", components: [1, 1, 1, 1]),
+    PaperColor(key: "Cream", components: [1, 0.97, 0.84, 1]),
+    PaperColor(key: "Light Yellow", components: [1, 0.99, 0.7, 1]),
+    PaperColor(key: "Light Blue", components: [0.85, 0.92, 1, 1]),
+    PaperColor(key: "Light Gray", components: [0.93, 0.93, 0.93, 1]),
   ]
 
-  private static let sizes: [(name: String, size: PageSize)] = [
+  private static let sizes: [(name: LocalizedStringKey, size: PageSize)] = [
     ("A4", .a4), ("A5", .a5), ("US Letter", .letter),
   ]
 
-  private static func name(of style: PageBackground.Style) -> String {
+  private static func name(of style: PageBackground.Style) -> LocalizedStringKey {
     switch style {
     case .plain: "Plain"
     case .ruled: "Ruled"
@@ -46,7 +47,7 @@ struct PaperCommands: View {
     }
     .disabled(actions == nil)
     Picker("Page Size", selection: pageSize) {
-      ForEach(Self.sizes, id: \.name) { Text($0.name).tag($0.size) }
+      ForEach(Self.sizes, id: \.size) { Text($0.name).tag($0.size) }
     }
     .disabled(actions == nil)
     Button("Rotate Page") { actions?.setPageSize(actions?.pageSize.rotated ?? .a4) }
