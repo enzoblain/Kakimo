@@ -45,11 +45,12 @@ Requires Xcode 26 or later. After cloning, enable the repository's git hooks:
 git config core.hooksPath .githooks
 ```
 
-Open `Kakimo.xcodeproj` in Xcode and run the `Kakimo` scheme, or use the command line to test the core, build the app and check formatting:
+Open `Kakimo.xcodeproj` in Xcode and run the `Kakimo` scheme, or use the command line to test the core, build the app, run the app's tests (opening, saving and autosaving documents through `NSDocument`, inside the running app) and check formatting:
 
 ```bash
 swift test --package-path KakimoKit
 xcodebuild -project Kakimo.xcodeproj -scheme Kakimo -destination 'platform=macOS' build
+xcodebuild -project Kakimo.xcodeproj -scheme Kakimo -destination 'platform=macOS' test
 swift format lint --recursive --strict .
 ```
 
@@ -60,6 +61,7 @@ Formatting follows [`.swift-format`](.swift-format); `swift format --recursive -
 ```
 Kakimo.xcodeproj/   Xcode project of the app (the Kakimo scheme is shared)
 Kakimo/             app sources: SwiftUI, with AppKit where needed
+KakimoTests/        app tests, hosted in the running app (documents through NSDocument)
 KakimoKit/          Swift package: document model and drawing engine, no UI code
   Sources/KakimoKit/
   Tests/KakimoKitTests/
