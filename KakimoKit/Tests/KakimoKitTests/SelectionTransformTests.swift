@@ -163,6 +163,20 @@ struct SelectionTransformTests {
     #expect(!page.setSelectionWidth(-1))
   }
 
+  @Test func lineStyleAndFillUndo() {
+    let (page, manager) = makePage()
+    let original = page.strokes
+    selecting([0], in: page)
+    undoable(manager) { page.setSelectionDash(.dashed) }
+    undoable(manager) { page.setSelectionFill(0.4) }
+    #expect(page.strokes[0].pen.dash == .dashed && page.strokes[0].pen.fill == 0.4)
+    #expect(page.strokes[1].pen.dash == original[1].pen.dash)
+    manager.undo()
+    manager.undo()
+    #expect(page.strokes == original)
+    #expect(!page.setSelectionFill(.nan))
+  }
+
   @Test func emptySelectionDoesNothing() {
     let (page, _) = makePage()
     #expect(!page.moveSelection(dx: 1, dy: 1))

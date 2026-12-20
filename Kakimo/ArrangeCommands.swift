@@ -13,6 +13,8 @@ struct SelectionActions {
   var moveToLayer: (Bool) -> Void
   var recolor: ([Double]) -> Void
   var setWidth: (Double) -> Void
+  var setDash: (Pen.Dash) -> Void
+  var setFill: (Double) -> Void
 }
 
 private struct SelectionActionsKey: FocusedValueKey {
@@ -34,6 +36,9 @@ struct ArrangeCommands: View {
 
   /// The stroke widths offered, in points.
   private static let widths: [Double] = [0.5, 1, 2, 4, 8, 16]
+
+  /// The fill opacities offered; 0 removes the fill.
+  private static let fills: [Double] = [0, 0.25, 0.5, 0.75, 1]
 
   private var isEnabled: Bool { actions?.hasStrokeSelection ?? false }
 
@@ -60,6 +65,16 @@ struct ArrangeCommands: View {
       Menu("Stroke Width") {
         ForEach(Self.widths, id: \.self) { width in
           Button("\(width.formatted()) pt") { actions?.setWidth(width) }
+        }
+      }
+      Menu("Line Style") {
+        ForEach(Pen.Dash.allCases, id: \.self) { dash in
+          Button(dash.title) { actions?.setDash(dash) }
+        }
+      }
+      Menu("Fill") {
+        ForEach(Self.fills, id: \.self) { fill in
+          Button(fill == 0 ? "No Fill" : "\(Int(fill * 100)) %") { actions?.setFill(fill) }
         }
       }
     }
