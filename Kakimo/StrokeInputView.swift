@@ -50,12 +50,14 @@ enum DrawingTool: Hashable {
   case selectText
   /// Draws nothing: a click follows the link under it.
   case hand
+  /// Places a text box with a click, or edits the one clicked, in place.
+  case text
 
   /// The eraser mode of this tool, or `nil` if it is not an eraser.
   var eraserMode: Eraser.Mode? {
     switch self {
     case .pen, .highlighter, .whiteout, .laser, .shape, .spline, .recognizer, .setSquare, .compass,
-      .selectObject, .selectRectangle, .selectLasso, .verticalSpace, .selectText, .hand:
+      .selectObject, .selectRectangle, .selectLasso, .verticalSpace, .selectText, .hand, .text:
       nil
     case .partialEraser: .partial
     case .strokeEraser: .stroke
@@ -69,7 +71,7 @@ extension DrawingTool {
     switch self {
     case .pen, .highlighter, .whiteout, .shape, .spline, .recognizer, .setSquare, .compass: true
     case .partialEraser, .strokeEraser, .laser, .selectObject, .selectRectangle, .selectLasso,
-      .verticalSpace, .selectText, .hand:
+      .verticalSpace, .selectText, .hand, .text:
       false
     }
   }
@@ -136,6 +138,13 @@ struct StrokeInput: NSViewRepresentable {
   var onPress: () -> Void = {}
   /// The highlights over the page's text, drawn under the strokes.
   var highlights: [Highlight] = []
+  /// The text boxes of the page, drawn over the strokes.
+  var textBoxes: [TextBox] = []
+  /// The font, size, alignment and color given to each new text box.
+  var textStyle = TextBox(x: 0, y: 0)
+  /// Called with a text box once its editing ends, new or changed; the owner adds, updates or
+  /// (when its text is empty) removes it.
+  var onTextCommit: (TextBox) -> Void = { _ in }
   /// The areas of the selected text, drawn over the paper.
   var textSelection: [CGRect] = []
   /// Called as a text selection drag moves, with where it began and where it is; `nil` ends a
@@ -194,6 +203,9 @@ struct StrokeInput: NSViewRepresentable {
     view.snapsAngles = snapsAngles
     view.onPress = onPress
     view.highlights = highlights
+    view.textBoxes = textBoxes
+    view.textStyle = textStyle
+    view.onTextCommit = onTextCommit
     view.textSelection = textSelection
     view.onSelectText = onSelectText
     view.onSample = onSample
@@ -227,6 +239,9 @@ struct StrokeInput: NSViewRepresentable {
     view.snapsAngles = snapsAngles
     view.onPress = onPress
     view.highlights = highlights
+    view.textBoxes = textBoxes
+    view.textStyle = textStyle
+    view.onTextCommit = onTextCommit
     view.textSelection = textSelection
     view.onSelectText = onSelectText
     view.onSample = onSample
@@ -306,6 +321,31 @@ final class StrokeInputView: NSView, NSUserInterfaceValidations {
   }
   /// Called when the pointer or the pen presses on the page, whatever the tool.
   var onPress: () -> Void = {}
+  /// The text boxes of the page, drawn over the strokes. The one being edited is drawn by its
+  /// text view instead.
+  var textBoxes: [TextBox] = [] {
+    didSet {
+      if textBoxes != oldValue { needsDisplay = true }
+    }
+  }
+  /// The style of new text boxes. Changing it restyles the box being edited.
+  var textStyle = TextBox(x: 0, y: 0) {
+    didSet {
+      guard textStyle != oldValue, var box = editing?.box else { return }
+      box.fontName = textStyle.fontName
+      box.size = textStyle.size
+      box.isBold = textStyle.isBold
+      box.alignment = textStyle.alignment
+      box.color = textStyle.color
+      editing?.box = box
+      editing?.view.restyle(box)
+      needsDisplay = true
+    }
+  }
+  /// Called with a text box once its editing ends.
+  var onTextCommit: (TextBox) -> Void = { _ in }
+  /// The text box being edited and the text view that edits it.
+  private var editing: (box: TextBox, view: TextEditorView)?
   /// The highlights over the page's text.
   var highlights: [Highlight] = [] {
     didSet {
@@ -363,6 +403,7 @@ final class StrokeInputView: NSView, NSUserInterfaceValidations {
         )
         setSquare = SetSquare(origin: origin, angle: 0)
       }
+      if tool != oldValue, tool != .text { endTextEditing() }
       if tool != oldValue { needsDisplay = true }
     }
   }
@@ -478,6 +519,13 @@ final class StrokeInputView: NSView, NSUserInterfaceValidations {
       if tool == .hand { return }
       // A ⌘-click that missed every link draws like any other click.
       if links.contains(where: { $0.rect.contains(location) }) { return }
+    }
+    if tool == .text {
+      // A click outside the box being edited ends that edit; it then edits or places another.
+      endTextEditing()
+      let hit = textBoxes.last { $0.bounds.contains(location) }
+      beginTextEditing(hit ?? newTextBox(at: location))
+      return
     }
     if tool == .selectText {
       selectionStart = location
@@ -757,6 +805,7 @@ final class StrokeInputView: NSView, NSUserInterfaceValidations {
   }
 
   override func mouseDragged(with event: NSEvent) {
+    if tool == .text { return }
     if let start = selectionStart {
       onSelectText((start, convert(event.locationInWindow, from: nil)))
       return
@@ -826,6 +875,7 @@ final class StrokeInputView: NSView, NSUserInterfaceValidations {
     StrokeRenderer.draw(strokesBelow, in: context, dirtyRect: dirtyRect)
     StrokeRenderer.draw(strokes, in: context, dirtyRect: dirtyRect)
     StrokeRenderer.draw(strokesAbove, in: context, dirtyRect: dirtyRect)
+    TextRenderer.draw(textBoxes.filter { $0.id != editing?.box.id }, in: context)
     if !matches.isEmpty {
       context.setFillColor(NSColor.systemYellow.withAlphaComponent(0.4).cgColor)
       for rect in matches where rect.intersects(dirtyRect) { context.fill(rect) }
@@ -840,6 +890,7 @@ final class StrokeInputView: NSView, NSUserInterfaceValidations {
   }
 
   override func mouseUp(with event: NSEvent) {
+    if tool == .text { return }
     if selectionStart != nil {
       selectionStart = nil
       return
@@ -1183,5 +1234,115 @@ final class StrokeInputView: NSView, NSUserInterfaceValidations {
     default:
       return false
     }
+  }
+}
+
+// MARK: Text editing
+
+extension StrokeInputView {
+  /// A new, empty box at a click, in the current style, kept inside the page.
+  private func newTextBox(at location: CGPoint) -> TextBox {
+    var box = textStyle
+    box = TextBox(
+      text: "", x: location.x, y: location.y,
+      width: min(TextBox.defaultWidth, max(40, Double(pageSize.width - location.x) - 4)),
+      fontName: box.fontName, size: box.size, isBold: box.isBold, alignment: box.alignment,
+      color: box.color)
+    return box
+  }
+
+  /// Puts a text view over the box and gives it the keyboard, so typing edits in place.
+  private func beginTextEditing(_ box: TextBox) {
+    let view = TextEditorView(box: box)
+    view.onChange = { [weak self] text in
+      guard let self, var box = self.editing?.box else { return }
+      box.text = text
+      self.editing?.box = box
+      self.editing?.view.fit(box)
+    }
+    view.onEscape = { [weak self] in self?.endTextEditing() }
+    addSubview(view)
+    editing = (box, view)
+    window?.makeFirstResponder(view)
+    needsDisplay = true
+  }
+
+  /// Ends the edit in progress, handing the box to the owner.
+  func endTextEditing() {
+    guard let (box, view) = editing else { return }
+    editing = nil
+    view.removeFromSuperview()
+    window?.makeFirstResponder(self)
+    onTextCommit(box)
+    needsDisplay = true
+  }
+}
+
+/// The text view that edits a text box in place, laid out like the box is drawn so the text
+/// does not move when the edit ends.
+final class TextEditorView: NSTextView {
+  /// Called with the whole text after each change.
+  var onChange: (String) -> Void = { _ in }
+  /// Called when Escape is pressed.
+  var onEscape: () -> Void = {}
+
+  init(box: TextBox) {
+    super.init(frame: box.bounds, textContainer: nil)
+    drawsBackground = false
+    isRichText = false
+    allowsUndo = true
+    isVerticallyResizable = false
+    isHorizontallyResizable = false
+    textContainerInset = .zero
+    textContainer?.lineFragmentPadding = 0
+    textContainer?.widthTracksTextView = true
+    wantsLayer = true
+    layer?.borderWidth = 0.5
+    layer?.borderColor = NSColor.controlAccentColor.cgColor
+    string = box.text
+    restyle(box)
+  }
+
+  required init?(coder: NSCoder) { nil }
+
+  /// Applies the box's font, color and alignment to the whole text and to what is typed next.
+  func restyle(_ box: TextBox) {
+    let c = box.color.count == 4 ? box.color : [0, 0, 0, 1]
+    let color = NSColor(srgbRed: c[0], green: c[1], blue: c[2], alpha: c[3])
+    let font = TextRenderer.font(of: box) as NSFont
+    let alignment: NSTextAlignment =
+      switch box.alignment {
+      case .left: .left
+      case .center: .center
+      case .right: .right
+      }
+    self.font = font
+    textColor = color
+    self.alignment = alignment
+    insertionPointColor = color
+    typingAttributes[.font] = font
+    typingAttributes[.foregroundColor] = color
+    fit(box)
+  }
+
+  /// Resizes the view to the height the box's text needs.
+  func fit(_ box: TextBox) {
+    var sized = box
+    sized.text = string
+    setFrameSize(NSSize(width: box.width, height: sized.bounds.height))
+  }
+
+  override func didChangeText() {
+    super.didChangeText()
+    onChange(string)
+  }
+
+  override func cancelOperation(_ sender: Any?) { onEscape() }
+
+  /// Clicking another page or control ends the edit too, so no text stays unsaved.
+  override func resignFirstResponder() -> Bool {
+    let resigned = super.resignFirstResponder()
+    if resigned { DispatchQueue.main.async { [onEscape] in onEscape() } }
+    return resigned
   }
 }

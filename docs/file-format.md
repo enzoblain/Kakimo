@@ -1,6 +1,6 @@
 # Kakimo file format
 
-Format version: **5**.
+Format version: **6**.
 
 A Kakimo document is a package: a folder with the `.kakimo` extension that macOS shows as a single file. It holds the document as one JSON file and its attachments as plain files, so it can be read without Kakimo and diffs reasonably under version control.
 
@@ -43,6 +43,7 @@ UTF-8 JSON. Writers sort object keys and add no whitespace, so saving the same d
 | `background` | [background](#background) | The paper under the layers. Required from version 2; a version 1 page has none and opens on plain white paper. |
 | `pdf` | [PDF page](#pdf-page) | Optional, from version 3. The page of an attached PDF drawn as the paper, under the layers. |
 | `highlights` | array of [highlights](#highlight) | Optional, from version 4. Highlights over the page's text, drawn over the paper and under the layers. |
+| `texts` | array of [text boxes](#text-box) | Optional, from version 6. Text boxes, drawn over all layers in array order. |
 
 ### PDF page
 
@@ -160,7 +161,7 @@ A one-page US Letter document on ruled paper, with one layer and a two-point str
       "width": 612
     }
   ],
-  "version": 5
+  "version": 6
 }
 ```
 
@@ -196,6 +197,20 @@ A page annotating the first page of an attached `lecture.pdf`, with one highligh
 }
 ```
 
+## Text box
+
+| Key | Type | Meaning |
+|---|---|---|
+| `id` | UUID string | Identifies the box on its page. |
+| `text` | string | The text; line breaks start new lines. |
+| `x`, `y` | number | The left and top edges, in page points. |
+| `width` | number | The width the text wraps in, in points; its height follows from the text. |
+| `font` | string | Font name; an unknown name falls back to Helvetica. |
+| `size` | number | Font size in points. |
+| `bold` | boolean | Whether the bold face is used. |
+| `alignment` | `left`, `center` or `right` | Line alignment. |
+| `color` | four numbers | Red, green, blue, alpha in 0...1. |
+
 ## Versions and compatibility
 
 - A reader reads every version up to its own and refuses a file with a later `version`, reporting it as written by a newer Kakimo, rather than opening it and dropping what it does not know on the next save. It reads `format` and `version` before the rest, so a later version is reported as such even when its body no longer fits this schema.
@@ -212,3 +227,4 @@ A page annotating the first page of an attached `lecture.pdf`, with one highligh
 | 3 | Page `pdf`: the page of an attached PDF drawn as the paper. Older pages have none. |
 | 4 | Page `highlights`: highlights over the page's text. Older pages have none. |
 | 5 | Stroke `pen` (kind, color and opacity, width, pressure share, dash, fill) and `polyline`. Strokes of earlier versions open with the standard pen, as freehand. |
+| 6 | Page `texts`: text boxes. Older pages have none. |

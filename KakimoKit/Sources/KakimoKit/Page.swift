@@ -40,6 +40,9 @@ public final class Page: Identifiable {
   /// The highlights over the page's text, in the order they were made.
   public private(set) var highlights: [Highlight]
 
+  /// The text boxes, in the order they were made; later ones draw over earlier ones.
+  public private(set) var textBoxes: [TextBox]
+
   /// Where edits are recorded. The window's manager makes ⌘Z and ⇧⌘Z work through the Edit
   /// menu; with `nil`, edits apply but cannot be undone.
   @ObservationIgnored public var undoManager: UndoManager?
@@ -72,14 +75,16 @@ public final class Page: Identifiable {
   ///   - activeLayerID: The active layer; the top layer if it is `nil` or not among `layers`.
   ///   - pdf: The PDF page shown as the paper, if any.
   ///   - highlights: The highlights over the page's text.
+  ///   - textBoxes: The text boxes on the page.
   ///   - undoManager: Where edits are recorded for undo.
   public init(
     size: PageSize = .a4, background: PageBackground = .plain, layers: [Layer],
     activeLayerID: Layer.ID? = nil, pdf: PDFPageReference? = nil,
-    highlights: [Highlight] = [], undoManager: UndoManager? = nil
+    highlights: [Highlight] = [], textBoxes: [TextBox] = [], undoManager: UndoManager? = nil
   ) {
     self.pdf = pdf
     self.highlights = highlights
+    self.textBoxes = textBoxes
     let layers = layers.isEmpty ? [Layer()] : layers
     self.size = size
     self.background = background
@@ -208,6 +213,45 @@ public final class Page: Identifiable {
     recordSetting(old: old, new: highlights, actionName: "Remove Highlight") {
       $0.highlights = $1
     }
+    return true
+  }
+
+  // MARK: Text boxes
+
+  /// Adds a text box, as one undo step.
+  ///
+  /// - Parameter box: The box to add.
+  public func add(_ box: TextBox) {
+    let old = textBoxes
+    textBoxes.append(box)
+    recordSetting(old: old, new: textBoxes, actionName: "Add Text") { $0.textBoxes = $1 }
+  }
+
+  /// Replaces a text box with an edited copy, as one undo step. An edit that changes nothing
+  /// records nothing.
+  ///
+  /// - Parameter box: The box with its new text or style; it is found by its identity.
+  /// - Returns: Whether the page had that box.
+  @discardableResult
+  public func update(_ box: TextBox) -> Bool {
+    guard let index = textBoxes.firstIndex(where: { $0.id == box.id }) else { return false }
+    guard textBoxes[index] != box else { return true }
+    let old = textBoxes
+    textBoxes[index] = box
+    recordSetting(old: old, new: textBoxes, actionName: "Edit Text") { $0.textBoxes = $1 }
+    return true
+  }
+
+  /// Removes a text box, as one undo step.
+  ///
+  /// - Parameter id: The box's identity.
+  /// - Returns: Whether the page had that box.
+  @discardableResult
+  public func removeTextBox(_ id: TextBox.ID) -> Bool {
+    guard textBoxes.contains(where: { $0.id == id }) else { return false }
+    let old = textBoxes
+    textBoxes.removeAll { $0.id == id }
+    recordSetting(old: old, new: textBoxes, actionName: "Remove Text") { $0.textBoxes = $1 }
     return true
   }
 

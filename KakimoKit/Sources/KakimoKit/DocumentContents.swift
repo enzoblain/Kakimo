@@ -22,6 +22,8 @@ public struct DocumentContents: Hashable, Sendable {
     public var pdf: PDFPageReference?
     /// The highlights over the page's text.
     public var highlights: [Highlight]
+    /// The text boxes on the page.
+    public var textBoxes: [TextBox]
 
     /// Creates a page's contents, with the same rules as ``Page``.
     ///
@@ -32,13 +34,15 @@ public struct DocumentContents: Hashable, Sendable {
     ///   - activeLayerID: The active layer; the top layer if it is `nil` or not among `layers`.
     ///   - pdf: The PDF page shown as the paper, if any.
     ///   - highlights: The highlights over the page's text.
+    ///   - textBoxes: The text boxes on the page.
     public init(
       size: PageSize = .a4, background: PageBackground = .plain, layers: [Layer] = [],
       activeLayerID: Layer.ID? = nil, pdf: PDFPageReference? = nil,
-      highlights: [Highlight] = []
+      highlights: [Highlight] = [], textBoxes: [TextBox] = []
     ) {
       self.pdf = pdf
       self.highlights = highlights
+      self.textBoxes = textBoxes
       let layers = layers.isEmpty ? [Layer()] : layers
       self.size = size
       self.background = background
@@ -72,7 +76,8 @@ public struct DocumentContents: Hashable, Sendable {
       pages: document.pages.map { page in
         PageContents(
           size: page.size, background: page.background, layers: page.layers,
-          activeLayerID: page.activeLayerID, pdf: page.pdf, highlights: page.highlights)
+          activeLayerID: page.activeLayerID, pdf: page.pdf, highlights: page.highlights,
+          textBoxes: page.textBoxes)
       },
       attachments: document.attachments)
   }
@@ -89,7 +94,8 @@ extension Document {
       pages: contents.pages.map { page in
         Page(
           size: page.size, background: page.background, layers: page.layers,
-          activeLayerID: page.activeLayerID, pdf: page.pdf, highlights: page.highlights)
+          activeLayerID: page.activeLayerID, pdf: page.pdf, highlights: page.highlights,
+          textBoxes: page.textBoxes)
       },
       attachments: contents.attachments, undoManager: undoManager)
   }

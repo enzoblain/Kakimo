@@ -8,7 +8,7 @@ public enum DocumentFormat {
 
   /// The format version this build writes. It reads every version up to this one and refuses
   /// later ones, which may hold elements it would silently drop on the next save.
-  public static let currentVersion = 5
+  public static let currentVersion = 6
 
   /// The name of the JSON file inside the package.
   static let contentsName = "document.json"
@@ -135,7 +135,7 @@ extension DocumentContents {
   }
 }
 
-/// The JSON representation of a document, version 5.
+/// The JSON representation of a document, version 6.
 struct DocumentFile: Codable {
   /// The keys every version keeps, read before the rest of the file.
   struct Header: Decodable {
@@ -154,6 +154,21 @@ struct DocumentFile: Codable {
     var pdf: PDFFile?
     /// Version 4 and later; absent on a page without highlights.
     var highlights: [HighlightFile]?
+    /// Version 6 and later; absent on a page without text boxes.
+    var texts: [TextFile]?
+  }
+
+  struct TextFile: Codable {
+    var id: UUID
+    var text: String
+    var x: Double
+    var y: Double
+    var width: Double
+    var font: String
+    var size: Double
+    var bold: Bool
+    var alignment: TextBox.Alignment
+    var color: [Double]
   }
 
   struct HighlightFile: Codable {
@@ -244,6 +259,14 @@ struct DocumentFile: Codable {
               rects: highlight.rects.map {
                 [$0.origin.x, $0.origin.y, $0.size.width, $0.size.height]
               }, color: highlight.color)
+          },
+        texts: page.textBoxes.isEmpty
+          ? nil
+          : page.textBoxes.map { box in
+            TextFile(
+              id: box.id, text: box.text, x: box.x, y: box.y, width: box.width,
+              font: box.fontName, size: box.size, bold: box.isBold, alignment: box.alignment,
+              color: box.color)
           })
     }
   }
@@ -286,9 +309,11 @@ extension DocumentFile.PageFile {
       pdfReference = PDFPageReference(attachment: pdf.attachment, index: pdf.page)
     }
     let highlights = try (self.highlights ?? []).map { try $0.highlight() }
+    let textBoxes = try (texts ?? []).map { try $0.textBox() }
     return DocumentContents.PageContents(
       size: PageSize(width: width, height: height), background: pageBackground, layers: layers,
-      activeLayerID: activeLayer, pdf: pdfReference, highlights: highlights)
+      activeLayerID: activeLayer, pdf: pdfReference, highlights: highlights,
+      textBoxes: textBoxes)
   }
 }
 
@@ -307,6 +332,24 @@ extension DocumentFile.HighlightFile {
     return Highlight(
       id: id, rects: rects.map { CGRect(x: $0[0], y: $0[1], width: $0[2], height: $0[3]) },
       color: color)
+  }
+}
+
+extension DocumentFile.TextFile {
+  /// Builds the text box.
+  ///
+  /// - Throws: ``DocumentFormatError/corrupted(_:)`` if the color does not have four
+  ///   components or a value is not a finite number.
+  func textBox() throws -> TextBox {
+    guard color.count == 4 else {
+      throw DocumentFormatError.corrupted("text box color without four components")
+    }
+    guard (color + [x, y, width, size]).allSatisfy(\.isFinite) else {
+      throw DocumentFormatError.corrupted("text box with a value that is not a finite number")
+    }
+    return TextBox(
+      id: id, text: text, x: x, y: y, width: width, fontName: font, size: size, isBold: bold,
+      alignment: alignment, color: color)
   }
 }
 
