@@ -6,6 +6,7 @@ import SwiftUI
 struct KakimoApp: App {
   @FocusedValue(\.zoomActions) private var zoomActions
   @FocusedValue(\.pageActions) private var pageActions
+  @AppStorage(DisplayDefaults.nightMode) private var nightMode = false
   @FocusedValue(\.layoutActions) private var layoutActions
 
   var body: some Scene {
@@ -50,8 +51,11 @@ struct KakimoApp: App {
           .keyboardShortcut("9", modifiers: .command)
           .disabled(zoomActions == nil)
         Divider()
+        Toggle("Night Mode", isOn: $nightMode)
+          .keyboardShortcut("n", modifiers: [.command, .option])
         LayoutCommands(actions: layoutActions)
       }
     }
+    Settings { DisplaySettings() }
   }
 }

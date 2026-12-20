@@ -30,6 +30,10 @@ struct DocumentView: View {
   @State private var layout: PageLayout = .single
   /// The scroll offset and visible size, tracked for anchored zooming.
   @State private var viewport = Viewport()
+  /// Whether pages are shown inverted.
+  @AppStorage(DisplayDefaults.nightMode) private var nightMode = false
+  /// The calibrated screen points per physical inch, 0 when not calibrated.
+  @AppStorage(DisplayDefaults.screenPointsPerInch) private var screenPointsPerInch: Double = 0
 
   /// The page the page commands act on, kept in range after deletions and undo.
   private var current: Int { min(currentIndex, document.pages.count - 1) }
@@ -45,6 +49,11 @@ struct DocumentView: View {
   /// fitting every page would shrink them all and the current page is what the user wants to see.
   private var fitSize: PageSize {
     layout.scrollsHorizontally ? document.pages[current].size : pageSize
+  }
+
+  /// The zoom that shows pages at their printed size, `nil` until calibrated.
+  private var realSizeZoom: Double? {
+    RealScale.zoom(screenPointsPerInch: screenPointsPerInch)
   }
 
   private struct Viewport: Equatable {
@@ -82,6 +91,11 @@ struct DocumentView: View {
           Divider()
         }
         .background(.regularMaterial)
+      }
+    }
+    .overlay(alignment: .top) {
+      if let real = realSizeZoom, zoom == real {
+        RealSizeRuler(pointsPerCentimetre: RealScale.length(millimetres: 10, atZoom: real))
       }
     }
     .toolbar {
@@ -129,7 +143,7 @@ struct DocumentView: View {
       ZoomActions(
         zoomIn: { setZoom(Zoom.stepped(from: zoom, zoomingIn: true)) },
         zoomOut: { setZoom(Zoom.stepped(from: zoom, zoomingIn: false)) },
-        actualSize: { setZoom(1) },
+        actualSize: { setZoom(realSizeZoom ?? 1) },
         fit: { setZoom(Zoom.fit(page: fitSize, in: viewport.size, margin: margin)) }
       )
     )
@@ -149,7 +163,7 @@ struct DocumentView: View {
   private func pageView(at index: Int) -> some View {
     let page = document.pages[index]
     return PageView(
-      size: page.size, background: page.background, zoom: zoom,
+      size: page.size, background: page.background, zoom: zoom, inverted: nightMode,
       // A hidden active layer shows nothing, so the eraser has nothing to touch in it.
       strokes: page.activeLayer.isVisible ? page.strokes : [],
       strokesBelow: page.visibleStrokesBelow, strokesAbove: page.visibleStrokesAbove,
@@ -233,6 +247,8 @@ struct PageView: View {
   var background: PageBackground = .plain
   /// The zoom factor, 1 being 100 %.
   var zoom: Double = 1
+  /// Whether the page is shown inverted (night mode); exports never are.
+  var inverted = false
   /// The finished strokes to draw.
   var strokes: [Stroke] = []
   /// The strokes of the visible layers below the active one.
@@ -254,7 +270,7 @@ struct PageView: View {
 
   var body: some View {
     Rectangle()
-      // Paper keeps its color in dark mode, as on printed pages; night mode is task 6.4.
+      // Paper keeps its color in dark mode, as on printed pages; night mode inverts it below.
       // The input view draws the pattern; this fill gives the page its shadow.
       .fill(
         Color(
@@ -271,6 +287,8 @@ struct PageView: View {
           tool: tool, onSample: onSample, onStroke: onStroke, onErase: onErase,
           onEraseStart: onEraseStart, onEraseEnd: onEraseEnd)
       }
+      // Inverting the view only changes what is shown: the renderers and exports are untouched.
+      .modifier(NightMode(isOn: inverted))
       .accessibilityElement(children: .ignore)
       .accessibilityLabel("Page")
   }
@@ -327,6 +345,15 @@ extension FocusedValues {
   var pageActions: PageActions? {
     get { self[PageActionsKey.self] }
     set { self[PageActionsKey.self] = newValue }
+  }
+}
+
+/// Inverts what a view shows when on; the page's data and its exports stay as they are.
+private struct NightMode: ViewModifier {
+  let isOn: Bool
+
+  func body(content: Content) -> some View {
+    if isOn { content.colorInvert() } else { content }
   }
 }
 
