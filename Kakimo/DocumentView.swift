@@ -113,7 +113,10 @@ struct DocumentView: View {
               // Pages of different sizes line up on their top edge, as in a book spread.
               HStack(alignment: .top, spacing: margin) {
                 ForEach(row, id: \.self) { index in
-                  pageView(at: index, page: document.pages[index])
+                  let page = document.pages[index]
+                  // The page's own identity, so its input view never passes to another page
+                  // after a move, and a jump can aim at a page inside a wide row.
+                  pageView(at: index, page: page).id(page.id)
                 }
               }
             }
@@ -137,11 +140,6 @@ struct DocumentView: View {
           Divider()
         }
         .background(.regularMaterial)
-      }
-    }
-    .overlay(alignment: .top) {
-      if let real = realSizeZoom, zoom == real {
-        RealSizeRuler(pointsPerCentimetre: RealScale.length(millimetres: 10, atZoom: real))
       }
     }
     .toolbar {
@@ -255,6 +253,12 @@ struct DocumentView: View {
         .inspectorColumnWidth(min: 180, ideal: 220, max: 320)
     }
     .safeAreaInset(edge: .leading, spacing: 0) { sidebar }
+    // After both sidebars, so the ruler sits the same way whichever sidebar is open.
+    .overlay(alignment: .top) {
+      if let real = realSizeZoom, zoom == real {
+        RealSizeRuler(pointsPerCentimetre: RealScale.length(millimetres: 10, atZoom: real))
+      }
+    }
     .onAppear { navigator = PDFNavigator(document: document) }
     .onChange(of: query) {
       hits = navigator?.search(query) ?? []
@@ -424,12 +428,18 @@ struct DocumentView: View {
     currentIndex = index
     // Scroll targets are the lazy stack's children: the pages in the horizontal strip, the rows
     // otherwise, so a page that was never built can still be reached.
+    let id = document.pages[index].id
     if layout.scrollsHorizontally {
-      scrollPosition.scrollTo(id: document.pages[index].id, anchor: .leading)
+      scrollPosition.scrollTo(id: id, anchor: .topLeading)
     } else if let row = layout.rows(pageCount: document.pages.count).first(where: {
       $0.contains(index)
     }) {
       scrollPosition.scrollTo(id: row, anchor: .top)
+      // A wide row is centered sideways, which can leave the page off screen; once the row
+      // is built, aim at the page itself.
+      if row.count > 1 {
+        Task { @MainActor in scrollPosition.scrollTo(id: id, anchor: .topLeading) }
+      }
     }
   }
 
