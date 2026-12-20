@@ -5,9 +5,10 @@ import Testing
 
 @MainActor
 struct DocumentFormatTests {
-  /// A document with every element the format holds: several pages of different sizes,
-  /// several layers with names, visibility and an active layer that is not the top one,
-  /// strokes with pressure, tilt and time, an empty layer, an empty stroke and attachments.
+  /// A document with every element the format holds: several pages of different sizes and
+  /// backgrounds (every pattern, colored paper and lines, custom spacing), several layers with
+  /// names, visibility and an active layer that is not the top one, strokes with pressure, tilt
+  /// and time, an empty layer, an empty stroke and attachments.
   private func makeFullDocument() -> Document {
     var generator = SystemRandomNumberGenerator()
     func randomStroke(count: Int) -> Stroke {
@@ -28,13 +29,23 @@ struct DocumentFormatTests {
       strokes: [randomStroke(count: 2), randomStroke(count: 1)])
     let empty = Layer(name: "Empty")
     let first = Page(
-      size: .a4, layers: [background, hidden, empty], activeLayerID: hidden.id)
+      size: .a4,
+      background: PageBackground(
+        style: .ruledWithMargin, paperColor: [1, 0.98, 0.9, 1], lineColor: [0.2, 0.4, 0.6, 0.5],
+        spacing: 21.5),
+      layers: [background, hidden, empty], activeLayerID: hidden.id)
     let second = Page(
-      size: PageSize(width: 612, height: 792),
+      size: PageSize(width: 612, height: 792), background: PageBackground(style: .grid),
       layers: [Layer(strokes: [randomStroke(count: 40), Stroke()])])
     let third = Page(size: PageSize(widthInMillimetres: 148, heightInMillimetres: 210))
+    // One more page per remaining pattern, so every style is written and read back.
+    let others = [PageBackground.Style.ruled, .dots, .isometric].map { style in
+      Page(
+        background: PageBackground(
+          style: style, paperColor: [0.9, 0.95, 1, 1], lineColor: [0, 0, 0, 1], spacing: 12))
+    }
     return Document(
-      pages: [first, second, third],
+      pages: [first, second, third] + others,
       attachments: [
         "background.pdf": Data("%PDF-1.7 not really".utf8),
         "image 1.png": Data((0..<256).map { UInt8($0) }),
@@ -47,6 +58,7 @@ struct DocumentFormatTests {
     #expect(loaded.pages.count == original.pages.count)
     for (page, expected) in zip(loaded.pages, original.pages) {
       #expect(page.size == expected.size)
+      #expect(page.background == expected.background)
       #expect(page.layers == expected.layers)
       #expect(page.activeLayerID == expected.activeLayerID)
     }
@@ -148,7 +160,10 @@ struct DocumentFormatTests {
         ])
       ])
     let document = Document(pages: [
-      Page(size: PageSize(width: 612, height: 792), layers: [layer])
+      Page(
+        size: PageSize(width: 612, height: 792),
+        background: PageBackground(style: .ruled, lineColor: [0, 0, 0, 1], spacing: 20),
+        layers: [layer])
     ])
     let data = try #require(
       try document.fileWrapper().fileWrappers?["document.json"]?.regularFileContents)
@@ -156,9 +171,10 @@ struct DocumentFormatTests {
       String(decoding: data, as: UTF8.self)
         == """
         {"format":"kakimo","pages":[{"activeLayer":"6F1C2A4E-0B7D-4E8A-9C3F-2D5B8E1A7C40",\
-        "height":792,"layers":[{"id":"6F1C2A4E-0B7D-4E8A-9C3F-2D5B8E1A7C40","name":"Ink",\
-        "strokes":[{"points":[10,20,0.5,-0.25,0.75,0,30.5,40,1,0,0,0.125]}],"visible":true}],\
-        "width":612}],"version":1}
+        "background":{"lineColor":[0,0,0,1],"paperColor":[1,1,1,1],"spacing":20,\
+        "style":"ruled"},"height":792,"layers":[{"id":"6F1C2A4E-0B7D-4E8A-9C3F-2D5B8E1A7C40",\
+        "name":"Ink","strokes":[{"points":[10,20,0.5,-0.25,0.75,0,30.5,40,1,0,0,0.125]}],\
+        "visible":true}],"width":612}],"version":2}
         """)
   }
 
@@ -171,8 +187,10 @@ struct DocumentFormatTests {
   @Test func ignoresUnknownKeysAndHiddenAttachments() throws {
     let wrapper = package(
       json: """
-        {"format":"kakimo","version":1,"future":true,"pages":[{"width":100,"height":50,\
-        "activeLayer":"6F1C2A4E-0B7D-4E8A-9C3F-2D5B8E1A7C40","background":"dots","layers":[\
+        {"format":"kakimo","version":2,"future":true,"pages":[{"width":100,"height":50,\
+        "activeLayer":"6F1C2A4E-0B7D-4E8A-9C3F-2D5B8E1A7C40","pageNumber":true,"background":\
+        {"style":"dots","paperColor":[1,1,1,1],"lineColor":[0,0,0,1],"spacing":10,"angle":3},\
+        "layers":[\
         {"id":"6F1C2A4E-0B7D-4E8A-9C3F-2D5B8E1A7C40","name":"A","visible":true,"strokes":[]}]}]}
         """,
       attachments: [
@@ -181,7 +199,35 @@ struct DocumentFormatTests {
       ])
     let document = try Document(fileWrapper: wrapper)
     #expect(document.pages[0].size == PageSize(width: 100, height: 50))
+    #expect(document.pages[0].background.style == .dots)
     #expect(document.attachments == ["a.png": Data([2])])
+  }
+
+  @Test func version1PageOpensOnPlainPaperAndSavesAsTheCurrentVersion() throws {
+    let wrapper = package(
+      json: """
+        {"format":"kakimo","version":1,"pages":[{"width":100,"height":50,\
+        "activeLayer":"6F1C2A4E-0B7D-4E8A-9C3F-2D5B8E1A7C40","layers":[\
+        {"id":"6F1C2A4E-0B7D-4E8A-9C3F-2D5B8E1A7C40","name":"A","visible":true,"strokes":[\
+        {"points":[1,2,0.5,0,0,0]}]}]}]}
+        """)
+    let document = try Document(fileWrapper: wrapper)
+    #expect(document.pages[0].background == .plain)
+    #expect(document.pages[0].strokes.count == 1)
+    #expect(try json(document)["version"] as? Int == DocumentFormat.currentVersion)
+  }
+
+  @Test func outOfRangeBackgroundValuesAreClamped() throws {
+    let wrapper = package(
+      json: """
+        {"format":"kakimo","version":2,"pages":[{"width":100,"height":50,\
+        "activeLayer":"6F1C2A4E-0B7D-4E8A-9C3F-2D5B8E1A7C40","background":{"style":"grid",\
+        "paperColor":[2,-1,0.5,1],"lineColor":[0,0,0,1],"spacing":0},"layers":[\
+        {"id":"6F1C2A4E-0B7D-4E8A-9C3F-2D5B8E1A7C40","name":"A","visible":true,"strokes":[]}]}]}
+        """)
+    let background = try Document(fileWrapper: wrapper).pages[0].background
+    #expect(background.paperColor == [1, 0, 0.5, 1])
+    #expect(background.spacing == 2)
   }
 
   @Test func unknownActiveLayerFallsBackToTheTopLayer() throws {
@@ -200,8 +246,8 @@ struct DocumentFormatTests {
 
   @Test func refusesALaterVersion() {
     expectError(
-      .unsupportedVersion(2),
-      opening: package(json: #"{"format":"kakimo","version":2,"pages":"anything"}"#))
+      .unsupportedVersion(3),
+      opening: package(json: #"{"format":"kakimo","version":3,"pages":"anything"}"#))
   }
 
   @Test func refusesWhatIsNotAKakimoDocument() {
@@ -213,12 +259,27 @@ struct DocumentFormatTests {
 
   @Test func refusesBrokenContents() {
     let layer = #"{"id":"6F1C2A4E-0B7D-4E8A-9C3F-2D5B8E1A7C40","name":"A","visible":true"#
+    let plain = #"{"style":"plain","paperColor":[1,1,1,1],"lineColor":[0,0,0,1],"spacing":10}"#
     func document(_ pages: String) -> FileWrapper {
-      package(json: #"{"format":"kakimo","version":1,"pages":\#(pages)}"#)
+      package(json: #"{"format":"kakimo","version":2,"pages":\#(pages)}"#)
     }
-    func page(width: String = "100", layers: String) -> String {
-      #"[{"width":\#(width),"height":50,"activeLayer":"6F1C2A4E-0B7D-4E8A-9C3F-2D5B8E1A7C40","layers":\#(layers)}]"#
+    func page(width: String = "100", background: String? = plain, layers: String) -> String {
+      let key = background.map { #""background":\#($0),"# } ?? ""
+      return
+        #"[{"width":\#(width),"height":50,\#(key)"activeLayer":"6F1C2A4E-0B7D-4E8A-9C3F-2D5B8E1A7C40","layers":\#(layers)}]"#
     }
+    let validLayers = "[\(layer),\"strokes\":[]}]"
+    expectCorrupted(opening: document(page(background: nil, layers: validLayers)))
+    expectCorrupted(
+      opening: document(
+        page(
+          background: plain.replacingOccurrences(of: "plain", with: "wavy"),
+          layers: validLayers)))
+    expectCorrupted(
+      opening: document(
+        page(
+          background: plain.replacingOccurrences(of: "[1,1,1,1]", with: "[1,1,1]"),
+          layers: validLayers)))
     expectCorrupted(opening: document("[]"))
     expectCorrupted(opening: document(#"[{"width":100}]"#))
     expectCorrupted(opening: document(page(layers: "[]")))
@@ -232,7 +293,7 @@ struct DocumentFormatTests {
       opening: FileWrapper(directoryWithFileWrappers: [
         "document.json": FileWrapper(
           regularFileWithContents: Data(
-            #"{"format":"kakimo","version":1,"pages":\#(page(layers: "[\(layer),\"strokes\":[]}]"))}"#
+            #"{"format":"kakimo","version":2,"pages":\#(page(layers: validLayers))}"#
               .utf8)),
         "attachments": FileWrapper(regularFileWithContents: Data()),
       ]))

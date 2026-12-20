@@ -1,6 +1,6 @@
 # Kakimo file format
 
-Format version: **1**.
+Format version: **2**.
 
 A Kakimo document is a package: a folder with the `.kakimo` extension that macOS shows as a single file. It holds the document as one JSON file and its attachments as plain files, so it can be read without Kakimo and diffs reasonably under version control.
 
@@ -40,6 +40,18 @@ UTF-8 JSON. Writers sort object keys and add no whitespace, so saving the same d
 | `height` | number | Page height, in points. Finite and positive. |
 | `layers` | array of [layers](#layer) | The layers from bottom to top. At least one; their `id`s are distinct. |
 | `activeLayer` | string (UUID) | The `id` of the layer new strokes go to. If no layer has this `id`, readers use the top layer. |
+| `background` | [background](#background) | The paper under the layers. Required from version 2; a version 1 page has none and opens on plain white paper. |
+
+### Background
+
+| Key | Type | Description |
+|---|---|---|
+| `style` | string | The pattern printed on the paper: `"plain"`, `"ruled"`, `"ruledWithMargin"` (ruled with a vertical margin line on the left), `"grid"`, `"dots"` or `"isometric"`. Any other value makes the file corrupted. |
+| `paperColor` | array of 4 numbers | The paper color: red, green, blue and alpha, each from 0 to 1. |
+| `lineColor` | array of 4 numbers | The color of the pattern's lines and dots, as `paperColor`. |
+| `spacing` | number | The distance between two lines or dots, in points. At least 2. |
+
+Readers clamp a color component outside 0 to 1 and a spacing under 2 to the nearest valid value, as the app does for any value it is given. A file written by Kakimo is unchanged by this.
 
 ### Layer
 
@@ -67,13 +79,13 @@ Each point is six consecutive numbers, all finite:
 | 4 | `tiltY`: tilt along the vertical axis, -1 leaning up, 1 leaning down, 0 upright | -1 to 1 |
 | 5 | `time`: seconds since the stroke's first point, never decreasing | 0 or more |
 
-A flat array keeps files about half the size of one object per point. Strokes store raw pen input only: their width and color come from the pen settings, which are not part of the document in version 1.
+A flat array keeps files about half the size of one object per point. Strokes store raw pen input only: their width and color come from the pen settings, which are not part of the document.
 
 Readers normalize points as live input is: pressure and tilt are clamped to their ranges, a time earlier than the previous point's takes that point's time, and a point at the same position as the previous one is merged into it, keeping its pressure and tilt. A file written by Kakimo is unchanged by this.
 
 ### Example
 
-A one-page US Letter document with one layer and a two-point stroke, indented here for reading:
+A one-page US Letter document on ruled paper, with one layer and a two-point stroke, indented here for reading:
 
 ```json
 {
@@ -81,6 +93,12 @@ A one-page US Letter document with one layer and a two-point stroke, indented he
   "pages": [
     {
       "activeLayer": "6F1C2A4E-0B7D-4E8A-9C3F-2D5B8E1A7C40",
+      "background": {
+        "lineColor": [0, 0, 0, 1],
+        "paperColor": [1, 1, 1, 1],
+        "spacing": 20,
+        "style": "ruled"
+      },
       "height": 792,
       "layers": [
         {
@@ -95,7 +113,7 @@ A one-page US Letter document with one layer and a two-point stroke, indented he
       "width": 612
     }
   ],
-  "version": 1
+  "version": 2
 }
 ```
 
@@ -104,10 +122,11 @@ A one-page US Letter document with one layer and a two-point stroke, indented he
 - A reader reads every version up to its own and refuses a file with a later `version`, reporting it as written by a newer Kakimo, rather than opening it and dropping what it does not know on the next save. It reads `format` and `version` before the rest, so a later version is reported as such even when its body no longer fits this schema.
 - Readers ignore keys they do not know.
 - Adding an element that older readers could ignore without losing data on save is still a new version, since they would drop it when saving: every change to what a document holds increases `version`, and this file describes each version's additions.
-- A reader refuses, as corrupted, a file that breaks a rule above: missing or mistyped keys, no page, a page without layers or with two layers sharing an `id`, a non-positive or non-finite page size, a `points` length that is not a multiple of 6, a non-finite number, or an `attachments` entry that is not a folder or holds a subfolder.
+- A reader refuses, as corrupted, a file that breaks a rule above: missing or mistyped keys, no page, a page without layers or with two layers sharing an `id`, a non-positive or non-finite page size, a page of version 2 or later without `background`, a background `style` this version does not know, a color without exactly four components, a `points` length that is not a multiple of 6, a non-finite number, or an `attachments` entry that is not a folder or holds a subfolder.
 
 ## History
 
 | Version | Changes |
 |---|---|
 | 1 | First version: pages with size, layers with name and visibility, active layer, strokes with pressure, tilt and time, attachments. |
+| 2 | Page `background`: pattern, paper color, line color and spacing. Version 1 pages open on plain white paper. |
