@@ -1708,6 +1708,17 @@
         }
       }
     },
+    "Move to Layer": {
+      "extractionState": "manual",
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Déplacer vers un calque"
+          }
+        }
+      }
+    },
     "Move to Layer Above": {
       "extractionState": "manual",
       "localizations": {
