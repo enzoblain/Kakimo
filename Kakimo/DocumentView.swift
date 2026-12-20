@@ -14,6 +14,8 @@ struct DocumentView: View {
   @Environment(\.undoManager) private var undoManager
   /// The selected tool.
   @State private var tool: DrawingTool = .pen
+  /// The text selected on a page, `nil` when none is.
+  @State private var textSelection: PageTextSelection?
   /// Whether the layers panel is shown.
   @State private var showsLayers = false
   /// The latest input sample, shown by the debug overlay.
@@ -33,6 +35,12 @@ struct DocumentView: View {
   /// The size zoom-to-fit measures: the current page's.
   private var pageSize: PageSize { document.pages[current].size }
 
+  /// A text selection and the page it is on.
+  private struct PageTextSelection {
+    var page: Page
+    var selection: PDFTextSelection
+  }
+
   private struct Viewport: Equatable {
     var offset: CGPoint = .zero
     var size: CGSize = .zero
@@ -49,7 +57,18 @@ struct DocumentView: View {
             // A hidden active layer shows nothing, so the eraser has nothing to touch in it.
             strokes: page.activeLayer.isVisible ? page.strokes : [],
             strokesBelow: page.visibleStrokesBelow, strokesAbove: page.visibleStrokesAbove,
+            highlights: page.highlights,
+            selection: textSelection?.page === page ? textSelection?.selection.rects ?? [] : [],
             tool: tool,
+            onSelectText: { drag in
+              guard let drag else {
+                textSelection = nil
+                return
+              }
+              if index != currentIndex { currentIndex = index }
+              textSelection = document.selectText(on: page, from: drag.0, to: drag.1)
+                .map { PageTextSelection(page: page, selection: $0) }
+            },
             onSample: { sample in
               if index != currentIndex { currentIndex = index }
               recordSample(sample)
@@ -76,9 +95,10 @@ struct DocumentView: View {
           Label("Pen", systemImage: "pencil.tip").tag(DrawingTool.pen)
           Label("Eraser", systemImage: "eraser").tag(DrawingTool.partialEraser)
           Label("Stroke Eraser", systemImage: "eraser.line.dashed").tag(DrawingTool.strokeEraser)
+          Label("Select Text", systemImage: "text.cursor").tag(DrawingTool.selectText)
         }
         .pickerStyle(.segmented)
-        .help("Choose the pen or an eraser")
+        .help("Choose the pen, an eraser or text selection")
       }
       ToolbarItem {
         Toggle("Layers", systemImage: "square.3.layers.3d", isOn: $showsLayers)
@@ -116,6 +136,8 @@ struct DocumentView: View {
       )
     )
     .focusedSceneValue(\.pageActions, pageActions)
+    .focusedSceneValue(\.textActions, textActions)
+    .onChange(of: tool) { textSelection = nil }
     .onAppear { document.undoManager = undoManager }
     .onChange(of: undoManager) { document.undoManager = undoManager }
     .background(Color(nsColor: .underPageBackgroundColor))
@@ -125,6 +147,22 @@ struct DocumentView: View {
         .padding(margin)
       }
     #endif
+  }
+
+  /// The Edit menu's commands on the selected text.
+  private var textActions: TextActions {
+    TextActions(
+      hasSelection: textSelection != nil,
+      copy: {
+        guard let selected = textSelection?.selection else { return }
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(selected.text, forType: .string)
+      },
+      highlight: {
+        guard let chosen = textSelection else { return }
+        chosen.page.add(Highlight(rects: chosen.selection.rects))
+        textSelection = nil
+      })
   }
 
   /// The Page menu's commands, acting on the current page.
@@ -198,8 +236,14 @@ struct PageView: View {
   var strokesBelow: [Stroke] = []
   /// The strokes of the visible layers above the active one.
   var strokesAbove: [Stroke] = []
+  /// The highlights over the page's text.
+  var highlights: [Highlight] = []
+  /// The areas of the selected text.
+  var selection: [CGRect] = []
   /// The selected tool.
   var tool: DrawingTool = .pen
+  /// Called as a text selection drag moves, `nil` when a click cleared the selection.
+  var onSelectText: ((CGPoint, CGPoint)?) -> Void = { _ in }
   /// Called for every input sample of the stroke being drawn.
   var onSample: (InputSample) -> Void = { _ in }
   /// Called with each finished stroke.
@@ -228,7 +272,9 @@ struct PageView: View {
           pdfPage: pdfPage,
           strokes: strokes,
           strokesBelow: strokesBelow, strokesAbove: strokesAbove,
-          tool: tool, onSample: onSample, onStroke: onStroke, onErase: onErase,
+          highlights: highlights, selection: selection,
+          tool: tool, onSelectText: onSelectText, onSample: onSample, onStroke: onStroke,
+          onErase: onErase,
           onEraseStart: onEraseStart, onEraseEnd: onEraseEnd)
       }
       .accessibilityElement(children: .ignore)
@@ -287,5 +333,24 @@ extension FocusedValues {
   var pageActions: PageActions? {
     get { self[PageActionsKey.self] }
     set { self[PageActionsKey.self] = newValue }
+  }
+}
+
+/// The text commands of the focused document window, called by the Edit menu.
+struct TextActions {
+  var hasSelection: Bool
+  var copy: () -> Void
+  var highlight: () -> Void
+}
+
+private struct TextActionsKey: FocusedValueKey {
+  typealias Value = TextActions
+}
+
+extension FocusedValues {
+  /// The focused window's text commands, `nil` when no document is focused.
+  var textActions: TextActions? {
+    get { self[TextActionsKey.self] }
+    set { self[TextActionsKey.self] = newValue }
   }
 }

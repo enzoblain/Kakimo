@@ -6,6 +6,7 @@ import SwiftUI
 struct KakimoApp: App {
   @FocusedValue(\.zoomActions) private var zoomActions
   @FocusedValue(\.pageActions) private var pageActions
+  @FocusedValue(\.textActions) private var textActions
 
   var body: some Scene {
     // SwiftUI backs each document with an `NSDocument`, which brings the Open Recent menu,
@@ -34,6 +35,14 @@ struct KakimoApp: App {
         PaperCommands(actions: pageActions)
         Divider()
         TemplateCommands(actions: pageActions)
+      }
+      CommandGroup(after: .pasteboard) {
+        Button("Copy Selected Text") { textActions?.copy() }
+          .keyboardShortcut("c", modifiers: [.command, .shift])
+          .disabled(!(textActions?.hasSelection ?? false))
+        Button("Highlight Selected Text") { textActions?.highlight() }
+          .keyboardShortcut("h", modifiers: [.command, .shift])
+          .disabled(!(textActions?.hasSelection ?? false))
       }
       CommandGroup(after: .toolbar) {
         Button("Zoom In") { zoomActions?.zoomIn() }
