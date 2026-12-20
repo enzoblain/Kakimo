@@ -136,9 +136,25 @@ struct DocumentView: View {
     var selection: PDFTextSelection
   }
 
+  /// The visible document area: the scroll view less the sidebars and the toolbar over it.
   private struct Viewport: Equatable {
+    /// How far the content is scrolled from its top leading corner, as `scrollTo(point:)`
+    /// takes it.
     var offset: CGPoint = .zero
+    /// The size of the visible area.
     var size: CGSize = .zero
+
+    init() {}
+
+    init(_ geometry: ScrollGeometry) {
+      // At rest the scroll view reports an offset of minus its insets (the open sidebars and the
+      // toolbar), while `scrollTo(point:)` counts from the content's edge.
+      offset = CGPoint(
+        x: geometry.contentOffset.x + geometry.contentInsets.leading,
+        y: geometry.contentOffset.y + geometry.contentInsets.top)
+      // The container already leaves the insets out: it is the area the pages are seen in.
+      size = geometry.containerSize
+    }
   }
 
   var body: some View {
@@ -213,6 +229,17 @@ struct DocumentView: View {
         )
         .scrollTargetLayout()
     }
+    // On the scroll view itself, so the pinch location is in the visible document area, the
+    // coordinates anchored zooming works in, whichever sidebar is open.
+    .gesture(
+      MagnifyGesture()
+        .onChanged { value in
+          let start = pinchStartZoom ?? zoom
+          pinchStartZoom = start
+          setZoom(start * value.magnification, anchor: value.startLocation)
+        }
+        .onEnded { _ in pinchStartZoom = nil }
+    )
     .safeAreaInset(edge: .leading, spacing: 0) {
       if showsThumbnails {
         HStack(spacing: 0) {
@@ -259,21 +286,10 @@ struct DocumentView: View {
       .focusedSceneValue(\.navigationActions, navigationActions)
       .scrollPosition($scrollPosition)
       .onScrollGeometryChange(for: Viewport.self) {
-        Viewport(offset: $0.contentOffset, size: $0.containerSize)
+        Viewport($0)
       } action: { _, new in
         viewport = new
       }
-      .gesture(
-        MagnifyGesture()
-          .onChanged { value in
-            let start = pinchStartZoom ?? zoom
-            pinchStartZoom = start
-            let anchor = CGPoint(
-              x: value.startLocation.x, y: value.startLocation.y)
-            setZoom(start * value.magnification, anchor: anchor)
-          }
-          .onEnded { _ in pinchStartZoom = nil }
-      )
       .focusedSceneValue(
         \.zoomActions,
         ZoomActions(
