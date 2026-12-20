@@ -82,7 +82,7 @@ Feature branch: `feature/display`.
 
 | # | Task | Depends on | Branch | Files | Done when | Status |
 |---|------|------------|--------|-------|-----------|--------|
-| 6.1 | Thumbnails sidebar with drag to reorder | 2.2, 2.5, 2.6 | `feat/display-thumbnails` | sidebar | Thumbnails update after edits; dragging reorders pages, undoably | ⬜ |
+| 6.1 | Thumbnails sidebar with drag to reorder | 2.2, 2.5, 2.6 | `feat/display-thumbnails` | sidebar | Thumbnails update after edits; dragging reorders pages, undoably | 🔄 |
 | 6.2 | Layouts: page pairs, horizontal scrolling, several columns | 2.2, 2.5, 2.6 | `feat/display-layouts` | layout | Each layout works with mixed page sizes | ⬜ |
 | 6.3 | Presentation and full screen, laser pointer in presentation | 4.4 | `feat/display-presentation` | app | Presentation shows one page, navigates with arrows and clicker keys | ⬜ |
 | 6.4 | Night mode of the document and real-scale calibration | 2.2, 2.5, 2.6 | `feat/display-night-scale` | renderer, settings | Night mode inverts the page without touching exports; 100 % shows a ruler at real size after calibration | ⬜ |
