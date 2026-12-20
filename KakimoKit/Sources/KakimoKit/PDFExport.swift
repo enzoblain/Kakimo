@@ -9,12 +9,10 @@ public enum PDFExporter {
   /// A page that shows a PDF page draws it as vector content, not as a picture, so its text
   /// stays selectable and searchable in the result. Hidden layers are left out.
   ///
-  /// - Parameters:
-  ///   - document: The document to export.
-  ///   - pen: The pen that gives the ink color and width of every stroke.
+  /// - Parameter document: The document to export.
   /// - Returns: The bytes of the PDF file, or `nil` if the PDF context cannot be created.
   @MainActor
-  public static func export(_ document: Document, pen: Pen = Pen()) -> Data? {
+  public static func export(_ document: Document) -> Data? {
     let data = NSMutableData()
     guard let consumer = CGDataConsumer(data: data) else { return nil }
     var firstBox = CGRect(x: 0, y: 0, width: 612, height: 792)
@@ -28,7 +26,7 @@ public enum PDFExporter {
       // PDF space has its origin at the bottom left; pages are drawn from the top left.
       context.translateBy(x: 0, y: box.height)
       context.scaleBy(x: 1, y: -1)
-      draw(page, pdfPage: document.pdfPage(of: page), pen: pen, in: context)
+      draw(page, pdfPage: document.pdfPage(of: page), in: context)
       context.endPDFPage()
     }
     context.closePDF()
@@ -37,7 +35,7 @@ public enum PDFExporter {
 
   /// Draws one page the way it appears on screen, without the editing overlays.
   @MainActor
-  private static func draw(_ page: Page, pdfPage: CGPDFPage?, pen: Pen, in context: CGContext) {
+  private static func draw(_ page: Page, pdfPage: CGPDFPage?, in context: CGContext) {
     if let pdfPage {
       BackgroundRenderer.draw(.plain, size: page.size, in: context)
       PDFBackground.draw(pdfPage, size: page.size, in: context)
@@ -45,6 +43,6 @@ public enum PDFExporter {
       BackgroundRenderer.draw(page.background, size: page.size, in: context)
     }
     HighlightRenderer.draw(page.highlights, in: context)
-    StrokeRenderer.draw(page.visibleStrokes, pen: pen, in: context)
+    StrokeRenderer.draw(page.visibleStrokes, in: context)
   }
 }

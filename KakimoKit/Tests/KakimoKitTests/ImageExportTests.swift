@@ -125,4 +125,24 @@ struct ImageExportTests {
     #expect(svg.contains("<image"))
     #expect(svg.contains("mix-blend-mode:multiply"))
   }
+
+  @Test func exportsDrawEachStrokeWithItsOwnPen() throws {
+    let red = Pen(color: [1, 0, 0, 0.5], width: 6, fill: 0.25)
+    let page = Page(size: PageSize(width: 400, height: 300))
+    page.add(
+      Stroke(
+        points: [
+          StrokePoint(x: 100, y: 100), StrokePoint(x: 300, y: 100, time: 0.1),
+          StrokePoint(x: 300, y: 250, time: 0.2),
+        ], pen: red, isPolyline: true))
+    page.add(Stroke(points: stroke(y: 50).points, pen: .highlighter))
+    let svg = try #require(ImageExporter.svg(of: page))
+    #expect(svg.contains("fill=\"#ff0000\" fill-opacity=\"0.25\""))
+    #expect(svg.contains("fill=\"#ff0000\" fill-opacity=\"0.5\""))
+    #expect(svg.components(separatedBy: "mix-blend-mode:multiply").count - 1 == 1)
+
+    let image = try decode(try #require(ImageExporter.png(of: page, scale: 1)))
+    let ink = pixel(image, x: 200, y: 100)
+    #expect(ink[0] > 200 && ink[1] < 200 && ink[2] < 200)
+  }
 }

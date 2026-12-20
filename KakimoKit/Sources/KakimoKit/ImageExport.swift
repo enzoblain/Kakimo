@@ -20,12 +20,11 @@ public enum ImageExporter {
   ///   - pdfPage: The PDF page behind it, if any (see ``Document/pdfPage(of:)``).
   ///   - scope: The whole page, or one layer.
   ///   - scale: Pixels per point.
-  ///   - pen: The pen that gives the ink color and width of every stroke.
   /// - Returns: The PNG bytes, or `nil` if the layer does not exist or the image cannot be made.
   @MainActor
   public static func png(
     of page: Page, pdfPage: CGPDFPage? = nil, scope: ImageExportScope = .page,
-    scale: Double = 2, pen: Pen = Pen()
+    scale: Double = 2
   ) -> Data? {
     guard let layers = layers(of: page, scope: scope) else { return nil }
     let width = Int((page.size.width * scale).rounded(.up))
@@ -44,7 +43,7 @@ public enum ImageExporter {
       HighlightRenderer.draw(page.highlights, in: context)
     }
     for layer in layers {
-      StrokeRenderer.draw(layer.strokes, pen: pen, in: context)
+      StrokeRenderer.draw(layer.strokes, in: context)
     }
     guard let image = context.makeImage() else { return nil }
     return encodePNG(image)
@@ -52,20 +51,20 @@ public enum ImageExporter {
 
   /// Writes a page as an SVG document.
   ///
-  /// Strokes are `<path>` elements, one filled outline each, grouped in one `<g>` per layer, so
-  /// the result stays sharp at any size and editable in a vector editor. The paper and a PDF
-  /// page behind the strokes are embedded as one picture, since SVG has no equivalent of
-  /// ruled and grid papers.
+  /// Strokes are `<path>` elements in their own pen's color, one filled outline each (after a
+  /// second one for a pen's fill), grouped in one `<g>` per layer, so the result stays sharp at
+  /// any size and editable in a vector editor; highlighter strokes multiply as on screen. The
+  /// paper and a PDF page behind the strokes are embedded as one picture, since SVG has no
+  /// equivalent of ruled and grid papers.
   ///
   /// - Parameters:
   ///   - page: The page to export.
   ///   - pdfPage: The PDF page behind it, if any (see ``Document/pdfPage(of:)``).
   ///   - scope: The whole page, or one layer.
-  ///   - pen: The pen that gives the ink color and width of every stroke.
   /// - Returns: The SVG text, or `nil` if the layer does not exist.
   @MainActor
   public static func svg(
-    of page: Page, pdfPage: CGPDFPage? = nil, scope: ImageExportScope = .page, pen: Pen = Pen()
+    of page: Page, pdfPage: CGPDFPage? = nil, scope: ImageExportScope = .page
   ) -> String? {
     guard let layers = layers(of: page, scope: scope) else { return nil }
     let w = number(page.size.width)
@@ -100,10 +99,18 @@ public enum ImageExporter {
     for layer in layers {
       out += "<g id=\"layer-\(layer.id.uuidString)\" data-name=\"\(escape(layer.name))\">\n"
       for stroke in layer.strokes {
+        let pen = stroke.pen
         guard let path = StrokeRenderer.outlinePath(of: stroke, pen: pen) else { continue }
-        let c = pen.color
+        let c = pen.renderedColor
+        let blend = pen.kind == .highlighter ? #" style="mix-blend-mode:multiply""# : ""
+        if let area = StrokeRenderer.fillAreaPath(of: stroke, pen: pen) {
+          out += """
+            <path d="\(pathData(area))" fill="\(hex(c))" fill-opacity="\(number(pen.fill))"\(blend)/>
+
+            """
+        }
         out += """
-          <path d="\(pathData(path))" fill="\(hex(c))" fill-opacity="\(number(c[3]))"/>
+          <path d="\(pathData(path))" fill="\(hex(c))" fill-opacity="\(number(c[3]))"\(blend)/>
 
           """
       }
