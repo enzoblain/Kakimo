@@ -2,7 +2,7 @@
 
 > A native Mac app to handwrite and annotate PDFs with a stylus, with the full toolset of Xournal++ and a modern macOS interface.
 
-**Status: early development.** The drawing engine (milestone M1), the document model (M2) and PDF annotation (M3) are done: documents have pages, layers, paper backgrounds and templates, save as `.kakimo` packages with autosave, versions and crash recovery, and annotate PDFs with outline, links, search, text selection, highlights, and PDF, PNG and SVG export. From M4, stroke styles, shapes, geometry tools, selection with transforms and the vertical space tool work too, from M5 text boxes, images, links and LaTeX formulas, from M6 the thumbnails sidebar, page layouts, presentation, night mode and real-scale calibration, and from M7 input settings (stylus and mouse button mapping, palm rejection), customizable toolbars, editable keyboard shortcuts and JavaScript plugins; see the [roadmap](docs/roadmap.md).
+**Status: early development.** Milestones M1 to M7 are done: the drawing engine (M1), the document model (M2) and PDF annotation (M3): documents have pages, layers, paper backgrounds and templates, save as `.kakimo` packages with autosave, versions and crash recovery, and annotate PDFs with outline, links, search, text selection, highlights, and PDF, PNG and SVG export; stroke styles, shapes, geometry tools, selection with transforms and the vertical space tool (M4); text boxes, images, links and LaTeX formulas (M5); the thumbnails sidebar, page layouts, presentation, night mode and real-scale calibration (M6); input settings (stylus and mouse button mapping, palm rejection), customizable toolbars, editable keyboard shortcuts, JavaScript plugins and French (M7). From M8, the bundled `kakimo` command-line tool exports documents to PDF; signed and notarized releases come next. See the [roadmap](docs/roadmap.md).
 
 ## Why
 
@@ -33,6 +33,7 @@ What works now:
 - **LaTeX formulas**: the Formula tool (toolbar) opens a sheet where you type LaTeX; the preview follows your typing, with the installed `pdflatex` or `tectonic` or, without TeX, a built-in renderer for common math. Click the page to place a formula, click one again to edit or delete it. Each formula keeps its source and a cached PDF in the `.kakimo` package, so documents open, print and export to PDF and PNG on a Mac without TeX (SVG export leaves formulas out for now).
 - **Links**: a text box takes a link in the Style popover, and a selected picture through Edit > Link… (⌘K); ⌘-click (or the Hand tool) opens it. Links are saved with the page and become clickable links in File > Export as PDF.
 - **PDF**: File > Open on a PDF makes a document with one page per PDF page, drawn as the paper under your ink; the PDF is stored inside the `.kakimo` package, and long PDFs scroll without building every page. The toolbar's Outline and Search button shows the PDF's outline, and Find in PDF (⌘F) searches its text and highlights every match; both jump to the page. Links in the PDF are followed with the Hand tool or a ⌘-click, and Go > Back (⌘[) returns to the page you jumped from. The Select Text tool picks PDF text to copy (⇧⌘C) or highlight (⇧⌘H); highlights are saved with the page. File > Export as PDF flattens the annotations into a PDF, and Export as PNG or SVG writes one image per page, or one per layer: SVG strokes are vector paths.
+- **Command line**: the app bundle carries a `kakimo` tool at `Kakimo.app/Contents/Helpers/kakimo`; `kakimo export doc.kakimo --pdf out.pdf` writes a document as a flattened PDF without opening the app, with the same pages as File > Export as PDF (PDF pages, highlights, strokes and shapes, text boxes, pictures, formulas and links; hidden layers are left out). `kakimo --help` lists the options; the tool exits with 0 on success, 1 if the document cannot be read or the PDF cannot be written, and 2 on a usage error.
 - **Layouts**: the View menu's Page Layout arranges pages in a single column, in pairs, in one horizontally scrolling row, or in 2 to 6 columns; pages of different sizes line up on their top edge.
 - **Presentation**: View > Start Presentation (⌥⌘P) shows the current page alone, fitted to the window and in full screen, with the laser pointer following the pointer. The arrow keys, Page Up and Page Down, Space, Return, Home and End (so a clicker) change page; Esc ends the presentation and gives back the tool you had. The input settings still apply: palm rejection, and the stylus and mouse buttons keep their assigned tools.
 - **Night mode and real scale**: View > Night Mode (⌥⌘N) inverts the pages on screen only; exports are never inverted. In Settings > Display, match the calibration bar to a ruler, and Actual Size then shows pages at their printed size with a centimetre ruler.
@@ -44,7 +45,7 @@ What works now:
 
 - **Localization**: the app, its menus, dialogs, undo names and error messages are available in English and French, following the system language. The translations live in one String Catalog, `Kakimo/Localizable.xcstrings`; the packages look their sentences up in it at run time.
 
-Planned (see the [roadmap](docs/roadmap.md)): signed and notarized releases.
+Planned (see the [roadmap](docs/roadmap.md)): signed and notarized releases, built by CI once the signing credentials are set up.
 
 ## Install
 
@@ -58,7 +59,8 @@ Not released yet. Kakimo will require macOS 26 or later and ship as a signed and
 - **Input**: `InputSettings` (`KakimoKit`) holds palm rejection and the button-to-tool assignments, which the app saves in the user defaults and edits in the Settings window; the page's AppKit view turns `NSEvent`s from a tablet pen, a mouse or a Force Touch trackpad into `KakimoKit` strokes, whose points keep position, pressure, tilt and time; debug builds show the latest sample in an overlay.
 - **Plugins** (`KakimoKit`): `PluginHost` loads plugin folders (a `plugin.json` manifest and a script), runs each script in its own JavaScriptCore context with a `kakimo` object as its only API, and runs the commands they register against a document; see [`docs/plugins.md`](docs/plugins.md).
 - **Rendering** (Core Graphics): `BackgroundRenderer` draws each page's paper at any zoom, keeping lines at least one device pixel wide; `StrokeRenderer` draws the strokes over it as one filled outline per stroke, smoothed with a Catmull-Rom spline and widened by pressure, while drawing and after.
-- **PDF**: PDFKit for rendering, outline, links, search and text selection; annotations live in Kakimo's layers and are flattened on export.
+- **PDF**: PDFKit for rendering, outline, links, search and text selection; annotations live in Kakimo's layers and are flattened on export by `PDFExporter` (`KakimoKit`).
+- **Command line** (`KakimoCLI/`): a tool target linked to `KakimoKit`, embedded by the app's Embed Command Line Tool phase in `Contents/Helpers` (not `Contents/MacOS`, where `kakimo` would collide with the app's `Kakimo` executable on a case-insensitive volume). Its `main.swift` only calls `CommandLineTool` (`KakimoKit`), which reads the package like the app does and exports it with the same `PDFExporter`.
 - **File format**: an open, documented package format: a `.kakimo` folder holding the document as JSON and its attachments as plain files, specified in [`docs/file-format.md`](docs/file-format.md).
 
 ## Development
@@ -85,6 +87,7 @@ Formatting follows [`.swift-format`](.swift-format); `swift format --recursive -
 ```
 Kakimo.xcodeproj/   Xcode project of the app (the Kakimo scheme is shared)
 Kakimo/             app sources: SwiftUI, with AppKit where needed
+KakimoCLI/          the `kakimo` command-line tool, embedded in the app bundle
 KakimoTests/        app tests, hosted in the running app (documents through NSDocument)
 KakimoKit/          Swift package: document model and drawing engine, no UI code
   Sources/KakimoKit/

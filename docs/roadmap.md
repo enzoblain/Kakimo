@@ -12,13 +12,13 @@ Before each task, study how Xournal++ does it (see `CLAUDE.md`). Status: ⬜ to 
 | # | Milestone | Done when | Status |
 |---|-----------|-----------|--------|
 | M1 | Drawing engine prototype | One page can be written on with a pressure-sensitive pen, erased, undone and zoomed, in the launched app | ✅ |
-| M2 | Document model | Multi-page documents with backgrounds and layers save, reopen, autosave and recover after a crash | ⬜ |
-| M3 | PDF | A PDF opens, gets annotated, and exports to PDF, PNG and SVG; its outline, links, search and text selection work | ⬜ |
-| M4 | Selection, shapes and geometry | Strokes can be selected and transformed; shapes, stroke styles, set square, compass and grid snapping work | ⬜ |
-| M5 | Text, images and LaTeX | Text boxes, images, links, screenshots and LaTeX formulas can be placed, edited and exported | ⬜ |
-| M6 | Display | Thumbnails, page layouts, presentation, full screen, night mode and real-scale calibration work | ⬜ |
-| M7 | Customization and input | Toolbars, toolbox and shortcuts are customizable, plugins run, the app is in English and French, stylus and mouse buttons are mappable | ⬜ |
-| M8 | Command line and distribution | A signed, notarized release is built by CI and the bundled CLI exports documents | ⬜ |
+| M2 | Document model | Multi-page documents with backgrounds and layers save, reopen, autosave and recover after a crash | ✅ |
+| M3 | PDF | A PDF opens, gets annotated, and exports to PDF, PNG and SVG; its outline, links, search and text selection work | ✅ |
+| M4 | Selection, shapes and geometry | Strokes can be selected and transformed; shapes, stroke styles, set square, compass and grid snapping work | ✅ |
+| M5 | Text, images and LaTeX | Text boxes, images, links, screenshots and LaTeX formulas can be placed, edited and exported | ✅ |
+| M6 | Display | Thumbnails, page layouts, presentation, full screen, night mode and real-scale calibration work | ✅ |
+| M7 | Customization and input | Toolbars, toolbox and shortcuts are customizable, plugins run, the app is in English and French, stylus and mouse buttons are mappable | ✅ |
+| M8 | Command line and distribution | A signed, notarized release is built by CI and the bundled CLI exports documents | 🔄 (8.1 on `main`; 8.2 waits for the signing secrets) |
 
 ## M1 — Drawing engine prototype
 Feature branch: `feature/drawing-engine`.
@@ -105,7 +105,7 @@ Feature branch: `feature/distribution`.
 
 | # | Task | Depends on | Branch | Files | Done when | Status |
 |---|------|------------|--------|-------|-----------|--------|
-| 8.1 | Bundled command-line tool for export | 3.2, 3.3, 3.4, 3.5 | `feat/distribution-cli` | CLI target | `kakimo export doc.kakimo --pdf out.pdf` works from the app bundle | ⬜ |
+| 8.1 | Bundled command-line tool for export | 3.2, 3.3, 3.4, 3.5 | `feat/distribution-cli` | CLI target | `kakimo export doc.kakimo --pdf out.pdf` works from the app bundle | ✅ |
 | 8.2 | Signing, notarization and release workflow in CI (hard) | 8.1 | `ci/distribution-release` | release workflow, `.env.example`, `docs/release.md` | A tag builds a notarized DMG attached to a GitHub release; `spctl -a -v` accepts the app | ⬜ |
 
 ## Later
