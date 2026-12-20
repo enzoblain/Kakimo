@@ -23,6 +23,7 @@ public final class Document {
     didSet {
       pdfDocuments = [:]
       textDocuments = [:]
+      decodedImages = [:]
     }
   }
 
@@ -32,6 +33,10 @@ public final class Document {
 
   /// The attached PDFs opened for text selection, by attachment name.
   @ObservationIgnored private var textDocuments: [String: PDFDocument] = [:]
+
+  /// The attached pictures decoded so far, by attachment name: a page draws them on every
+  /// repaint, and decoding a photo takes far longer than a frame.
+  @ObservationIgnored private var decodedImages: [String: CGImage] = [:]
 
   /// Where edits are recorded. Setting it also hands it to every page, so strokes and page
   /// operations share one undo history.
@@ -92,7 +97,7 @@ public final class Document {
       size: source.size, background: source.background, layers: source.layers,
       activeLayerID: source.activeLayerID, pdf: source.pdf, highlights: source.highlights,
       textBoxes: source.textBoxes,
-      undoManager: undoManager)
+      images: source.images, undoManager: undoManager)
     var new = pages
     new.insert(copy, at: index + 1)
     replace(with: new, actionName: "Duplicate Page")
@@ -147,6 +152,52 @@ extension Document {
   /// - Throws: ``DocumentFormatError/notAPDF`` if the data is not a readable PDF.
   public convenience init(pdf: Data, undoManager: UndoManager? = nil) throws {
     self.init(contents: try DocumentContents(pdf: pdf), undoManager: undoManager)
+  }
+
+  /// The decoded picture of an attachment, at its full resolution.
+  ///
+  /// - Parameter name: The attachment's file name.
+  /// - Returns: The image, or `nil` if the attachment is missing or not a picture. It is decoded
+  ///   once and kept until the attachments change.
+  public func image(named name: String) -> CGImage? {
+    if let cached = decodedImages[name] { return cached }
+    guard let data = attachments[name], let image = ImageRenderer.decode(data) else { return nil }
+    decodedImages[name] = image
+    return image
+  }
+
+  /// Stores a picture in the package and places it on a page, as one undo step.
+  ///
+  /// The bytes are kept as they are, so the picture exports at its original resolution. The
+  /// picture is shown at its pixel size at 72 dpi, shrunk to fit inside the page with a margin,
+  /// and centered on `center`, kept inside the page.
+  ///
+  /// - Parameters:
+  ///   - data: The bytes of the picture, in any format ImageIO reads.
+  ///   - page: A page of this document.
+  ///   - center: Where the picture's center goes, in page coordinates; the page's center by
+  ///     default.
+  /// - Returns: The placed picture, or `nil` if the data is not a picture.
+  @discardableResult
+  public func insertImage(data: Data, on page: Page, centeredAt center: CGPoint? = nil)
+    -> PageImage?
+  {
+    guard let picture = ImageRenderer.decode(data), picture.width > 0, picture.height > 0
+    else { return nil }
+    var size = CGSize(width: picture.width, height: picture.height)
+    let room = CGSize(width: page.size.width * 0.8, height: page.size.height * 0.8)
+    let fit = min(1, room.width / size.width, room.height / size.height)
+    size = CGSize(width: size.width * fit, height: size.height * fit)
+    let target = center ?? CGPoint(x: page.size.width / 2, y: page.size.height / 2)
+    let origin = CGPoint(
+      x: min(max(target.x - size.width / 2, 0), max(page.size.width - size.width, 0)),
+      y: min(max(target.y - size.height / 2, 0), max(page.size.height - size.height, 0)))
+    let name = "image-\(UUID().uuidString.lowercased()).\(ImageRenderer.fileExtension(of: data))"
+    attachments[name] = data
+    decodedImages[name] = picture
+    let placed = PageImage(attachment: name, rect: CGRect(origin: origin, size: size))
+    page.add(placed)
+    return placed
   }
 
   /// The PDF page a page shows as its paper.

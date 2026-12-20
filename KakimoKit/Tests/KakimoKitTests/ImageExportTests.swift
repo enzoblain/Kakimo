@@ -47,7 +47,8 @@ struct ImageExportTests {
 
   @Test func pngHasThePageSizeTimesTheScale() throws {
     let page = Page()
-    let image = try decode(try #require(ImageExporter.png(of: page, scale: 1)))
+    let image = try decode(
+      try #require(ImageExporter.png(of: page, scale: 1, images: { _ in nil })))
     #expect(image.width == Int(page.size.width.rounded(.up)))
     #expect(image.height == Int(page.size.height.rounded(.up)))
   }
@@ -55,7 +56,8 @@ struct ImageExportTests {
   @Test func pagePNGHasWhitePaperAndBlackInk() throws {
     let page = Page()
     page.add(stroke())
-    let image = try decode(try #require(ImageExporter.png(of: page, scale: 1)))
+    let image = try decode(
+      try #require(ImageExporter.png(of: page, scale: 1, images: { _ in nil })))
     #expect(pixel(image, x: 10, y: 10) == [255, 255, 255, 255])
     #expect(inkNear(image, x: 150, y: 100).red < 80)
     #expect(pixel(image, x: 150, y: 300) == [255, 255, 255, 255])
@@ -68,7 +70,8 @@ struct ImageExportTests {
     page.add(stroke(y: 300))
     let first = try #require(page.layers.first)
     let image = try decode(
-      try #require(ImageExporter.png(of: page, scope: .layer(first.id), scale: 1)))
+      try #require(
+        ImageExporter.png(of: page, scope: .layer(first.id), scale: 1, images: { _ in nil })))
     #expect(pixel(image, x: 10, y: 10)[3] == 0)
     #expect(inkNear(image, x: 150, y: 100).alpha > 150)
     #expect(inkNear(image, x: 150, y: 300).alpha == 0)
@@ -80,13 +83,14 @@ struct ImageExportTests {
     page.add(stroke())
     let id = try #require(page.layers.first?.id)
     #expect(page.setLayerVisible(false, for: id))
-    let image = try decode(try #require(ImageExporter.png(of: page, scale: 1)))
+    let image = try decode(
+      try #require(ImageExporter.png(of: page, scale: 1, images: { _ in nil })))
     #expect(inkNear(image, x: 150, y: 100).red == 255)
   }
 
   @Test func missingLayerExportsNothing() {
     let page = Page()
-    #expect(ImageExporter.png(of: page, scope: .layer(UUID())) == nil)
+    #expect(ImageExporter.png(of: page, scope: .layer(UUID()), images: { _ in nil }) == nil)
     #expect(ImageExporter.svg(of: page, scope: .layer(UUID())) == nil)
   }
 
@@ -141,7 +145,8 @@ struct ImageExportTests {
     #expect(svg.contains("fill=\"#ff0000\" fill-opacity=\"0.5\""))
     #expect(svg.components(separatedBy: "mix-blend-mode:multiply").count - 1 == 1)
 
-    let image = try decode(try #require(ImageExporter.png(of: page, scale: 1)))
+    let image = try decode(
+      try #require(ImageExporter.png(of: page, scale: 1, images: { _ in nil })))
     let ink = pixel(image, x: 200, y: 100)
     #expect(ink[0] > 200 && ink[1] < 200 && ink[2] < 200)
   }

@@ -44,6 +44,7 @@ UTF-8 JSON. Writers sort object keys and add no whitespace, so saving the same d
 | `pdf` | [PDF page](#pdf-page) | Optional, from version 3. The page of an attached PDF drawn as the paper, under the layers. |
 | `highlights` | array of [highlights](#highlight) | Optional, from version 4. Highlights over the page's text, drawn over the paper and under the layers. |
 | `texts` | array of [text boxes](#text-box) | Optional, from version 6. Text boxes, drawn over all layers in array order. |
+| `images` | array of [images](#image) | Optional, from version 6. Pictures on the page, bottom first, drawn over the paper and the highlights and under the layers. |
 
 ### PDF page
 
@@ -53,6 +54,16 @@ UTF-8 JSON. Writers sort object keys and add no whitespace, so saving the same d
 | `page` | integer | The page's position in that PDF, starting at 0. Not negative. |
 
 A page with a `pdf` is drawn on white paper, then the PDF page fitted into the page area, then the strokes; its `background` pattern is not drawn. A reader that finds the attachment missing or the page out of range draws the page on its `background` alone and keeps the reference, so no data is lost on save. `width` and `height` stay what the writer chose, normally the PDF page's crop box, turned by its rotation.
+
+### Image
+
+| Key | Type | Description |
+|---|---|---|
+| `id` | string | A UUID. |
+| `attachment` | string | The file name of the picture in `attachments/`, kept byte for byte as inserted (PNG, JPEG, HEIC...). A valid attachment name. |
+| `rect` | array of 4 numbers | x, y, width, height in page points, origin at the top left. Finite, with a positive width and height. |
+
+The picture is stretched over `rect`. A reader that finds the attachment missing or unreadable skips the image and keeps the reference, so no data is lost on save.
 
 ### Highlight
 
@@ -216,7 +227,7 @@ A page annotating the first page of an attached `lecture.pdf`, with one highligh
 - A reader reads every version up to its own and refuses a file with a later `version`, reporting it as written by a newer Kakimo, rather than opening it and dropping what it does not know on the next save. It reads `format` and `version` before the rest, so a later version is reported as such even when its body no longer fits this schema.
 - Readers ignore keys they do not know.
 - Adding an element that older readers could ignore without losing data on save is still a new version, since they would drop it when saving: every change to what a document holds increases `version`, and this file describes each version's additions.
-- A reader refuses, as corrupted, a file that breaks a rule above: missing or mistyped keys, no page, a page without layers or with two layers sharing an `id`, a non-positive or non-finite page size, a page of version 2 or later without `background`, a `pdf` with a negative `page` or an invalid `attachment` name, a highlight rectangle without four numbers, a stroke of version 5 or later without `pen` or `polyline`, a background `style`, pen `kind` or `dash` this version does not know, a color without exactly four components, a `points` length that is not a multiple of 6, a non-finite number, or an `attachments` entry that is not a folder or holds a subfolder.
+- A reader refuses, as corrupted, a file that breaks a rule above: missing or mistyped keys, no page, a page without layers or with two layers sharing an `id`, a non-positive or non-finite page size, a page of version 2 or later without `background`, a `pdf` with a negative `page` or an invalid `attachment` name, a highlight rectangle without four numbers, an `image` with an invalid `attachment` name or a rectangle that is not four finite numbers with a positive size, a stroke of version 5 or later without `pen` or `polyline`, a background `style`, pen `kind` or `dash` this version does not know, a color without exactly four components, a `points` length that is not a multiple of 6, a non-finite number, or an `attachments` entry that is not a folder or holds a subfolder.
 
 ## History
 
@@ -228,3 +239,4 @@ A page annotating the first page of an attached `lecture.pdf`, with one highligh
 | 4 | Page `highlights`: highlights over the page's text. Older pages have none. |
 | 5 | Stroke `pen` (kind, color and opacity, width, pressure share, dash, fill) and `polyline`. Strokes of earlier versions open with the standard pen, as freehand. |
 | 6 | Page `texts`: text boxes. Older pages have none. |
+| 6 | Page `images`: pictures stored as attachments and placed on the page. |

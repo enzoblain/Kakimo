@@ -13,6 +13,8 @@ struct DocumentView: View {
   let document: KakimoKit.Document
   /// The page the page commands act on: the last one drawn on or added.
   @State private var currentIndex = 0
+  /// The selected picture and the page it is on; selecting strokes or another page clears it.
+  @State private var selectedImage: (page: Page, id: PageImage.ID)?
   /// The window's undo manager, which the Edit menu's Undo and Redo drive.
   @Environment(\.undoManager) private var undoManager
   /// The selected tool.
@@ -237,6 +239,7 @@ struct DocumentView: View {
     .focusedSceneValue(\.selectionActions, selectionActions)
     .focusedSceneValue(\.textActions, textActions)
     .focusedSceneValue(\.exportActions, exportActions)
+    .focusedSceneValue(\.imageActions, imageActions)
     .onChange(of: tool) { textSelection = nil }
     .onAppear { document.undoManager = undoManager }
     .onChange(of: undoManager) { document.undoManager = undoManager }
@@ -256,8 +259,41 @@ struct DocumentView: View {
 
   /// Pastes the strokes on the system clipboard onto the page, a little off the original.
   private func paste(into page: Page) {
-    guard let clipboard = StrokePasteboard.read() else { return }
-    page.paste(clipboard, dx: Self.pasteOffset, dy: Self.pasteOffset)
+    if let clipboard = StrokePasteboard.read() {
+      page.paste(clipboard, dx: Self.pasteOffset, dy: Self.pasteOffset)
+    } else if let data = ImageSource.image(on: .general) {
+      place(data, on: page)
+    }
+  }
+
+  /// Puts a picture on a page and selects it, so it can be resized right away.
+  ///
+  /// - Parameters:
+  ///   - data: The bytes of the picture.
+  ///   - page: The page to put it on.
+  ///   - center: Where its center goes, in page coordinates; the page's center by default.
+  private func place(_ data: Data, on page: Page, centeredAt center: CGPoint? = nil) {
+    guard let placed = document.insertImage(data: data, on: page, centeredAt: center) else {
+      NSSound.beep()
+      return
+    }
+    page.clearSelection()
+    selectedImage = (page, placed.id)
+  }
+
+  /// The File menu's image commands, acting on the current page.
+  private var imageActions: ImageActions {
+    ImageActions(
+      insert: {
+        guard let data = ImageSource.chooseFile() else { return }
+        place(data, on: document.pages[current])
+      },
+      screenshot: {
+        let page = document.pages[current]
+        ImageSource.captureArea { data in
+          if let data { place(data, on: page) }
+        }
+      })
   }
 
   /// The Edit and Arrange menus' commands, acting on the current page's selection.
@@ -341,6 +377,15 @@ struct DocumentView: View {
       textBoxes: page.textBoxes, textStyle: textStyle,
       onTextCommit: { page.commitText($0, replacing: $1) },
       onTextPreview: { page.previewTextBox($0) },
+      images: page.images, imageSource: document.image(named:),
+      selectedImage: selectedImage?.page === page ? selectedImage?.id : nil,
+      onSelectImage: { id in selectedImage = id.map { (page, $0) } },
+      onChangeImage: { page.setImageRect($1, for: $0) },
+      onDeleteImage: {
+        page.removeImage($0)
+        selectedImage = nil
+      },
+      onDropImage: { place($0, on: page, centeredAt: $1) },
       textSelection: textSelection?.page === page ? textSelection?.selection.rects ?? [] : [],
       onSelectText: { drag in
         guard let drag else {
@@ -503,6 +548,20 @@ struct PageView: View {
   var onTextCommit: (TextBox, TextBox?) -> Void = { _, _ in }
   /// Called as the text is typed.
   var onTextPreview: (TextBox) -> Void = { _ in }
+  /// The pictures on the page.
+  var images: [PageImage] = []
+  /// Finds the decoded picture of an attachment name.
+  var imageSource: (String) -> CGImage? = { _ in nil }
+  /// The selected picture.
+  var selectedImage: PageImage.ID?
+  /// Called with the picture a press selected, `nil` when it cleared the selection.
+  var onSelectImage: (PageImage.ID?) -> Void = { _ in }
+  /// Called with a picture and the rectangle a drag moved or resized it to.
+  var onChangeImage: (PageImage.ID, CGRect) -> Void = { _, _ in }
+  /// Called when the Delete key removes the selected picture.
+  var onDeleteImage: (PageImage.ID) -> Void = { _ in }
+  /// Called with the bytes of a picture dropped on the page and the drop position.
+  var onDropImage: (Data, CGPoint) -> Void = { _, _ in }
   /// The areas of the selected text.
   var textSelection: [CGRect] = []
   /// Called as a text selection drag moves, `nil` when a click cleared the selection.
@@ -553,7 +612,9 @@ struct PageView: View {
           onLink: onLink, onSample: onSample, onStroke: onStroke, onErase: onErase,
           onEraseStart: onEraseStart, onEraseEnd: onEraseEnd, onSelect: onSelect,
           onInsertSpace: onInsertSpace, onTransform: onTransform, onCopy: onCopy,
-          onPaste: onPaste)
+          onPaste: onPaste, images: images, imageSource: imageSource,
+          selectedImage: selectedImage, onSelectImage: onSelectImage,
+          onChangeImage: onChangeImage, onDeleteImage: onDeleteImage, onDropImage: onDropImage)
       }
       .accessibilityElement(children: .ignore)
       .accessibilityLabel("Page")

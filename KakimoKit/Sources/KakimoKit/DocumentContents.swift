@@ -24,6 +24,8 @@ public struct DocumentContents: Hashable, Sendable {
     public var highlights: [Highlight]
     /// The text boxes on the page.
     public var textBoxes: [TextBox]
+    /// The pictures on the page.
+    public var images: [PageImage]
 
     /// Creates a page's contents, with the same rules as ``Page``.
     ///
@@ -35,14 +37,16 @@ public struct DocumentContents: Hashable, Sendable {
     ///   - pdf: The PDF page shown as the paper, if any.
     ///   - highlights: The highlights over the page's text.
     ///   - textBoxes: The text boxes on the page.
+    ///   - images: The pictures on the page.
     public init(
       size: PageSize = .a4, background: PageBackground = .plain, layers: [Layer] = [],
       activeLayerID: Layer.ID? = nil, pdf: PDFPageReference? = nil,
-      highlights: [Highlight] = [], textBoxes: [TextBox] = []
+      highlights: [Highlight] = [], textBoxes: [TextBox] = [], images: [PageImage] = []
     ) {
       self.pdf = pdf
       self.highlights = highlights
       self.textBoxes = textBoxes
+      self.images = images
       let layers = layers.isEmpty ? [Layer()] : layers
       self.size = size
       self.background = background
@@ -77,7 +81,7 @@ public struct DocumentContents: Hashable, Sendable {
         PageContents(
           size: page.size, background: page.background, layers: page.layers,
           activeLayerID: page.activeLayerID, pdf: page.pdf, highlights: page.highlights,
-          textBoxes: page.textBoxes)
+          textBoxes: page.textBoxes, images: page.images)
       },
       attachments: document.attachments)
   }
@@ -95,7 +99,7 @@ extension Document {
         Page(
           size: page.size, background: page.background, layers: page.layers,
           activeLayerID: page.activeLayerID, pdf: page.pdf, highlights: page.highlights,
-          textBoxes: page.textBoxes)
+          textBoxes: page.textBoxes, images: page.images)
       },
       attachments: contents.attachments, undoManager: undoManager)
   }
