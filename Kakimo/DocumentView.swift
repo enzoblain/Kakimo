@@ -29,10 +29,12 @@ struct DocumentView: View {
   @State private var textStyle = TextBox(x: 0, y: 0)
   /// Changes when editing starts on a box, so the style popover shows that box's values.
   @State private var styleVersion = 0
-  /// Whether shape endpoints snap to the grid.
-  @State private var snapsToGrid = false
-  /// Whether shape directions and the set square snap to 15° steps.
-  @State private var snapsAngles = false
+  /// Whether shape endpoints snap to the grid; saved, as in Xournal++.
+  @AppStorage(SnappingDefaults.snapsToGridKey) private var snapsToGrid = false
+  /// Whether shape directions and the set square snap to 15° steps; saved.
+  @AppStorage(SnappingDefaults.snapsAnglesKey) private var snapsAngles = false
+  /// Whether the set square is laid on the current page, over the selected tool.
+  @State private var showsSetSquare = false
   /// Whether the style popover is open.
   @State private var showsStyle = false
   /// The text selected on a page, `nil` when none is.
@@ -314,7 +316,9 @@ struct DocumentView: View {
       .focusedSceneValue(\.layoutActions, LayoutActions(layout: layout, setLayout: { layout = $0 }))
       .focusedSceneValue(\.selectionActions, selectionActions)
       .focusedSceneValue(
-        \.toolActions, ToolActions(tool: $tool, resetToDefault: resetToDefaultTool)
+        \.toolActions,
+        ToolActions(
+          tool: $tool, showsSetSquare: $showsSetSquare, resetToDefault: resetToDefaultTool)
       )
       .focusedSceneValue(\.textActions, textActions)
       .focusedSceneValue(\.exportActions, exportActions)
@@ -457,8 +461,16 @@ struct DocumentView: View {
   }
 
   /// A toolbar button that selects one tool, shown pressed while it is the selected tool.
+  /// Whether a tool is selected, for its toggle; the set square's toggle shows and hides the
+  /// set square over the selected tool instead.
+  private func toolBinding(_ item: DrawingTool) -> Binding<Bool> {
+    item == .setSquare
+      ? $showsSetSquare
+      : Binding(get: { tool == item }, set: { if $0 { tool = item } })
+  }
+
   private func toolToggle(_ item: DrawingTool) -> some View {
-    Toggle(isOn: Binding(get: { tool == item }, set: { if $0 { tool = item } })) {
+    Toggle(isOn: toolBinding(item)) {
       Label(item.title, systemImage: item.systemImage)
     }
     .toggleStyle(.button)
@@ -476,7 +488,7 @@ struct DocumentView: View {
     let active = tools.first { $0 == tool }
     return Menu {
       ForEach(tools, id: \.self) { item in
-        Toggle(isOn: Binding(get: { tool == item }, set: { if $0 { tool = item } })) {
+        Toggle(isOn: toolBinding(item)) {
           Label(item.title, systemImage: item.systemImage)
         }
         .help(item.help)
@@ -774,7 +786,7 @@ struct DocumentView: View {
           applyQuickColor(ColorPalette.swatches[index].color)
         }
       },
-      snapsToGrid: snapsToGrid, snapsAngles: snapsAngles,
+      snapsToGrid: snapsToGrid, snapsAngles: snapsAngles, showsSetSquare: showsSetSquare,
       // Any press makes this the current page, whatever the tool, so the page and layer
       // commands act on the page last worked on.
       onPress: { if index != currentIndex { currentIndex = index } },
@@ -806,7 +818,8 @@ struct DocumentView: View {
           .map { PageTextSelection(page: page, selection: $0) }
       },
       onSample: recordSample,
-      onStroke: { page.add($0) }, onEraseStart: { page.beginErasure() },
+      onStroke: { page.add($0) }, onReplaceStrokes: { page.add($1, replacing: $0) },
+      onEraseStart: { page.beginErasure() },
       onErase: { page.erase(leaving: $0) }, onEraseEnd: { page.endErasure() },
       onSelect: { strokes, objects, extending in
         clearSelections(except: page)
@@ -825,7 +838,7 @@ struct DocumentView: View {
         guard let data = ImageSource.chooseFile() else { return }
         place(data, on: page, centeredAt: point)
       },
-      onInsertSpace: { document.insertSpace(at: $0, amount: $1, onPage: index) },
+      onInsertSpace: { document.insertSpace(at: $0, amount: $1, onPage: index, above: $2) },
       onTransform: { page.apply($0) },
       onCopy: { copySelection(of: page) }, onPaste: { paste(into: page) }
     )
@@ -1011,6 +1024,8 @@ struct PageView: View {
   var snapsToGrid = false
   /// Whether shape directions and the set square snap to 15° steps.
   var snapsAngles = false
+  /// Whether the set square is laid on the current page.
+  var showsSetSquare = false
   /// Called when the pointer or the pen presses on the page, whatever the tool.
   var onPress: () -> Void = {}
   /// Whether this is the current page, the only one showing the set square and the compass.
@@ -1050,6 +1065,8 @@ struct PageView: View {
   var onSample: (InputSample) -> Void = { _ in }
   /// Called with each finished stroke.
   var onStroke: (Stroke) -> Void = { _ in }
+  /// Called with a recognized stroke and the earlier strokes it replaces.
+  var onReplaceStrokes: ([Stroke], Stroke) -> Void = { _, _ in }
   /// Called when an eraser gesture starts.
   var onEraseStart: () -> Void = {}
   /// Called with the page's strokes after each erasure that changed them.
@@ -1074,7 +1091,7 @@ struct PageView: View {
   /// Called with the position of a click with the image tool.
   var onImageTool: (CGPoint) -> Void = { _ in }
   /// Called with the height where a space gesture started and the distance dragged down.
-  var onInsertSpace: (Double, Double) -> Void = { _, _ in }
+  var onInsertSpace: (Double, Double, Bool) -> Void = { _, _, _ in }
   /// Called with the edit a handle or body drag of the selection produced.
   var onTransform: (SelectionEdit) -> Void = { _ in }
   /// Called when the Edit menu copies the selection.
@@ -1102,12 +1119,14 @@ struct PageView: View {
           layers: layers, selection: selection, selectedObjects: selectedObjects,
           tool: tool, pen: pen, penToolStyle: penToolStyle, eraserDiameter: eraserDiameter,
           onPaletteColor: onPaletteColor, snapsToGrid: snapsToGrid,
-          snapsAngles: snapsAngles, onPress: onPress, isCurrentPage: isCurrentPage,
+          snapsAngles: snapsAngles, showsSetSquare: showsSetSquare, onPress: onPress,
+          isCurrentPage: isCurrentPage,
           highlights: highlights, textBoxes: textBoxes, textStyle: textStyle,
           onTextCommit: onTextCommit, onTextPreview: onTextPreview,
           onTextEditStart: onTextEditStart, textSelection: textSelection,
           onSelectText: onSelectText, links: links, matches: matches,
-          onLink: onLink, onSample: onSample, onStroke: onStroke, onErase: onErase,
+          onLink: onLink, onSample: onSample, onStroke: onStroke,
+          onReplaceStrokes: onReplaceStrokes, onErase: onErase,
           onEraseStart: onEraseStart, onEraseEnd: onEraseEnd, onSelect: onSelect,
           onDelete: onDelete, onCut: onCut, onDuplicate: onDuplicate,
           onReorder: onReorder, onMoveToLayer: onMoveToLayer, onSelectAll: onSelectAll,

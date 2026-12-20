@@ -66,9 +66,15 @@ struct InputSettingsView: View {
   }
 }
 
-/// The Drawing pane: pressure, stabilizer, accidental strokes, cursor and default tool.
+/// The Drawing pane: pressure, stabilizer, accidental strokes, cursor, default tool and
+/// snapping.
 struct DrawingSettingsView: View {
   @Bindable private var store = DrawingSettingsStore.shared
+  @AppStorage(SnappingDefaults.gridToleranceKey) private var gridTolerance =
+    Snapping.defaultGridTolerance
+  @AppStorage(SnappingDefaults.angleToleranceKey) private var angleTolerance =
+    Snapping.defaultAngleTolerance
+  @AppStorage(SnappingDefaults.snapsRecognizedShapesKey) private var snapsRecognizedShapes = false
 
   var body: some View {
     Form {
@@ -125,6 +131,20 @@ struct DrawingSettingsView: View {
           Text("Eraser").tag(DrawingSettings.DefaultTool.partialEraser)
           Text("Stroke Eraser").tag(DrawingSettings.DefaultTool.strokeEraser)
         }
+      }
+      Section("Snapping") {
+        LabeledContent("Grid Tolerance") {
+          Slider(value: $gridTolerance, in: 0.1...1)
+            .frame(width: 160)
+        }
+        .help(
+          "How close to a grid line a point must be to snap to it; at the maximum it always snaps")
+        LabeledContent("Rotation Tolerance") {
+          Slider(value: $angleTolerance, in: 0.1...1)
+            .frame(width: 160)
+        }
+        .help("How close to a 15° step a line must be to snap to it, when angle snapping is on")
+        Toggle("Snap recognized shapes to the grid", isOn: $snapsRecognizedShapes)
       }
     }
     .formStyle(.grouped)
