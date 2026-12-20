@@ -7,6 +7,7 @@ struct KakimoApp: App {
   @FocusedValue(\.zoomActions) private var zoomActions
   @FocusedValue(\.pageActions) private var pageActions
   @FocusedValue(\.textActions) private var textActions
+  @FocusedValue(\.navigationActions) private var navigationActions
 
   var body: some Scene {
     // SwiftUI backs each document with an `NSDocument`, which brings the Open Recent menu,
@@ -43,6 +44,16 @@ struct KakimoApp: App {
         Button("Highlight Selected Text") { textActions?.highlight() }
           .keyboardShortcut("h", modifiers: [.command, .shift])
           .disabled(!(textActions?.hasSelection ?? false))
+      }
+      CommandMenu("Go") {
+        Button("Back") { navigationActions?.back() }
+          .keyboardShortcut("[", modifiers: .command)
+          .disabled(!(navigationActions?.canGoBack ?? false))
+      }
+      CommandGroup(after: .textEditing) {
+        Button("Find in PDF…") { navigationActions?.find() }
+          .keyboardShortcut("f", modifiers: .command)
+          .disabled(!(navigationActions?.hasPDF ?? false))
       }
       CommandGroup(after: .toolbar) {
         Button("Zoom In") { zoomActions?.zoomIn() }
