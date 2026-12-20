@@ -309,6 +309,7 @@ struct DocumentView: View {
       .focusedSceneValue(\.imageActions, imageActions)
       .focusedSceneValue(\.pluginTarget, PluginTarget(document: document, currentPage: current))
       .focusedSceneValue(\.toolbarActions, ToolbarActions(customize: { customizesToolbar = true }))
+      .focusedSceneValue(\.showsThumbnails, $showsThumbnails)
       .sheet(isPresented: $customizesToolbar) { ToolbarCustomizationSheet() }
       .sheet(item: $formulaRequest) { request in
         FormulaEditor(
@@ -1036,5 +1037,17 @@ extension FocusedValues {
   var navigationActions: NavigationActions? {
     get { self[NavigationActionsKey.self] }
     set { self[NavigationActionsKey.self] = newValue }
+  }
+}
+
+private struct ShowsThumbnailsKey: FocusedValueKey {
+  typealias Value = Binding<Bool>
+}
+
+extension FocusedValues {
+  /// Whether the focused window shows its thumbnails sidebar, `nil` when no document is focused.
+  var showsThumbnails: Binding<Bool>? {
+    get { self[ShowsThumbnailsKey.self] }
+    set { self[ShowsThumbnailsKey.self] = newValue }
   }
 }

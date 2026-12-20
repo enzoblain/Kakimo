@@ -127,6 +127,7 @@ extension ShortcutCommand {
     case .zoomOut: "Zoom Out"
     case .actualSize: "Actual Size"
     case .zoomToFit: "Zoom to Fit"
+    case .thumbnails: "Thumbnails"
     case .nightMode: "Night Mode"
     case .presentation: "Start Presentation"
     }

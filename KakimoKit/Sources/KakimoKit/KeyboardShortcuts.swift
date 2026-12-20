@@ -114,6 +114,8 @@ public enum ShortcutCommand: String, CaseIterable, Codable, Sendable {
   case actualSize
   /// View menu: Zoom to Fit.
   case zoomToFit
+  /// View menu: Thumbnails.
+  case thumbnails
   /// View menu: Night Mode.
   case nightMode
   /// View menu: Start or End Presentation.
@@ -142,6 +144,8 @@ public enum ShortcutCommand: String, CaseIterable, Codable, Sendable {
     case .zoomOut: KeyShortcut("-", .command)
     case .actualSize: KeyShortcut("0", .command)
     case .zoomToFit: KeyShortcut("9", .command)
+    // Preview's shortcut for its thumbnails sidebar.
+    case .thumbnails: KeyShortcut("2", [.command, .option])
     case .nightMode: KeyShortcut("n", [.command, .option])
     case .presentation: KeyShortcut("p", [.command, .option])
     }
