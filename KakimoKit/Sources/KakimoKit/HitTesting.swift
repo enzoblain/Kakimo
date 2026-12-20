@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 
 /// Identifies one stroke of a page: the layer holding it and its position in that layer.
@@ -19,6 +20,24 @@ public struct StrokeReference: Hashable, Sendable {
     self.layerID = layerID
     self.index = index
   }
+}
+
+/// A selectable element of a page that is not a stroke, named by its identity.
+public enum PageObject: Hashable, Sendable {
+  /// A text box.
+  case textBox(UUID)
+  /// A picture.
+  case image(UUID)
+  /// A LaTeX formula.
+  case formula(UUID)
+}
+
+/// What a click on a page hits: a stroke or an object.
+public enum PageHit: Hashable, Sendable {
+  /// A stroke of a visible layer.
+  case stroke(StrokeReference)
+  /// A text box, picture or formula.
+  case object(PageObject)
 }
 
 /// Finds the strokes under a point, inside a rectangle or inside a lasso, across all the
@@ -49,6 +68,125 @@ public enum HitTesting {
       }
     }
     return nil
+  }
+
+  /// The topmost element under a point, the way a click with the selection tool picks it.
+  ///
+  /// The page draws pictures and formulas first, then the layers bottom to top, then the text
+  /// boxes; the search runs in the reverse order, so the element on top wins. It runs twice:
+  /// first for what is solid under the point (ink within reach, the inside of a filled stroke,
+  /// the frame of a text box, picture or formula), then for the inside of closed shapes that
+  /// are not filled, so a click on a line drawn inside a rectangle picks the line, and a click
+  /// on the empty middle of the rectangle picks the rectangle.
+  ///
+  /// - Parameters:
+  ///   - x: The horizontal position, in page points.
+  ///   - y: The vertical position, in page points.
+  ///   - tolerance: Extra reach around ink and frames, in page points; callers convert a fixed
+  ///     distance on screen with the zoom, so hitting is as easy at any zoom.
+  ///   - layers: The layers of the page, bottom to top; hidden ones are skipped.
+  ///   - textBoxes: The text boxes' identities and frames, bottom first.
+  ///   - images: The pictures' identities and frames, bottom first.
+  ///   - formulas: The formulas' identities and frames, bottom first.
+  /// - Returns: The element hit, or `nil` for empty paper.
+  public static func hit(
+    atX x: Double, y: Double, tolerance: Double, layers: [Layer],
+    textBoxes: [(id: UUID, frame: CGRect)] = [], images: [(id: UUID, frame: CGRect)] = [],
+    formulas: [(id: UUID, frame: CGRect)] = []
+  ) -> PageHit? {
+    let reach = max(tolerance, 0)
+    let point = CGPoint(x: x, y: y)
+    func frameHit(_ frame: CGRect) -> Bool {
+      frame.standardized.insetBy(dx: -reach, dy: -reach).contains(point)
+    }
+    if let box = textBoxes.last(where: { frameHit($0.frame) }) {
+      return .object(.textBox(box.id))
+    }
+    if let stroke = stroke(atX: x, y: y, tolerance: reach, in: layers, inside: { $0.pen.fill > 0 })
+    {
+      return .stroke(stroke)
+    }
+    if let formula = formulas.last(where: { frameHit($0.frame) }) {
+      return .object(.formula(formula.id))
+    }
+    if let image = images.last(where: { frameHit($0.frame) }) {
+      return .object(.image(image.id))
+    }
+    return stroke(atX: x, y: y, tolerance: -1, in: layers, inside: { _ in true }).map {
+      .stroke($0)
+    }
+  }
+
+  /// The topmost stroke whose ink is within reach of a point, or, for the strokes `inside`
+  /// accepts, whose closed outline contains it. A negative tolerance skips the ink test.
+  private static func stroke(
+    atX x: Double, y: Double, tolerance: Double, in layers: [Layer],
+    inside: (Stroke) -> Bool
+  ) -> StrokeReference? {
+    for layer in layers.reversed() where layer.isVisible {
+      for index in layer.strokes.indices.reversed() {
+        let stroke = layer.strokes[index]
+        if tolerance >= 0, distance(from: (x, y), to: stroke) <= stroke.pen.width / 2 + tolerance {
+          return StrokeReference(layerID: layer.id, index: index)
+        }
+        if isClosed(stroke), inside(stroke),
+          contains(stroke.points.map { (x: $0.x, y: $0.y) }, x, y)
+        {
+          return StrokeReference(layerID: layer.id, index: index)
+        }
+      }
+    }
+    return nil
+  }
+
+  /// Whether a stroke encloses an area: a filled stroke, or one that ends near where it began,
+  /// like a rectangle, an ellipse or a loop drawn by hand.
+  ///
+  /// - Parameter stroke: The stroke.
+  /// - Returns: Whether its inside counts as part of it.
+  public static func isClosed(_ stroke: Stroke) -> Bool {
+    let points = stroke.points
+    guard points.count >= 3, let first = points.first, let last = points.last,
+      let box = stroke.bounds, box.width > 0, box.height > 0
+    else { return false }
+    if stroke.pen.fill > 0 { return true }
+    // A hand-drawn loop rarely meets its start exactly: a gap of a tenth of the stroke's size
+    // still closes it.
+    let gap = max(stroke.pen.width * 2, 4, hypot(box.width, box.height) * 0.1)
+    return hypot(last.x - first.x, last.y - first.y) <= gap
+  }
+
+  /// The objects whose frame touches a rectangle.
+  ///
+  /// - Parameters:
+  ///   - rectangle: The rectangle, in page points.
+  ///   - objects: The objects and their frames.
+  /// - Returns: Every object whose frame has a part in the rectangle.
+  public static func objects(
+    in rectangle: StrokeBounds, of objects: [(object: PageObject, frame: CGRect)]
+  ) -> Set<PageObject> {
+    let rect = CGRect(
+      x: rectangle.minX, y: rectangle.minY, width: rectangle.width, height: rectangle.height)
+    return Set(objects.filter { $0.frame.standardized.intersects(rect) }.map(\.object))
+  }
+
+  /// The objects whose frame lies entirely inside a lasso.
+  ///
+  /// - Parameters:
+  ///   - lasso: The corners of the freehand outline, in order; it closes itself.
+  ///   - objects: The objects and their frames.
+  /// - Returns: Every object with its four corners inside; empty if the outline has fewer than
+  ///   three corners.
+  public static func objects(
+    inLasso lasso: [(x: Double, y: Double)], of objects: [(object: PageObject, frame: CGRect)]
+  ) -> Set<PageObject> {
+    guard lasso.count >= 3 else { return [] }
+    return Set(
+      objects.filter { entry in
+        let f = entry.frame.standardized
+        return [(f.minX, f.minY), (f.maxX, f.minY), (f.maxX, f.maxY), (f.minX, f.maxY)]
+          .allSatisfy { contains(lasso, $0.0, $0.1) }
+      }.map(\.object))
   }
 
   /// The strokes that touch a rectangle, like the rectangle selection of Xournal++.

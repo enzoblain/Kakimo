@@ -204,6 +204,31 @@ extension Document {
     return placed
   }
 
+  /// The selection of a page as a clipboard that carries the files of its pictures and
+  /// formulas, so it can be pasted into another document.
+  ///
+  /// - Parameter page: A page of this document.
+  /// - Returns: The clipboard, or `nil` if nothing is selected.
+  public func clipboard(of page: Page) -> StrokeClipboard? {
+    page.copySelection()?.including(attachmentsFrom: attachments)
+  }
+
+  /// Pastes a clipboard onto a page, as one undo step, and selects what was pasted. It lands
+  /// where it was copied from, unless the same content is still there, in which case it moves
+  /// down and to the right so it does not hide it (see ``Page/pasteOffset(for:step:)``).
+  /// Files of pictures and formulas this document does not have yet are added first.
+  ///
+  /// - Parameters:
+  ///   - clipboard: The content to paste.
+  ///   - page: A page of this document.
+  public func paste(_ clipboard: StrokeClipboard, on page: Page) {
+    guard !clipboard.isEmpty else { return }
+    let missing = clipboard.attachments.filter { attachments[$0.key] == nil }
+    if !missing.isEmpty { attachments.merge(missing) { current, _ in current } }
+    let offset = page.pasteOffset(for: clipboard)
+    page.paste(clipboard, dx: offset.dx, dy: offset.dy)
+  }
+
   /// The cached PDF page of a formula.
   ///
   /// - Parameter name: The attachment's file name.

@@ -89,15 +89,86 @@ extension Stroke {
   }
 }
 
-/// Strokes held for pasting: a copy of the selection, detached from the page it came from.
-public struct StrokeClipboard: Hashable, Sendable {
+/// Strokes and objects held for pasting: a copy of the selection, detached from the page it
+/// came from.
+public struct StrokeClipboard: Hashable, Sendable, Codable {
   /// The copied strokes, in drawing order.
   public let strokes: [Stroke]
+  /// The copied text boxes, bottom first.
+  public let textBoxes: [TextBox]
+  /// The copied pictures, bottom first.
+  public let images: [PageImage]
+  /// The copied formulas, bottom first.
+  public let formulas: [PageFormula]
+  /// The files the pictures and formulas draw from, by attachment name, so they can be pasted
+  /// into another document. Empty for a copy that stays in its document.
+  public let attachments: [String: Data]
 
   /// Creates a clipboard.
   ///
-  /// - Parameter strokes: The strokes to hold.
-  public init(strokes: [Stroke]) { self.strokes = strokes }
+  /// - Parameters:
+  ///   - strokes: The strokes to hold.
+  ///   - textBoxes: The text boxes to hold.
+  ///   - images: The pictures to hold.
+  ///   - formulas: The formulas to hold.
+  ///   - attachments: The files of the pictures and formulas, by attachment name.
+  public init(
+    strokes: [Stroke], textBoxes: [TextBox] = [], images: [PageImage] = [],
+    formulas: [PageFormula] = [], attachments: [String: Data] = [:]
+  ) {
+    self.strokes = strokes
+    self.textBoxes = textBoxes
+    self.images = images
+    self.formulas = formulas
+    self.attachments = attachments
+  }
+
+  /// Whether the clipboard holds nothing to paste.
+  public var isEmpty: Bool {
+    strokes.isEmpty && textBoxes.isEmpty && images.isEmpty && formulas.isEmpty
+  }
+
+  /// The same content with the files it needs, taken from a document's attachments.
+  ///
+  /// - Parameter files: The document's attachments.
+  /// - Returns: The clipboard with the attachments its pictures and formulas name.
+  public func including(attachmentsFrom files: [String: Data]) -> StrokeClipboard {
+    var needed: [String: Data] = [:]
+    for name in images.map(\.attachment) + formulas.map(\.attachment) {
+      needed[name] = files[name]
+    }
+    return StrokeClipboard(
+      strokes: strokes, textBoxes: textBoxes, images: images, formulas: formulas,
+      attachments: needed)
+  }
+
+  /// The smallest rectangle holding the content: the strokes' centerlines and the objects'
+  /// frames.
+  public var bounds: StrokeBounds? {
+    var result: StrokeBounds?
+    func add(_ box: StrokeBounds) { result = result.map { $0.union(box) } ?? box }
+    for box in strokes.compactMap(\.bounds) { add(box) }
+    for frame in textBoxes.map(\.bounds) + images.map(\.rect) + formulas.map(\.rect) {
+      let f = frame.standardized
+      add(StrokeBounds(minX: f.minX, minY: f.minY, maxX: f.maxX, maxY: f.maxY))
+    }
+    return result
+  }
+
+  private enum CodingKeys: String, CodingKey {
+    case strokes, textBoxes, images, formulas, attachments
+  }
+
+  /// Decodes a clipboard; every list but the strokes may be missing.
+  public init(from decoder: any Decoder) throws {
+    let c = try decoder.container(keyedBy: CodingKeys.self)
+    self.init(
+      strokes: try c.decodeIfPresent([Stroke].self, forKey: .strokes) ?? [],
+      textBoxes: try c.decodeIfPresent([TextBox].self, forKey: .textBoxes) ?? [],
+      images: try c.decodeIfPresent([PageImage].self, forKey: .images) ?? [],
+      formulas: try c.decodeIfPresent([PageFormula].self, forKey: .formulas) ?? [],
+      attachments: try c.decodeIfPresent([String: Data].self, forKey: .attachments) ?? [:])
+  }
 }
 
 /// Where a selection moves in the drawing order.
