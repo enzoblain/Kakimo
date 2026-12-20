@@ -605,6 +605,7 @@ struct DocumentView: View {
       // Any press makes this the current page, whatever the tool, so the page and layer
       // commands act on the page last worked on.
       onPress: { if index != currentIndex { currentIndex = index } },
+      isCurrentPage: index == current,
       highlights: page.highlights,
       textBoxes: page.textBoxes, textStyle: textStyle,
       onTextCommit: { page.commitText($0, replacing: $1) },
@@ -800,6 +801,8 @@ struct PageView: View {
   var snapsAngles = false
   /// Called when the pointer or the pen presses on the page, whatever the tool.
   var onPress: () -> Void = {}
+  /// Whether this is the current page, the only one showing the set square and the compass.
+  var isCurrentPage = true
   /// The highlights over the page's text.
   var highlights: [Highlight] = []
   /// The text boxes of the page.
@@ -877,8 +880,8 @@ struct PageView: View {
           strokesBelow: strokesBelow, strokesAbove: strokesAbove,
           layers: layers, selection: selection,
           tool: tool, pen: pen, penToolStyle: penToolStyle, snapsToGrid: snapsToGrid,
-          snapsAngles: snapsAngles,
-          onPress: onPress, highlights: highlights, textBoxes: textBoxes, textStyle: textStyle,
+          snapsAngles: snapsAngles, onPress: onPress, isCurrentPage: isCurrentPage,
+          highlights: highlights, textBoxes: textBoxes, textStyle: textStyle,
           onTextCommit: onTextCommit, onTextPreview: onTextPreview,
           onTextEditStart: onTextEditStart, textSelection: textSelection,
           onSelectText: onSelectText, links: links, matches: matches,
