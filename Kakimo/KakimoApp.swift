@@ -6,6 +6,9 @@ import SwiftUI
 struct KakimoApp: App {
   @FocusedValue(\.zoomActions) private var zoomActions
   @FocusedValue(\.pageActions) private var pageActions
+  @AppStorage(DisplayDefaults.nightMode) private var nightMode = false
+  @FocusedValue(\.layoutActions) private var layoutActions
+  @FocusedValue(\.presentationActions) private var presentationActions
   @FocusedValue(\.selectionActions) private var selectionActions
   @FocusedValue(\.textActions) private var textActions
   @FocusedValue(\.navigationActions) private var navigationActions
@@ -30,7 +33,7 @@ struct KakimoApp: App {
     .commands {
       CommandMenu("Page") {
         Button("New Page") { pageActions?.add() }
-          .keyboardShortcut("n", modifiers: [.command, .shift])
+          .shortcut(.newPage)
           .disabled(pageActions == nil)
         Button("Duplicate Page") { pageActions?.duplicate() }
           .disabled(pageActions == nil)
@@ -38,10 +41,10 @@ struct KakimoApp: App {
           .disabled(!(pageActions?.canDelete ?? false))
         Divider()
         Button("Move Page Up") { pageActions?.moveUp() }
-          .keyboardShortcut(.upArrow, modifiers: [.command, .option])
+          .shortcut(.movePageUp)
           .disabled(!(pageActions?.canMoveUp ?? false))
         Button("Move Page Down") { pageActions?.moveDown() }
-          .keyboardShortcut(.downArrow, modifiers: [.command, .option])
+          .shortcut(.movePageDown)
           .disabled(!(pageActions?.canMoveDown ?? false))
         Divider()
         PaperCommands(actions: pageActions)
@@ -50,20 +53,20 @@ struct KakimoApp: App {
       }
       CommandGroup(after: .newItem) {
         Button("Insert Image…") { imageActions?.insert() }
-          .keyboardShortcut("i", modifiers: [.command, .shift])
+          .shortcut(.insertImage)
           .disabled(imageActions == nil)
         Button("Screenshot of Area…") { imageActions?.screenshot() }
-          .keyboardShortcut("5", modifiers: [.command, .shift, .option])
+          .shortcut(.screenshot)
           .disabled(imageActions == nil)
       }
       CommandGroup(after: .pasteboard) {
         Button("Link…") { imageActions?.editLink?() }
-          .keyboardShortcut("k", modifiers: .command)
+          .shortcut(.editLink)
           .disabled(imageActions?.editLink == nil)
       }
       CommandGroup(after: .importExport) {
         Button("Export as PDF…") { exportActions?.exportPDF() }
-          .keyboardShortcut("e", modifiers: [.command, .shift])
+          .shortcut(.exportPDF)
           .disabled(exportActions == nil)
         Button("Export as PNG…") { exportActions?.exportPNG() }
           .disabled(exportActions == nil)
@@ -77,14 +80,14 @@ struct KakimoApp: App {
       }
       CommandGroup(after: .pasteboard) {
         Button("Duplicate") { selectionActions?.duplicate() }
-          .keyboardShortcut("d", modifiers: .command)
+          .shortcut(.duplicate)
           .disabled(!(selectionActions?.hasSelection ?? false))
         Divider()
         Button("Copy Selected Text") { textActions?.copy() }
-          .keyboardShortcut("c", modifiers: [.command, .shift])
+          .shortcut(.copyText)
           .disabled(!(textActions?.hasSelection ?? false))
         Button("Highlight Selected Text") { textActions?.highlight() }
-          .keyboardShortcut("h", modifiers: [.command, .shift])
+          .shortcut(.highlightText)
           .disabled(!(textActions?.hasSelection ?? false))
       }
       CommandMenu("Arrange") {
@@ -97,13 +100,13 @@ struct KakimoApp: App {
         }
         CommandMenu("Go") {
           Button("Back") { navigationActions?.back() }
-            .keyboardShortcut("[", modifiers: .command)
+            .shortcut(.back)
             .disabled(!(navigationActions?.canGoBack ?? false))
         }
       }
       CommandGroup(after: .textEditing) {
         Button("Find in PDF…") { navigationActions?.find() }
-          .keyboardShortcut("f", modifiers: .command)
+          .shortcut(.find)
           .disabled(!(navigationActions?.hasPDF ?? false))
       }
       CommandGroup(after: .toolbar) {
@@ -112,17 +115,29 @@ struct KakimoApp: App {
         Toggle("Show Floating Toolbox", isOn: $toolbarLayout.layout.showsToolbox)
         Divider()
         Button("Zoom In") { zoomActions?.zoomIn() }
-          .keyboardShortcut("+", modifiers: .command)
+          .shortcut(.zoomIn)
           .disabled(zoomActions == nil)
         Button("Zoom Out") { zoomActions?.zoomOut() }
-          .keyboardShortcut("-", modifiers: .command)
+          .shortcut(.zoomOut)
           .disabled(zoomActions == nil)
         Button("Actual Size") { zoomActions?.actualSize() }
-          .keyboardShortcut("0", modifiers: .command)
+          .shortcut(.actualSize)
           .disabled(zoomActions == nil)
         Button("Zoom to Fit") { zoomActions?.fit() }
-          .keyboardShortcut("9", modifiers: .command)
+          .shortcut(.zoomToFit)
           .disabled(zoomActions == nil)
+        Divider()
+        Toggle("Night Mode", isOn: $nightMode)
+          .shortcut(.nightMode)
+        LayoutCommands(actions: layoutActions)
+        Divider()
+        Button(
+          presentationActions?.isPresenting == true ? "End Presentation" : "Start Presentation"
+        ) {
+          presentationActions?.toggle()
+        }
+        .shortcut(.presentation)
+        .disabled(presentationActions == nil)
       }
     }
 

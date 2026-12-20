@@ -84,10 +84,10 @@ Feature branch: `feature/display`.
 
 | # | Task | Depends on | Branch | Files | Done when | Status |
 |---|------|------------|--------|-------|-----------|--------|
-| 6.1 | Thumbnails sidebar with drag to reorder | 2.2, 2.5, 2.6 | `feat/display-thumbnails` | sidebar | Thumbnails update after edits; dragging reorders pages, undoably | ⬜ |
-| 6.2 | Layouts: page pairs, horizontal scrolling, several columns | 2.2, 2.5, 2.6 | `feat/display-layouts` | layout | Each layout works with mixed page sizes | ⬜ |
-| 6.3 | Presentation and full screen, laser pointer in presentation | 4.4 | `feat/display-presentation` | app | Presentation shows one page, navigates with arrows and clicker keys | ⬜ |
-| 6.4 | Night mode of the document and real-scale calibration | 2.2, 2.5, 2.6 | `feat/display-night-scale` | renderer, settings | Night mode inverts the page without touching exports; 100 % shows a ruler at real size after calibration | ⬜ |
+| 6.1 | Thumbnails sidebar with drag to reorder | 2.2, 2.5, 2.6 | `feat/display-thumbnails` | sidebar | Thumbnails update after edits; dragging reorders pages, undoably | ✅ |
+| 6.2 | Layouts: page pairs, horizontal scrolling, several columns | 2.2, 2.5, 2.6 | `feat/display-layouts` | layout | Each layout works with mixed page sizes | ✅ |
+| 6.3 | Presentation and full screen, laser pointer in presentation | 4.4 | `feat/display-presentation` | app | Presentation shows one page, navigates with arrows and clicker keys | ✅ |
+| 6.4 | Night mode of the document and real-scale calibration | 2.2, 2.5, 2.6 | `feat/display-night-scale` | renderer, settings | Night mode inverts the page without touching exports; 100 % shows a ruler at real size after calibration | ✅ |
 
 ## M7 — Customization and input
 Feature branch: `feature/customization`.
@@ -96,7 +96,7 @@ Feature branch: `feature/customization`.
 |---|------|------------|--------|-------|-----------|--------|
 | 7.1 | Input: palm rejection, finger and trackpad scrolling, stylus and mouse buttons mapping, eraser tip | 1.4, 1.5, 1.6 | `feat/customization-input` | input, settings | Each button maps to a tool in Settings; resting the palm does not draw | ✅ |
 | 7.2 | Customizable toolbars and floating toolbox | 4.2, 4.3, 4.6 | `feat/customization-toolbars` | toolbar, toolbox | Toolbar customization sheet works; toolbox floats and remembers its place | ✅ |
-| 7.3 | Editable keyboard shortcuts | 4.2, 4.3, 4.6 | `feat/customization-shortcuts` | settings, menus | A changed shortcut works and persists; conflicts are reported | ⬜ |
+| 7.3 | Editable keyboard shortcuts | 4.2, 4.3, 4.6 | `feat/customization-shortcuts` | settings, menus | A changed shortcut works and persists; conflicts are reported | ✅ |
 | 7.4 | Plugins in JavaScriptCore: API, loading, sample plugin (hard) | 4.2, 4.3, 4.6 | `feat/customization-plugins` | `KakimoKit` plugins, `docs/plugins.md` | The sample plugin adds a menu command that edits the document; API documented | ✅ |
 | 7.5 | Localization: English and French | 6.1, 6.2, 6.3, 6.4 | `feat/customization-localization` | String Catalog | Every string is localized; the app runs fully in French | ⬜ |
 
