@@ -3474,6 +3474,66 @@
           }
         }
       }
+    },
+    "Snapping": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Magnétisme"
+          }
+        }
+      }
+    },
+    "Grid Tolerance": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tolérance de la grille"
+          }
+        }
+      }
+    },
+    "Rotation Tolerance": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tolérance de rotation"
+          }
+        }
+      }
+    },
+    "Snap recognized shapes to the grid": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aligner les formes reconnues sur la grille"
+          }
+        }
+      }
+    },
+    "How close to a grid line a point must be to snap to it; at the maximum it always snaps": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Distance à laquelle un point s’aligne sur une ligne de la grille ; au maximum, il s’aligne toujours"
+          }
+        }
+      }
+    },
+    "How close to a 15° step a line must be to snap to it, when angle snapping is on": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Écart à partir duquel une ligne s’aligne sur un pas de 15°, quand l’alignement des angles est activé"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

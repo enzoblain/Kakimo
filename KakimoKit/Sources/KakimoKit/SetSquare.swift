@@ -129,6 +129,79 @@ public struct SetSquare: Hashable, Sendable {
     return copy
   }
 
+  /// The shortest and longest leg the square can be scaled to, in points.
+  public static let legRange = 60.0...1200.0
+
+  /// A copy scaled around its right-angle corner, kept within ``legRange``.
+  ///
+  /// - Parameter factor: The scale, above 0.
+  /// - Returns: The scaled square.
+  public func scaled(by factor: Double) -> SetSquare {
+    guard factor > 0 else { return self }
+    var copy = self
+    copy.legLength = min(
+      max(legLength * factor, Self.legRange.lowerBound), Self.legRange.upperBound)
+    return copy
+  }
+
+  /// A copy moved along its own axes: `along` in the direction of the first leg, `across` in
+  /// the direction of the second.
+  public func moved(along: Double, across: Double) -> SetSquare {
+    moved(
+      byX: along * cos(angle) + across * cos(angle + .pi / 2),
+      y: along * sin(angle) + across * sin(angle + .pi / 2))
+  }
+
+  /// One graduation line drawn on the square, in page points.
+  public struct Mark: Equatable, Sendable {
+    /// Where the line starts.
+    public var start: (x: Double, y: Double)
+    /// Where the line ends.
+    public var end: (x: Double, y: Double)
+
+    /// Whether two marks have the same ends.
+    public static func == (lhs: Mark, rhs: Mark) -> Bool {
+      lhs.start == rhs.start && lhs.end == rhs.end
+    }
+  }
+
+  /// One millimetre, in points.
+  static let millimetre = 72 / 25.4
+
+  /// The graduations: a millimetre scale along both legs from the right-angle corner (longer
+  /// lines every half centimetre and centimetre) and degree marks every 5° on a half circle
+  /// around the middle of the long edge (longer every 10°), as on a real set square.
+  public var marks: [Mark] {
+    var result: [Mark] = []
+    let corners = vertices
+    let corner = corners[0]
+    for (end, inward) in [(corners[1], angle + .pi / 2), (corners[2], angle)] {
+      let legAngle = atan2(end.y - corner.y, end.x - corner.x)
+      let count = Int((legLength - 4) / Self.millimetre)
+      for step in 1...max(count, 1) {
+        let distance = Double(step) * Self.millimetre
+        let length = step % 10 == 0 ? 9.0 : step % 5 == 0 ? 6.0 : 3.5
+        let base = (x: corner.x + distance * cos(legAngle), y: corner.y + distance * sin(legAngle))
+        result.append(
+          Mark(start: base, end: (base.x + length * cos(inward), base.y + length * sin(inward))))
+      }
+    }
+    let middle = ((corners[1].x + corners[2].x) / 2, (corners[1].y + corners[2].y) / 2)
+    let radius = legLength * 0.4
+    let edgeAngle = atan2(corners[2].y - corners[1].y, corners[2].x - corners[1].x)
+    for degrees in stride(from: 5, through: 175, by: 5) {
+      // Towards the right-angle corner: the half circle lies inside the square.
+      let direction = edgeAngle + Double(degrees) * .pi / 180
+      let length = degrees % 10 == 0 ? 7.0 : 4.0
+      let outer = (middle.0 + radius * cos(direction), middle.1 + radius * sin(direction))
+      let inner = (
+        middle.0 + (radius - length) * cos(direction), middle.1 + (radius - length) * sin(direction)
+      )
+      result.append(Mark(start: inner, end: outer))
+    }
+    return result
+  }
+
   /// A straight stroke along an edge between the projections of two points.
   ///
   /// - Parameters:

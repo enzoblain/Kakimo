@@ -76,4 +76,34 @@ public struct Compass: Hashable, Sendable {
     let last = StrokePoint(x: vertices[segments].x, y: vertices[segments].y, time: duration)
     return ShapeBuilder.makeStroke(vertices, start: first, end: last, pen: pen)
   }
+
+  /// A straight stroke along the radius through `start`, from its distance to the center to
+  /// the distance of `end` projected on that radius, as Xournal++'s compass draws radial lines.
+  ///
+  /// - Parameters:
+  ///   - start: Where the pen went down; it fixes the radius's direction.
+  ///   - end: Where the pen is now.
+  ///   - pen: The style of the stroke.
+  /// - Returns: The stroke, or `nil` when `start` is the center or both ends coincide.
+  public func radialStroke(from start: StrokePoint, to end: StrokePoint, pen: Pen = .standard)
+    -> Stroke?
+  {
+    let dx = start.x - center.x
+    let dy = start.y - center.y
+    let length = (dx * dx + dy * dy).squareRoot()
+    guard length > 0 else { return nil }
+    let unit = (x: dx / length, y: dy / length)
+    let reach = max((end.x - center.x) * unit.x + (end.y - center.y) * unit.y, 0)
+    var a = start
+    var b = end
+    (b.x, b.y) = (center.x + reach * unit.x, center.y + reach * unit.y)
+    (a.x, a.y) = (center.x + length * unit.x, center.y + length * unit.y)
+    return ShapeBuilder.stroke(.line, from: a, to: b, pen: pen)
+  }
+
+  /// A copy with its radius scaled, at least one point.
+  public func scaled(by factor: Double) -> Compass {
+    guard factor > 0 else { return self }
+    return Compass(center: center, radius: max(radius * factor, 1))
+  }
 }

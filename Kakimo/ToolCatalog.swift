@@ -144,6 +144,8 @@ enum ToolHelp {
 struct ToolActions {
   /// The selected tool.
   var tool: Binding<DrawingTool>
+  /// Whether the set square is laid on the page, over the selected tool.
+  var showsSetSquare: Binding<Bool>
   /// Returns to the default pen.
   var resetToDefault: () -> Void
 }
@@ -179,17 +181,31 @@ struct ToolCommands: View {
       ForEach(DrawingTool.selectionTools, id: \.self) { item($0) }
       item(.verticalSpace)
       Divider()
+      Toggle("Snap to Grid", isOn: defaultsBinding(SnappingDefaults.snapsToGridKey))
+      Toggle("Snap to 15° Angles", isOn: defaultsBinding(SnappingDefaults.snapsAnglesKey))
+      Divider()
       Button("Default Tool") { actions?.resetToDefault() }
         .shortcut(.defaultTool)
     }
     .disabled(actions == nil)
   }
 
+  @AppStorage(SnappingDefaults.snapsToGridKey) private var snapsToGrid = false
+  @AppStorage(SnappingDefaults.snapsAnglesKey) private var snapsAngles = false
+
+  private func defaultsBinding(_ key: String) -> Binding<Bool> {
+    key == SnappingDefaults.snapsToGridKey ? $snapsToGrid : $snapsAngles
+  }
+
   private func item(_ tool: DrawingTool) -> some View {
+    // The set square is an overlay laid over the selected tool, as in Xournal++: its item
+    // shows and hides it.
     Toggle(
-      isOn: Binding(
-        get: { actions?.tool.wrappedValue == tool },
-        set: { if $0 { actions?.tool.wrappedValue = tool } })
+      isOn: tool == .setSquare
+        ? (actions?.showsSetSquare ?? .constant(false))
+        : Binding(
+          get: { actions?.tool.wrappedValue == tool },
+          set: { if $0 { actions?.tool.wrappedValue = tool } })
     ) {
       Text(tool.title)
     }

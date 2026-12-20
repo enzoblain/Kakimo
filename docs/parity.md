@@ -118,51 +118,51 @@ Counts are at the end.
 
 | Behaviour | Xournal++ | Mac adaptation | Kakimo status | Where |
 |---|---|---|---|---|
-| Drawing types | Shape recognizer (Ctrl+1), rectangle (Ctrl+2), ellipse (Ctrl+3), arrow (Ctrl+4), double arrow (Ctrl+5), coordinate system (Ctrl+6), line/ruler (Ctrl+7), spline (Ctrl+8) | Tools ▸ Shape submenu with ⌘1…⌘8 (conflicts with nothing standard) | 🟡 all exist in the toolbar "Shapes" menu; no menu bar items, no shortcuts | `DV.toolbarControl(.shapes)`, `Kit/ShapeKind.swift` |
-| Drawing type combines with pen/highlighter | Drawing type is a modifier of the current pen/highlighter | Same | 🟡 shapes are separate tools that always draw with the pen style | `DrawingTool.styleTool` |
+| Drawing types | Shape recognizer (Ctrl+1), rectangle (Ctrl+2), ellipse (Ctrl+3), arrow (Ctrl+4), double arrow (Ctrl+5), coordinate system (Ctrl+6), line/ruler (Ctrl+7), spline (Ctrl+8) | Tools ▸ Shape submenu with ⌘1…⌘8 (conflicts with nothing standard) | ✅ Tools ▸ Shapes and the toolbar's Shapes menu, ⌘1…⌘8 | `ToolCommands`, `Kit/KeyboardShortcuts`, `Kit/ShapeKind.swift` |
+| Drawing type combines with pen/highlighter | Drawing type is a modifier of the current pen/highlighter | Same | ✅ every shape tool and the recognizer draw as the pen or as the highlighter (style popover, task 9.2) | `DV.shapeInk`, `StyleControls` |
 | Rectangle/ellipse from corner to corner | Yes | Same | ✅ | `SIV.move` (`shapeAnchor`) |
-| Shift = square / circle | Yes | Same | ❌ no modifier handling | `SIV.move` |
-| Ctrl = draw from centre | Yes | ⌥ (Mac convention for "from centre") | ❌ | `SIV.move` |
-| Alt toggles grid snapping temporarily | Yes | ⌘ or ⌥ | ❌ | — |
-| Line/arrow angle snapping | Rotation snapping (15°) when enabled | Shift forces 15° (Mac convention) | 🟡 only when the toolbar toggle is on; Shift does nothing | `SIV.move`, `Kit/Snapping.snapAngle` |
+| Shift = square / circle | Yes | Same | ✅ rectangle, ellipse and axes; 🖐 drag a rectangle with ⇧: it stays square | `Kit/ShapeBuilder.frame`, `SIV.move` |
+| Ctrl = draw from centre | Yes | ⌥ (Mac convention for "from centre") | ✅ ⌥ draws rectangle, ellipse and axes from the press point as centre | `Kit/ShapeBuilder.frame`, `SIV.move` |
+| Alt toggles grid snapping temporarily | Yes | ⌘ (⌥ is taken by "from centre") | ✅ holding ⌘ inverts grid snapping for shapes, spline knots and vertical space | `SIV.gridActive` |
+| Line/arrow angle snapping | Rotation snapping (15°) when enabled | Shift forces 15° (Mac convention) | ✅ ⇧ forces 15° steps; the Rotation Snapping toggle pulls directions near a step (rotation tolerance) | `SIV.move`, `SIV.snapAngle`, `Kit/Snapping.snapAngle` |
 | Arrow, double arrow | Yes | Same | ✅ | `Kit/ShapeKind.swift` |
 | Coordinate system (axes) | Yes | Same | ✅ "Axes" | `ShapeKind.axes` |
-| Spline: click adds knots, double-click ends | Click adds a knot, **drag sets the tangent**, double-click or Escape ends | Same; Return also ends | 🟡 clicks add knots, double-click ends ✅; no tangent drag, no Escape/Return | `SIV.begin` (`.spline`), `ShapeBuilder.spline` |
-| Spline: Backspace removes last knot; arrows move it; r/R rotate, s/S scale tangent | Yes | Same | ❌ | — |
+| Spline: click adds knots, double-click ends | Click adds a knot, **drag sets the tangent**, double-click or Escape ends | Same; Return also ends | ✅ dragging from a new knot sets its tangent (Bézier spans); double click, Esc or Return ends; 🖐 click-drag while placing a spline: the curve bends towards the drag | `SIV.begin`/`move` (`.spline`), `Kit/ShapeBuilder.spline(knots:)`, `Kit/SplineKnot` |
+| Spline: Backspace removes last knot; arrows move it; r/R rotate, s/S scale tangent | Yes | Same | ✅ Delete removes the last knot, arrows move it (⇧ 10 pt, ⌥ fine), R/⇧R turn and S/⇧S scale its tangent (⌥ fine); 🖐 while placing a spline, drag a tangent then press ⌥R: it turns by 1°, not 15° | `SIV.handleSplineKey`, `Kit/SplineKnot` |
 | Spline ends when switching tool/page | Yes | Same | ✅ | `SIV.tool didSet`, `isCurrentPage didSet` |
-| Shape recognizer shapes | Lines (snapped to horizontal/vertical), triangles, rectangles, circles, arrows; **multi-stroke** polygons built from successive strokes | Same | 🟡 line, axis-aligned rectangle, ellipse from one stroke; no triangle, arrow, multi-stroke polygons, no h/v snapping | `Kit/ShapeRecognizer.swift` |
-| Recognized shapes snap to grid | Setting "Use snapping for recognized shapes" | Same | ❌ | — |
-| Shape recognizer undo | Recognized stroke replaces the drawn one, one step | Same | ✅ | `SIV.end` |
+| Shape recognizer shapes | Lines (snapped to horizontal/vertical), triangles, rectangles, circles, arrows; **multi-stroke** polygons built from successive strokes | Same | ✅ lines (within 5° of horizontal/vertical made exact), triangles, axis-aligned rectangles, other quadrilaterals, ellipses; successive lines closing a triangle or quadrilateral become it, a line then a "V" at its end becomes an arrow | `Kit/ShapeRecognizer.swift`, `SIV.recognize` |
+| Recognized shapes snap to grid | Setting "Use snapping for recognized shapes" | Same | ✅ Settings ▸ Drawing ▸ Snapping ▸ "Snap recognized shapes to the grid" | `SnappingDefaults`, `ShapeRecognizer.recognize(_:after:gridSpacing:)` |
+| Shape recognizer undo | Recognized stroke replaces the drawn one, one step | Same | ✅ (a joined polygon or arrow replaces its strokes in one step too) | `SIV.end`, `Kit/Page.add(_:replacing:)` |
 
 ## 7. Geometry: set square, compass, snapping
 
 | Behaviour | Xournal++ | Mac adaptation | Kakimo status | Where |
 |---|---|---|---|---|
-| Set square as an overlay toggle | Tools ▸ Setsquare toggles an instrument that stays while you draw with the pen | Same | 🟡 a separate tool; disappears when another tool is chosen | `SIV DrawingTool.setSquare`, `drawInstruments` |
+| Set square as an overlay toggle | Tools ▸ Setsquare toggles an instrument that stays while you draw with the pen | Same | ✅ Tools ▸ Geometry ▸ Set Square (⌃⌘U) and the toolbar item show or hide it over the selected tool; pen, highlighter, whiteout and recognizer presses on it move it or draw along its edges; 🖐 show it, draw with the pen across an edge: the line is straight | `DV.showsSetSquare`, `SIV.squareCatches` |
 | Draw along set square edges | Pen strokes near an edge are drawn straight along it | Same | ✅ | `Kit/SetSquare.stroke(along:)` |
 | Move set square | Drag with mouse/touch | Same | ✅ drag inside | `SIV.beginInstrument` |
-| Rotate set square | Two-finger rotate; keys r/R (Alt = small steps) | Trackpad rotate | ✅ trackpad rotation (15° steps when snapping on); ❌ keys | `SIV.rotate(with:)` |
-| Scale set square | Pinch; keys s/S | Pinch | ❌ | — |
-| Move with arrow keys (Shift = along its own axes), mark origin with m | Yes | Same | ❌ | — |
-| Ruler marks on the set square | cm/mm marks, angle marks | Same | ❌ plain triangle | `SIV.drawInstruments` |
-| Compass overlay | Circle with radius handle; draw arcs along the circle, radial lines | Same | 🟡 press-drag sets centre+radius, drag the centre to move, draw arcs on the circle ✅; no radial lines, no keyboard | `Kit/Compass.swift`, `SIV.beginInstrument` |
-| Grid snapping toggle | Edit ▸ Grid Snapping, toolbar button | Edit or View menu item | 🟡 toolbar Geometry menu toggle only, not saved | `DV.snapsToGrid` |
-| Rotation snapping toggle | Edit ▸ Rotation Snapping | Same | 🟡 toolbar toggle only | `DV.snapsAngles` |
-| Grid size & tolerance settings | Grid size 0.5 cm, tolerance 0.5, rotation tolerance 0.3 | Settings | 🟡 spacing follows the paper grid (default 14 pt); always snaps fully (no tolerance); no settings | `Kit/Snapping.swift` |
-| What snaps to the grid | Shapes, spline, selection move/resize, vertical space, image insert, recognized shapes | Same | 🟡 shape and spline endpoints only | `SIV.shapePoint` |
+| Rotate set square | Two-finger rotate; keys r/R (Alt = small steps) | Trackpad rotate | ✅ trackpad rotation (15° steps when snapping on); R/⇧R turn it by 15° (⌥ 1°); 🖐 show the set square and press ⌥R: it turns by 1° | `SIV.rotate(with:)`, `SIV.handleInstrumentKey` |
+| Scale set square | Pinch; keys s/S | Pinch | ✅ pinch over the square scales it (elsewhere the pinch zooms); S/⇧S (⌥ fine); 🖐 pinch over the square | `SIV.magnify(with:)`, `Kit/SetSquare.scaled` |
+| Move with arrow keys (Shift = along its own axes), mark origin with m | Yes | Same | ✅ arrows move it 5 pt (⌥ 0.5), ⇧ along its own legs; M marks its corner on the page with a cross | `SIV.handleInstrumentKey`, `Kit/SetSquare.moved(along:across:)` |
+| Ruler marks on the set square | cm/mm marks, angle marks | Same | ✅ millimetre scale on both legs (longer every 5 mm and cm), degree marks every 5° on a half circle | `Kit/SetSquare.marks`, `SIV.drawInstruments` |
+| Compass overlay | Circle with radius handle; draw arcs along the circle, radial lines | Same | ✅ press-drag sets centre and radius, drag the centre to move it, draw arcs on the circle, a press inside the circle draws along a radius; arrows move it, S/⇧S scale it | `Kit/Compass.swift`, `SIV.beginInstrument`, `SIV.handleInstrumentKey` |
+| Grid snapping toggle | Edit ▸ Grid Snapping, toolbar button | Edit or View menu item | ✅ Tools ▸ Snap to Grid and the toolbar's Geometry menu, saved across launches | `ToolCommands`, `SnappingDefaults` |
+| Rotation snapping toggle | Edit ▸ Rotation Snapping | Same | ✅ Tools ▸ Snap to 15° Angles and the Geometry menu, saved | `ToolCommands`, `SnappingDefaults` |
+| Grid size & tolerance settings | Grid size 0.5 cm, tolerance 0.5, rotation tolerance 0.3 | Settings | ✅ Settings ▸ Drawing ▸ Snapping: grid and rotation tolerances (defaults 0.5 and 0.3); the grid size follows the paper's grid (14 pt ≈ 0.5 cm on other papers) so the snapping grid matches the printed one | `Kit/Snapping.swift`, `SettingsView` |
+| What snaps to the grid | Shapes, spline, selection move/resize, vertical space, image insert, recognized shapes | Same | ✅ shapes, spline knots, selection move/resize (task 9.1), vertical space start, recognized shapes; image insertion is task 9.4's (§11) | `SIV.shapePoint`, `SIV.begin` |
 | Grid shown while snapping | No (uses page grid) | — | ✅ (Kakimo extra) draws a light grid | `SIV.drawGrid` |
 
 ## 8. Vertical space
 
 | Behaviour | Xournal++ | Mac adaptation | Kakimo status | Where |
 |---|---|---|---|---|
-| Tool, shortcut | Tools ▸ Vertical Space, Ctrl+Shift+V | Tools menu | 🟡 toolbar toggle only | `DV.toolbarControl(.verticalSpace)` |
-| Drag down inserts space below the press | Yes, live preview of moved elements | Same | 🟡 inserts ✅; preview is a shaded band, elements do not move until release | `SIV.drawSpaceDrag`, `Kit/Document+Space.insertSpace` |
-| Drag up removes space | Yes | Same | ❌ upward drags are ignored | `SIV.end` |
-| Ctrl reverses (moves what is above) | Yes | ⌥ | ❌ | — |
-| Elements moved | Active layer only, every element type (text, images, LaTeX) | Same | 🟡 strokes of **all** layers; text boxes, images and formulas stay put | `Kit/Document+Space.swift` |
-| Overflow past the page bottom | Elements may go below the page (page not enlarged) | — | 🟡 overflow flows onto the next pages, new pages added (Kakimo extra, matches roadmap 4.3) | `Kit/Document+Space.swift` |
-| Snaps start to grid | Yes when grid snapping | Same | ❌ | — |
+| Tool, shortcut | Tools ▸ Vertical Space, Ctrl+Shift+V | Tools menu | ✅ Tools ▸ Vertical Space ⌃⌘V and the toolbar | `ToolCommands`, `Kit/KeyboardShortcuts` |
+| Drag down inserts space below the press | Yes, live preview of moved elements | Same | ✅ the elements move with the pointer while dragging, over a shaded band; 🖐 drag down: ink below follows the pointer | `SIV.spaced`, `Kit/VerticalSpace` |
+| Drag up removes space | Yes | Same | ✅ elements below move up (they may overlap what is above, as in Xournal++) | `Kit/Document.insertSpace` |
+| Ctrl reverses (moves what is above) | Yes | ⌥ | ✅ with ⌥ the elements above the press follow the pointer | `SIV.begin`/`move` (`spaceDrag.above`), `Kit/Document.insertSpace(above:)` |
+| Elements moved | Active layer only, every element type (text, images, LaTeX) | Same | ✅ strokes of the active layer, and the page's text boxes, pictures and formulas (Kakimo keeps objects outside layers) | `Kit/Document+Space.swift` |
+| Overflow past the page bottom | Elements may go below the page (page not enlarged) | — | ✅ (Kakimo extra, roadmap 4.3) opening space flows what passes the bottom onto the next pages, new pages added; removing or reversed space stays on the page | `Kit/Document+Space.swift` |
+| Snaps start to grid | Yes when grid snapping | Same | ✅ | `SIV.begin` (`.verticalSpace`) |
 | One undo step | Yes | Same | ✅ (grouped) | `insertSpace` |
 
 ## 9. Text tool
@@ -445,11 +445,11 @@ Counts are at the end.
 
 | Status | Count |
 |---|---|
-| ✅ same | 149 |
-| 🟡 partial / different | 72 |
-| ❌ missing | 64 |
+| ✅ same | 175 |
+| 🟡 partial / different | 57 |
+| ❌ missing | 53 |
 | ⏭ out of scope or handed to another task | 7 |
-| 🖐 hand test needed | 3 rows whose status is 🖐 only, plus 11 🖐 checks attached to other rows |
+| 🖐 hand test needed | 3 rows whose status is 🖐 only, plus 18 🖐 checks attached to other rows |
 
 ## The 15 most important gaps (priority order)
 
@@ -463,7 +463,7 @@ Counts are at the end.
 8. ✅ *(done by task 9.1; line-width scaling handed to 9.10, mirroring out of scope)* **Resize semantics**: corners keep the aspect ratio (Shift to free), optional line-width scaling, grid snapping on move/resize, rotation snapping honouring the toggle, mirroring, resize/rotate cursors.
 9. **Layer commands**: delete, add below, duplicate, move up/down (drag), show/hide all, next/previous layer, Background pseudo-layer, Layer menu items with shortcuts.
 10. **Page insertion where the user is**: New Page After/Before the current page (today always at the end), thumbnail context menu, auto-append an empty page at the end.
-11. **Shape modifiers**: Shift = square/circle/15°, ⌥ = from centre, shapes with the highlighter; spline tangent drag, Escape/Backspace; recognizer triangles/arrows/multi-stroke polygons.
+11. ✅ *(done by task 9.3)* **Shape modifiers**: Shift = square/circle/15°, ⌥ = from centre, shapes with the highlighter; spline tangent drag, Escape/Backspace; recognizer triangles/arrows/multi-stroke polygons.
 12. **Tool size presets and eraser size**: 5 Xournal++ thickness presets for pen/highlighter/eraser; eraser radius is fixed at 6 pt with no UI; eraser circle and pen cursors.
 13. **Export dialog options**: page range, PNG resolution, background none/no ruling, progressive layers; PDF default file name = document name; SVG with text and images.
 14. **PDF text tools**: rectangle text selection, double/triple click, ⌘C on selected text, underline/strikethrough, highlight in the current colour and removable (select/erase).

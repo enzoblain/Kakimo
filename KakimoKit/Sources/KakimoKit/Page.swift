@@ -526,6 +526,24 @@ public final class Page: Identifiable {
     replace(with: new, actionName: "Draw")
   }
 
+  /// Adds a stroke to the active layer in place of earlier ones, as one undo step: what the
+  /// shape recognizer does when it joins strokes into a polygon or an arrow.
+  ///
+  /// - Parameters:
+  ///   - stroke: The stroke to add.
+  ///   - old: Strokes of the active layer to remove; those no longer there are ignored.
+  public func add(_ stroke: Stroke, replacing old: [Stroke]) {
+    var new = layers
+    for gone in old {
+      if let index = new[activeIndex].strokes.lastIndex(of: gone) {
+        new[activeIndex].strokes.remove(at: index)
+      }
+    }
+    new[activeIndex].strokes.append(stroke)
+    new[activeIndex].isVisible = true
+    replace(with: new, actionName: "Draw")
+  }
+
   /// Applies one move of an eraser to the active layer. All moves between ``beginErasure()``
   /// and ``endErasure()`` become a single undo step, so one sweep of the pen undoes in one ⌘Z,
   /// not one per event.
