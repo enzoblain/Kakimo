@@ -19,6 +19,7 @@ Before each task, study how Xournal++ does it (see `CLAUDE.md`). Status: ⬜ to 
 | M6 | Display | Thumbnails, page layouts, presentation, full screen, night mode and real-scale calibration work | ✅ |
 | M7 | Customization and input | Toolbars, toolbox and shortcuts are customizable, plugins run, the app is in English and French, stylus and mouse buttons are mappable | ✅ |
 | M8 | Command line and distribution | A signed, notarized release is built by CI and the bundled CLI exports documents | 🔄 (8.1 on `main`; 8.2 waits for the signing secrets) |
+| M9 | Xournal++ parity | Every row of `docs/parity.md` is ✅ (or marked out of scope with a reason) and was checked in the running app | ⬜ |
 
 ## M1 — Drawing engine prototype
 Feature branch: `feature/drawing-engine`.
@@ -107,6 +108,25 @@ Feature branch: `feature/distribution`.
 |---|------|------------|--------|-------|-----------|--------|
 | 8.1 | Bundled command-line tool for export | 3.2, 3.3, 3.4, 3.5 | `feat/distribution-cli` | CLI target | `kakimo export doc.kakimo --pdf out.pdf` works from the app bundle | ✅ |
 | 8.2 | Signing, notarization and release workflow in CI (hard) | 8.1 | `ci/distribution-release` | release workflow, `.env.example`, `docs/release.md` | A tag builds a notarized DMG attached to a GitHub release; `spctl -a -v` accepts the app | ⬜ |
+
+## M9 — Xournal++ parity
+Feature branch: `feature/xournal-parity`.
+
+Every task makes Kakimo behave like Xournal++ for its rows of [`docs/parity.md`](parity.md), adapted to macOS. Re-check each row against the code first (some were fixed by #66), implement the ❌ and 🟡 rows, set each row to ✅ (or to out of scope with a reason) in `docs/parity.md`, and list the 🖐 rows the owner should check on screen.
+
+| # | Task | Depends on | Branch | Files | Done when | Status |
+|---|------|------------|--------|-------|-----------|--------|
+| 9.1 | Selection: picking, editing, keyboard, handles, context menu (hard) | 5.5 | `feat/parity-selection` | selection, input view | Rows of §1–2 in `docs/parity.md` are ✅ | ⬜ |
+| 9.2 | Pen, highlighter and erasers: sizes, presets, pressure, smoothing, cursors | 9.1 | `feat/parity-pen` | tools, settings | Rows of §3–5 are ✅ | ⬜ |
+| 9.3 | Shapes, recognizer, geometry and vertical space (hard) | 9.2 | `feat/parity-shapes` | shapes, geometry | Rows of §6–8 are ✅ | ⬜ |
+| 9.4 | Text, LaTeX, images, links | 9.3 | `feat/parity-objects` | text, LaTeX, images | Rows of §9–12 are ✅ | ⬜ |
+| 9.5 | Hand, laser, undo, navigation and current page | 9.4 | `feat/parity-navigation` | navigation, document view | Rows of §13, §14 and §19 are ✅ | ⬜ |
+| 9.6 | Pages and layers | 9.5 | `feat/parity-pages-layers` | pages, layers, sidebar | Rows of §15–16 are ✅ | ⬜ |
+| 9.7 | PDF tools | 9.6 | `feat/parity-pdf` | PDF | Rows of §17 are ✅ | ⬜ |
+| 9.8 | View: zoom, layouts, presentation, modes | 9.7 | `feat/parity-view` | document view | Rows of §18 are ✅ | ⬜ |
+| 9.9 | Files and export options | 9.8 | `feat/parity-files` | export, document | Rows of §20 are ✅ | ⬜ |
+| 9.10 | Input, customisation and saved settings | 9.9 | `feat/parity-input` | input, settings | Rows of §21–22 are ✅ | ⬜ |
+| 9.11 | Menus, shortcuts, status bar, sidebar, cursors, accessibility (hard) | 9.10 | `feat/parity-menus` | menus, shortcuts | Rows of §23–26 are ✅ | ⬜ |
 
 ## Later
 - iPad version, sharing `KakimoKit` (scope note, plus tard).
