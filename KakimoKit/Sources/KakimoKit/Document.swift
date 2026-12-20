@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 import Observation
 
@@ -17,7 +18,13 @@ public final class Document {
   ///
   /// A name is a single path component that does not start with a period; saving a document
   /// with any other name throws ``DocumentFormatError/invalidAttachmentName(_:)``.
-  public var attachments: [String: Data]
+  public var attachments: [String: Data] {
+    didSet { pdfDocuments = [:] }
+  }
+
+  /// The attached PDFs opened so far, by attachment name: opening one parses its structure,
+  /// which a page must not repeat each time it is drawn.
+  @ObservationIgnored private var pdfDocuments: [String: CGPDFDocument] = [:]
 
   /// Where edits are recorded. Setting it also hands it to every page, so strokes and page
   /// operations share one undo history.
@@ -76,7 +83,7 @@ public final class Document {
     let source = pages[index]
     let copy = Page(
       size: source.size, background: source.background, layers: source.layers,
-      activeLayerID: source.activeLayerID,
+      activeLayerID: source.activeLayerID, pdf: source.pdf,
       undoManager: undoManager)
     var new = pages
     new.insert(copy, at: index + 1)
@@ -120,5 +127,36 @@ public final class Document {
     if !undoManager.isUndoing && !undoManager.isRedoing {
       undoManager.setActionName(actionName)
     }
+  }
+}
+
+extension Document {
+  /// Creates a document from a PDF; see ``DocumentContents/init(pdf:)``.
+  ///
+  /// - Parameters:
+  ///   - pdf: The bytes of the PDF file.
+  ///   - undoManager: Where edits are recorded for undo.
+  /// - Throws: ``DocumentFormatError/notAPDF`` if the data is not a readable PDF.
+  public convenience init(pdf: Data, undoManager: UndoManager? = nil) throws {
+    self.init(contents: try DocumentContents(pdf: pdf), undoManager: undoManager)
+  }
+
+  /// The PDF page a page shows as its paper.
+  ///
+  /// - Parameter page: A page of this document.
+  /// - Returns: The PDF page, or `nil` if the page has none or its attachment is missing or
+  ///   unreadable. The PDF is opened once and kept until the attachments change.
+  public func pdfPage(of page: Page) -> CGPDFPage? {
+    guard let reference = page.pdf else { return nil }
+    let source: CGPDFDocument
+    if let cached = pdfDocuments[reference.attachment] {
+      source = cached
+    } else if let data = attachments[reference.attachment], let opened = PDFBackground.open(data) {
+      pdfDocuments[reference.attachment] = opened
+      source = opened
+    } else {
+      return nil
+    }
+    return source.page(at: reference.index + 1)
   }
 }

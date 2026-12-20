@@ -8,7 +8,7 @@ public enum DocumentFormat {
 
   /// The format version this build writes. It reads every version up to this one and refuses
   /// later ones, which may hold elements it would silently drop on the next save.
-  public static let currentVersion = 2
+  public static let currentVersion = 3
 
   /// The name of the JSON file inside the package.
   static let contentsName = "document.json"
@@ -33,6 +33,8 @@ public enum DocumentFormatError: Error, Equatable, Sendable {
   case corrupted(String)
   /// An attachment's name is not a valid file name in the package.
   case invalidAttachmentName(String)
+  /// The data is not a readable PDF with at least one page.
+  case notAPDF
   /// A value cannot be written as JSON, such as a coordinate that is not a number.
   case unencodableValue
 }
@@ -133,7 +135,7 @@ extension DocumentContents {
   }
 }
 
-/// The JSON representation of a document, version 2.
+/// The JSON representation of a document, version 3.
 struct DocumentFile: Codable {
   /// The keys every version keeps, read before the rest of the file.
   struct Header: Decodable {
@@ -148,6 +150,13 @@ struct DocumentFile: Codable {
     var layers: [LayerFile]
     /// Required from version 2; version 1 files have none and open on plain white paper.
     var background: BackgroundFile?
+    /// Version 3 and later; absent on a page without a PDF background.
+    var pdf: PDFFile?
+  }
+
+  struct PDFFile: Codable {
+    var attachment: String
+    var page: Int
   }
 
   struct BackgroundFile: Codable {
@@ -193,7 +202,8 @@ struct DocumentFile: Codable {
         },
         background: BackgroundFile(
           style: page.background.style, paperColor: page.background.paperColor,
-          lineColor: page.background.lineColor, spacing: page.background.spacing))
+          lineColor: page.background.lineColor, spacing: page.background.spacing),
+        pdf: page.pdf.map { PDFFile(attachment: $0.attachment, page: $0.index) })
     }
   }
 }
@@ -226,9 +236,17 @@ extension DocumentFile.PageFile {
     } else {
       pageBackground = .plain
     }
+    var pdfReference: PDFPageReference?
+    if let pdf {
+      guard pdf.page >= 0 else { throw DocumentFormatError.corrupted("negative PDF page") }
+      guard DocumentContents.isValidAttachmentName(pdf.attachment) else {
+        throw DocumentFormatError.corrupted("PDF attachment name \(pdf.attachment) is invalid")
+      }
+      pdfReference = PDFPageReference(attachment: pdf.attachment, index: pdf.page)
+    }
     return DocumentContents.PageContents(
       size: PageSize(width: width, height: height), background: pageBackground, layers: layers,
-      activeLayerID: activeLayer)
+      activeLayerID: activeLayer, pdf: pdfReference)
   }
 }
 

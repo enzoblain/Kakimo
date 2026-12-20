@@ -18,6 +18,8 @@ public struct DocumentContents: Hashable, Sendable {
     public var layers: [Layer]
     /// The active layer, always one of ``layers``.
     public var activeLayerID: Layer.ID
+    /// The PDF page shown as the paper, if any.
+    public var pdf: PDFPageReference?
 
     /// Creates a page's contents, with the same rules as ``Page``.
     ///
@@ -26,10 +28,12 @@ public struct DocumentContents: Hashable, Sendable {
     ///   - background: The paper.
     ///   - layers: The layers from bottom to top; a page given none gets one empty layer.
     ///   - activeLayerID: The active layer; the top layer if it is `nil` or not among `layers`.
+    ///   - pdf: The PDF page shown as the paper, if any.
     public init(
       size: PageSize = .a4, background: PageBackground = .plain, layers: [Layer] = [],
-      activeLayerID: Layer.ID? = nil
+      activeLayerID: Layer.ID? = nil, pdf: PDFPageReference? = nil
     ) {
+      self.pdf = pdf
       let layers = layers.isEmpty ? [Layer()] : layers
       self.size = size
       self.background = background
@@ -63,7 +67,7 @@ public struct DocumentContents: Hashable, Sendable {
       pages: document.pages.map { page in
         PageContents(
           size: page.size, background: page.background, layers: page.layers,
-          activeLayerID: page.activeLayerID)
+          activeLayerID: page.activeLayerID, pdf: page.pdf)
       },
       attachments: document.attachments)
   }
@@ -80,7 +84,7 @@ extension Document {
       pages: contents.pages.map { page in
         Page(
           size: page.size, background: page.background, layers: page.layers,
-          activeLayerID: page.activeLayerID)
+          activeLayerID: page.activeLayerID, pdf: page.pdf)
       },
       attachments: contents.attachments, undoManager: undoManager)
   }
