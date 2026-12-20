@@ -12,6 +12,12 @@ struct SettingsView: View {
       DrawingSettingsView()
         .frame(width: 460, height: 520)
         .tabItem { Label("Drawing", systemImage: "pencil.and.scribble") }
+      PaletteSettingsView()
+        .frame(width: 460, height: 520)
+        .tabItem { Label("Palette", systemImage: "paintpalette") }
+      GeneralSettingsView()
+        .frame(width: 460, height: 520)
+        .tabItem { Label("General", systemImage: "gearshape") }
       ShortcutSettingsView()
         .frame(width: 460, height: 520)
         .tabItem { Label("Shortcuts", systemImage: "command") }
@@ -44,6 +50,18 @@ struct InputSettingsView: View {
       Section("Mouse") {
         picker("Right Button", for: .mouseRight)
         picker("Middle Button", for: .mouseMiddle)
+        picker("Button 4", for: .mouse4)
+        picker("Button 5", for: .mouse5)
+      }
+      Section {
+        Stepper(
+          "Ignored first events: \(store.settings.ignoredLeadingEvents)",
+          value: $store.settings.ignoredLeadingEvents, in: 0...10)
+      } header: {
+        Text("Pen Workaround")
+      } footer: {
+        Text(
+          "Drops the first drag events of each pen stroke, for tablets that report a stray point")
       }
     }
     .formStyle(.grouped)
@@ -148,6 +166,7 @@ struct DrawingSettingsView: View {
         .disabled(!store.settings.filtersShortStrokes)
       }
       Section("Tools") {
+        Toggle("Keep line width when resizing", isOn: $store.settings.preservesLineWidth)
         Picker("Pointer", selection: $store.settings.cursor) {
           Text("Dot or Circle").tag(DrawingSettings.CursorStyle.dot)
           Text("Arrow").tag(DrawingSettings.CursorStyle.arrow)
@@ -203,6 +222,11 @@ extension ToolAssignment {
     case .pen: "Pen"
     case .partialEraser: "Eraser"
     case .strokeEraser: "Stroke Eraser"
+    case .highlighter: "Highlighter"
+    case .whiteout: "Whiteout"
+    case .laser: "Laser Pointer"
+    case .selectRectangle: "Select Rectangle"
+    case .text: "Text"
     case .hand: "Hand"
     case .none: "Do Nothing"
     }

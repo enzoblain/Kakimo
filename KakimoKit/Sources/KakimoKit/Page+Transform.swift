@@ -16,23 +16,26 @@ extension Page {
     return transformSelection(StrokeTransform(translateX: dx, translateY: dy), name: "Move")
   }
 
-  /// Scales the selected strokes around the opposite corner or any anchor. Pen widths are kept;
-  /// use ``setSelectionWidth(_:)`` to change them.
+  /// Scales the selected strokes around the opposite corner or any anchor. Pen widths are kept
+  /// unless `preservesLineWidth` is `false`; use ``setSelectionWidth(_:)`` to change them.
   ///
   /// - Parameters:
   ///   - scaleX: Horizontal factor, above 0.
   ///   - scaleY: Vertical factor, above 0.
   ///   - anchorX: Horizontal coordinate of the fixed point.
   ///   - anchorY: Vertical coordinate of the fixed point.
+  ///   - preservesLineWidth: Whether pen widths stay as they are; when `false` they scale with
+  ///     the selection.
   /// - Returns: Whether the selection was resized.
   @discardableResult
   public func resizeSelection(
-    scaleX: Double, scaleY: Double, anchorX: Double, anchorY: Double
+    scaleX: Double, scaleY: Double, anchorX: Double, anchorY: Double,
+    preservesLineWidth: Bool = true
   ) -> Bool {
     guard scaleX > 0, scaleY > 0, scaleX.isFinite, scaleY.isFinite else { return false }
     return transformSelection(
       StrokeTransform(anchorX: anchorX, anchorY: anchorY, scaleX: scaleX, scaleY: scaleY),
-      name: "Resize")
+      name: "Resize", scalingWidth: !preservesLineWidth)
   }
 
   /// Rotates the selected strokes around the center of their bounds.
@@ -367,9 +370,11 @@ extension Page {
     return true
   }
 
-  private func transformSelection(_ transform: StrokeTransform, name: String) -> Bool {
+  private func transformSelection(
+    _ transform: StrokeTransform, name: String, scalingWidth: Bool = false
+  ) -> Bool {
     editSelection(name: name) {
-      $0 = $0.transformed(by: transform)
+      $0 = $0.transformed(by: transform, scalingWidth: scalingWidth)
     } objects: { contents in
       for index in contents.textBoxes.indices
       where selectedObjects.contains(.textBox(contents.textBoxes[index].id)) {

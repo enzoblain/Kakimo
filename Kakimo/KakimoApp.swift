@@ -4,6 +4,7 @@ import SwiftUI
 /// The application entry point.
 @main
 struct KakimoApp: App {
+  @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
   @FocusedValue(\.zoomActions) private var zoomActions
   @FocusedValue(\.pageActions) private var pageActions
   @FocusedValue(\.layerActions) private var layerActions
@@ -205,6 +206,28 @@ struct KakimoApp: App {
 
     Settings {
       SettingsView()
+    }
+  }
+}
+
+/// Reopens the most recent document at launch when the General setting asks for it.
+final class AppDelegate: NSObject, NSApplicationDelegate {
+  func applicationDidFinishLaunching(_ notification: Notification) {
+    // After restoration had its say: only a launch left with nothing but a new, untitled
+    // document is replaced.
+    DispatchQueue.main.async {
+      MainActor.assumeIsolated {
+        guard GeneralSettingsStore.shared.settings.reopensLastDocument else { return }
+        let controller = NSDocumentController.shared
+        guard controller.documents.allSatisfy({ $0.fileURL == nil && !$0.isDocumentEdited }),
+          let url = controller.recentDocumentURLs.first
+        else { return }
+        controller.openDocument(withContentsOf: url, display: true) { _, _, _ in
+          for document in controller.documents where document.fileURL == nil {
+            document.close()
+          }
+        }
+      }
     }
   }
 }

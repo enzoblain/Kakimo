@@ -58,7 +58,7 @@ struct ArrangeCommands: View {
       Button("Move to Layer Below") { actions?.moveToLayer(false) }
       Divider()
       Menu("Color") {
-        ForEach(ColorPalette.swatches, id: \.name) { swatch in
+        ForEach(PaletteStore.shared.swatches, id: \.self) { swatch in
           Button(LocalizedStringKey(swatch.name)) { actions?.recolor(swatch.color) }
         }
       }

@@ -21,7 +21,11 @@ import Testing
     #expect(
       InputButton.resolve(buttonNumber: 1, isTablet: false, isEraserEnd: false) == .mouseRight)
     #expect(
-      InputButton.resolve(buttonNumber: 3, isTablet: false, isEraserEnd: false) == .mouseMiddle)
+      InputButton.resolve(buttonNumber: 2, isTablet: false, isEraserEnd: false) == .mouseMiddle)
+    #expect(
+      InputButton.resolve(buttonNumber: 3, isTablet: false, isEraserEnd: false) == .mouse4)
+    #expect(
+      InputButton.resolve(buttonNumber: 4, isTablet: false, isEraserEnd: false) == .mouse5)
   }
 
   @Test func eraserEndUsesTheSelectedEraserByDefault() {
@@ -64,5 +68,15 @@ import Testing
     let decoded = try JSONDecoder().decode(
       InputSettings.self, from: JSONEncoder().encode(settings))
     #expect(decoded == settings)
+  }
+
+  @Test func ignoredLeadingEventsAreClampedAndSurviveACodableRoundTrip() throws {
+    #expect(InputSettings(ignoredLeadingEvents: 99).ignoredLeadingEvents == 10)
+    let saved = try JSONEncoder().encode(InputSettings(ignoredLeadingEvents: 3))
+    #expect(try JSONDecoder().decode(InputSettings.self, from: saved).ignoredLeadingEvents == 3)
+    // Settings saved before the field existed still load.
+    let old = Data(#"{"palmRejection":false,"assignments":[]}"#.utf8)
+    let decoded = try JSONDecoder().decode(InputSettings.self, from: old)
+    #expect(!decoded.palmRejection && decoded.ignoredLeadingEvents == 0)
   }
 }

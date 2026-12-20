@@ -182,12 +182,16 @@ struct SelectionGeometry {
 extension Page {
   /// Applies a selection edit as one undo step.
   ///
-  /// - Parameter edit: The edit a drag produced.
-  func apply(_ edit: SelectionEdit) {
+  /// - Parameters:
+  ///   - edit: The edit a drag produced.
+  ///   - preservesLineWidth: Whether a resize keeps the pen widths.
+  func apply(_ edit: SelectionEdit, preservesLineWidth: Bool = true) {
     switch edit {
     case .move(let dx, let dy): moveSelection(dx: dx, dy: dy)
     case .resize(let scaleX, let scaleY, let anchorX, let anchorY):
-      resizeSelection(scaleX: scaleX, scaleY: scaleY, anchorX: anchorX, anchorY: anchorY)
+      resizeSelection(
+        scaleX: scaleX, scaleY: scaleY, anchorX: anchorX, anchorY: anchorY,
+        preservesLineWidth: preservesLineWidth)
     case .rotate(let angle): rotateSelection(by: angle)
     }
   }

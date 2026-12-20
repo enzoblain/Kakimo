@@ -56,7 +56,11 @@ struct DocumentView: View {
   /// The scroll position, driven by code so zooming can keep its anchor still.
   @State private var scrollPosition = ScrollPosition(edge: .top)
   /// How the pages are arranged on the canvas.
-  @State private var layout: PageLayout = .single
+  @AppStorage("viewLayout") private var savedLayout = PageLayout.single.storageKey
+  private var layout: PageLayout {
+    get { PageLayout(storageKey: savedLayout) ?? .single }
+    nonmutating set { savedLayout = newValue.storageKey }
+  }
   /// Empty cells before the first page, so a cover can sit alone.
   @State private var firstPageOffset = 0
   /// Whether rows read from right to left.
@@ -271,7 +275,7 @@ struct DocumentView: View {
   private var scroller: some View {
     ScrollView([.horizontal, .vertical]) {
       pageStack
-        .padding(margin)
+        .padding(margin + GeneralSettingsStore.shared.settings.extraScroll)
         // At least the viewport, so a page smaller than the window stays centered.
         .frame(
           minWidth: viewport.size.width, minHeight: viewport.size.height
@@ -1016,8 +1020,9 @@ struct DocumentView: View {
       eraserDiameter: (tool.eraserMode == nil ? pens[.partialEraser] : activePen)?.width
         ?? ToolSizes.defaultEraser,
       onPaletteColor: { index in
-        if ColorPalette.swatches.indices.contains(index) {
-          applyQuickColor(ColorPalette.swatches[index].color)
+        let swatches = PaletteStore.shared.swatches
+        if swatches.indices.contains(index) {
+          applyQuickColor(swatches[index].color)
         }
       },
       snapsToGrid: snapsToGrid, snapsAngles: snapsAngles, showsSetSquare: showsSetSquare,
@@ -1045,7 +1050,10 @@ struct DocumentView: View {
       textSelection: textSelection?.page === page ? textSelection?.selection.rects ?? [] : [],
       onSelectText: { pickText(on: page, $0) },
       onSample: recordSample,
-      onStroke: { page.add($0) }, onReplaceStrokes: { page.add($1, replacing: $0) },
+      onStroke: {
+        page.add($0)
+        addPageAfterDrawingOnLast(page)
+      }, onReplaceStrokes: { page.add($1, replacing: $0) },
       onEraseStart: { page.beginErasure() },
       onErase: { page.erase(leaving: $0) }, onEraseEnd: { page.endErasure() },
       onSelect: { strokes, objects, extending in
@@ -1066,7 +1074,9 @@ struct DocumentView: View {
         place(data, on: page, centeredAt: point, fitting: area)
       },
       onInsertSpace: { document.insertSpace(at: $0, amount: $1, onPage: index, above: $2) },
-      onTransform: { page.apply($0) },
+      onTransform: {
+        page.apply($0, preservesLineWidth: DrawingSettingsStore.shared.settings.preservesLineWidth)
+      },
       onCopy: { copySelection(of: page) }, onPaste: { paste(into: page) }
     )
     .overlay(alignment: .bottom) {
@@ -1210,6 +1220,17 @@ struct DocumentView: View {
       canMoveUp: current > 0,
       canMoveDown: current < document.pages.count - 1
     )
+  }
+
+  /// Appends an empty page after drawing on the last one, when the setting asks for it; the
+  /// view stays where it is.
+  private func addPageAfterDrawingOnLast(_ page: Page) {
+    guard GeneralSettingsStore.shared.settings.autoAddsLastPage,
+      page === document.pages.last
+    else { return }
+    let shown = currentIndex
+    insertPage(at: document.pages.count)
+    currentIndex = shown
   }
 
   /// Inserts a new page at a position and shows it. Without a chosen default template, the new
@@ -1517,7 +1538,21 @@ struct NightMode: ViewModifier {
   let isOn: Bool
 
   func body(content: Content) -> some View {
-    if isOn { content.colorInvert() } else { content }
+    if isOn {
+      let settings = GeneralSettingsStore.shared.settings
+      // Inversion makes the paper black and the ink white; multiplying tints the ink and adding
+      // lifts the paper to the chosen colors.
+      content.colorInvert()
+        .colorMultiply(Self.color(settings.nightInk))
+        .overlay(Self.color(settings.nightPaper).blendMode(.plusLighter).allowsHitTesting(false))
+        .compositingGroup()
+    } else {
+      content
+    }
+  }
+
+  private static func color(_ c: [Double]) -> Color {
+    Color(.sRGB, red: c[0], green: c[1], blue: c[2])
   }
 }
 

@@ -10,6 +10,10 @@ public enum InputButton: String, CaseIterable, Codable, Sendable {
   case mouseRight
   /// The middle button of a mouse.
   case mouseMiddle
+  /// The fourth button of a mouse, usually "back".
+  case mouse4
+  /// The fifth button of a mouse, usually "forward".
+  case mouse5
 
   /// Identifies the button an AppKit pointer event comes from.
   ///
@@ -24,7 +28,9 @@ public enum InputButton: String, CaseIterable, Codable, Sendable {
     switch buttonNumber {
     case ..<1: isTablet && isEraserEnd ? .eraserTip : nil
     case 1: isTablet ? .stylusButton1 : .mouseRight
-    default: isTablet ? .stylusButton2 : .mouseMiddle
+    case 2: isTablet ? .stylusButton2 : .mouseMiddle
+    case 3: isTablet ? .stylusButton2 : .mouse4
+    default: isTablet ? .stylusButton2 : .mouse5
     }
   }
 }
@@ -40,6 +46,16 @@ public enum ToolAssignment: String, CaseIterable, Codable, Sendable {
   case partialEraser
   /// The stroke eraser, which removes whole strokes.
   case strokeEraser
+  /// The highlighter.
+  case highlighter
+  /// The whiteout, which hides ink under opaque white.
+  case whiteout
+  /// The laser pointer.
+  case laser
+  /// The rectangle selection.
+  case selectRectangle
+  /// The text tool.
+  case text
   /// The hand, which drags the view.
   case hand
   /// Nothing: the button is ignored.
@@ -53,13 +69,29 @@ public struct InputSettings: Codable, Equatable, Sendable {
   public var palmRejection: Bool
   /// The buttons the user changed; the others keep their ``defaultAssignment(for:)``.
   public var assignments: [InputButton: ToolAssignment]
+  /// How many of the first drag events after a pen touches down are dropped, from 0 to 10: a
+  /// workaround for tablets that report a wild first point.
+  public var ignoredLeadingEvents: Int
 
   /// Creates settings.
   public init(
-    palmRejection: Bool = true, assignments: [InputButton: ToolAssignment] = [:]
+    palmRejection: Bool = true, assignments: [InputButton: ToolAssignment] = [:],
+    ignoredLeadingEvents: Int = 0
   ) {
     self.palmRejection = palmRejection
     self.assignments = assignments
+    self.ignoredLeadingEvents = min(max(ignoredLeadingEvents, 0), 10)
+  }
+
+  /// Decodes settings, keeping the default for any field the saved data lacks.
+  public init(from decoder: any Decoder) throws {
+    let values = try decoder.container(keyedBy: CodingKeys.self)
+    self.init(
+      palmRejection: try values.decodeIfPresent(Bool.self, forKey: .palmRejection) ?? true,
+      assignments: try values.decodeIfPresent(
+        [InputButton: ToolAssignment].self, forKey: .assignments) ?? [:],
+      ignoredLeadingEvents: try values.decodeIfPresent(Int.self, forKey: .ignoredLeadingEvents)
+        ?? 0)
   }
 
   /// What a button does until the user changes it. Flipping the stylus erases with the eraser
@@ -69,7 +101,7 @@ public struct InputSettings: Codable, Equatable, Sendable {
     case .eraserTip: .selected
     case .stylusButton1: .partialEraser
     case .mouseMiddle: .hand
-    case .stylusButton2, .mouseRight: .none
+    case .stylusButton2, .mouseRight, .mouse4, .mouse5: .none
     }
   }
 
