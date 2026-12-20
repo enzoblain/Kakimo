@@ -20,7 +20,7 @@ public enum Snapping {
     guard !showsPDF else { return defaultGridSpacing }
     switch background.style {
     case .grid, .dots: return background.spacing
-    case .plain, .ruled, .ruledWithMargin, .isometric: return defaultGridSpacing
+    case .plain, .ruled, .ruledWithMargin, .isometric, .isometricDots: return defaultGridSpacing
     }
   }
 

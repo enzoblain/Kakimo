@@ -8,7 +8,7 @@ public enum DocumentFormat {
 
   /// The format version this build writes. It reads every version up to this one and refuses
   /// later ones, which may hold elements it would silently drop on the next save.
-  public static let currentVersion = 7
+  public static let currentVersion = 8
 
   /// The name of the JSON file inside the package.
   static let contentsName = "document.json"
@@ -223,6 +223,8 @@ struct DocumentFile: Codable {
     var paperColor: [Double]
     var lineColor: [Double]
     var spacing: Double
+    /// Version 8 and later; absent means the paper is shown.
+    var hidden: Bool?
   }
 
   struct LayerFile: Codable {
@@ -284,7 +286,8 @@ struct DocumentFile: Codable {
         },
         background: BackgroundFile(
           style: page.background.style, paperColor: page.background.paperColor,
-          lineColor: page.background.lineColor, spacing: page.background.spacing),
+          lineColor: page.background.lineColor, spacing: page.background.spacing,
+          hidden: page.background.isHidden ? true : nil),
         pdf: page.pdf.map { PDFFile(attachment: $0.attachment, page: $0.index) },
         highlights: page.highlights.isEmpty
           ? nil
@@ -466,7 +469,8 @@ extension DocumentFile.BackgroundFile {
       throw DocumentFormatError.corrupted("background with a value that is not a finite number")
     }
     return PageBackground(
-      style: style, paperColor: paperColor, lineColor: lineColor, spacing: spacing)
+      style: style, paperColor: paperColor, lineColor: lineColor, spacing: spacing,
+      isHidden: hidden ?? false)
   }
 }
 

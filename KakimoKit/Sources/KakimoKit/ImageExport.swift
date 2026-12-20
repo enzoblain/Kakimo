@@ -9,6 +9,16 @@ public enum ImageExportScope: Hashable, Sendable {
   case page
   /// One layer's strokes alone, on a transparent background, so layers can be recomposed.
   case layer(Layer.ID)
+  /// The page with only the layers from the bottom one up to this one, so that a series of
+  /// images reveals the page layer by layer.
+  case layersThrough(Layer.ID)
+}
+
+extension ImageExportScope {
+  /// Whether the scope is one layer alone, without paper, pictures or text.
+  var isSingleLayer: Bool {
+    if case .layer = self { true } else { false }
+  }
 }
 
 /// Writes pages as PNG and SVG images, whole or layer by layer.
@@ -20,6 +30,7 @@ public enum ImageExporter {
   ///   - pdfPage: The PDF page behind it, if any (see ``Document/pdfPage(of:)``).
   ///   - scope: The whole page, or one layer.
   ///   - scale: Pixels per point.
+  ///   - background: What to keep of the paper.
   ///   - images: Finds the decoded picture of an attachment name (see ``Document/image(named:)``).
   ///     Required, so no caller can leave the page's pictures out by accident.
   ///   - formulas: Finds the cached PDF page of a formula (see ``Document/formulaPage(named:)``).
@@ -27,7 +38,7 @@ public enum ImageExporter {
   @MainActor
   public static func png(
     of page: Page, pdfPage: CGPDFPage? = nil, scope: ImageExportScope = .page,
-    scale: Double = 2, images: (String) -> CGImage?,
+    scale: Double = 2, background: ExportBackground = .all, images: (String) -> CGImage?,
     formulas: (String) -> CGPDFPage? = { _ in nil }
   ) -> Data? {
     guard let layers = layers(of: page, scope: scope) else { return nil }
@@ -42,8 +53,8 @@ public enum ImageExporter {
     // Flip to the page's top-left origin.
     context.translateBy(x: 0, y: CGFloat(height))
     context.scaleBy(x: scale, y: -scale)
-    if scope == .page {
-      drawPaper(of: page, pdfPage: pdfPage, in: context)
+    if !scope.isSingleLayer {
+      PaperExport.draw(page, pdfPage: pdfPage, background: background, in: context)
       HighlightRenderer.draw(page.highlights, in: context)
       ImageRenderer.draw(page.images, source: images, in: context)
       FormulaRenderer.draw(page.formulas, source: formulas, in: context)
@@ -52,7 +63,7 @@ public enum ImageExporter {
     for layer in layers {
       StrokeRenderer.draw(layer.strokes, in: context, whiteout: whiteout)
     }
-    if scope == .page { TextRenderer.draw(page.textBoxes, in: context) }
+    if !scope.isSingleLayer { TextRenderer.draw(page.textBoxes, in: context) }
     guard let image = context.makeImage() else { return nil }
     return encodePNG(image)
   }
@@ -63,16 +74,23 @@ public enum ImageExporter {
   /// second one for a pen's fill), grouped in one `<g>` per layer, so the result stays sharp at
   /// any size and editable in a vector editor; highlighter strokes multiply as on screen. The
   /// paper and a PDF page behind the strokes are embedded as one picture, since SVG has no
-  /// equivalent of ruled and grid papers.
+  /// equivalent of ruled and grid papers. Pictures and formulas are embedded as one transparent
+  /// picture over the highlights; text boxes are `<text>` elements, one per line, over the
+  /// strokes.
   ///
   /// - Parameters:
   ///   - page: The page to export.
   ///   - pdfPage: The PDF page behind it, if any (see ``Document/pdfPage(of:)``).
   ///   - scope: The whole page, or one layer.
+  ///   - background: What to keep of the paper.
+  ///   - images: Finds the decoded picture of an attachment name (see ``Document/image(named:)``).
+  ///   - formulas: Finds the cached PDF page of a formula (see ``Document/formulaPage(named:)``).
   /// - Returns: The SVG text, or `nil` if the layer does not exist.
   @MainActor
   public static func svg(
-    of page: Page, pdfPage: CGPDFPage? = nil, scope: ImageExportScope = .page
+    of page: Page, pdfPage: CGPDFPage? = nil, scope: ImageExportScope = .page,
+    background: ExportBackground = .all, images: (String) -> CGImage? = { _ in nil },
+    formulas: (String) -> CGPDFPage? = { _ in nil }
   ) -> String? {
     guard let layers = layers(of: page, scope: scope) else { return nil }
     let w = number(page.size.width)
@@ -82,14 +100,16 @@ public enum ImageExporter {
       <svg xmlns="http://www.w3.org/2000/svg" width="\(w)" height="\(h)" viewBox="0 0 \(w) \(h)">
 
       """
-    if scope == .page {
-      if let paper = paperPNG(of: page, pdfPage: pdfPage) {
+    if !scope.isSingleLayer {
+      if background != .none,
+        let paper = paperPNG(of: page, pdfPage: pdfPage, background: background)
+      {
         out += """
           <image x="0" y="0" width="\(w)" height="\(h)" \
           href="data:image/png;base64,\(paper.base64EncodedString())"/>
 
           """
-      } else {
+      } else if background != .none {
         out += "<rect width=\"\(w)\" height=\"\(h)\" fill=\"#ffffff\"/>\n"
       }
       for highlight in page.highlights where highlight.color.count == 4 {
@@ -102,6 +122,20 @@ public enum ImageExporter {
 
             """
         }
+      }
+      if !page.images.isEmpty || !page.formulas.isEmpty,
+        let overlay = StrokeRenderer.makeImage(
+          size: page.size, scale: 2,
+          draw: {
+            ImageRenderer.draw(page.images, source: images, in: $0)
+            FormulaRenderer.draw(page.formulas, source: formulas, in: $0)
+          }, clearsToWhite: false), let png = encodePNG(overlay)
+      {
+        out += """
+          <image x="0" y="0" width="\(w)" height="\(h)" \
+          href="data:image/png;base64,\(png.base64EncodedString())"/>
+
+          """
       }
     }
     let whiteout = page.background.whiteoutColor(showsPDF: pdfPage != nil)
@@ -125,11 +159,46 @@ public enum ImageExporter {
       }
       out += "</g>\n"
     }
+    if !scope.isSingleLayer {
+      for box in page.textBoxes where !box.text.isEmpty { out += textElement(box) }
+    }
     out += "</svg>\n"
     return out
   }
 
   // MARK: Helpers
+
+  /// A text box as one `<g>` of `<text>` lines, turned around the box's center like on screen.
+  private static func textElement(_ box: TextBox) -> String {
+    let rect = box.bounds
+    let c = box.color.count == 4 ? box.color : [0, 0, 0, 1]
+    let anchor: String
+    let edge: Double
+    switch box.alignment {
+    case .center: (anchor, edge) = ("middle", rect.width / 2)
+    case .right: (anchor, edge) = ("end", rect.width)
+    case .left, .justified: (anchor, edge) = ("start", 0)
+    }
+    let degrees = box.angle * 180 / .pi
+    var out = """
+      <g transform="rotate(\(number(degrees)) \(number(rect.midX)) \(number(rect.midY))) \
+      translate(\(number(rect.minX)) \(number(rect.minY)))" \
+      font-family="\(escape(box.fontName))" font-size="\(number(box.size))" \
+      font-weight="\(box.isBold ? "bold" : "normal")" \
+      font-style="\(box.isItalic ? "italic" : "normal")" fill="\(hex(c))" \
+      fill-opacity="\(number(c[3]))" text-anchor="\(anchor)" xml:space="preserve">
+
+      """
+    for line in TextRenderer.lines(of: box) {
+      // With an anchor the reference is the box's edge or center, not the line's own start.
+      let x = anchor == "start" ? line.x : edge
+      out += """
+        <text x="\(number(x))" y="\(number(line.baseline))">\(escape(line.text))</text>
+
+        """
+    }
+    return out + "</g>\n"
+  }
 
   /// The layers to draw, bottom to top, or `nil` if the scope names a missing layer.
   @MainActor
@@ -137,26 +206,21 @@ public enum ImageExporter {
     switch scope {
     case .page: page.layers.filter(\.isVisible)
     case .layer(let id): page.layers.first { $0.id == id }.map { [$0] }
-    }
-  }
-
-  @MainActor
-  private static func drawPaper(of page: Page, pdfPage: CGPDFPage?, in context: CGContext) {
-    if let pdfPage {
-      BackgroundRenderer.draw(.plain, size: page.size, in: context)
-      PDFBackground.draw(pdfPage, size: page.size, in: context)
-    } else {
-      BackgroundRenderer.draw(page.background, size: page.size, in: context)
+    case .layersThrough(let id):
+      page.layers.firstIndex { $0.id == id }.map { Array(page.layers[...$0].filter(\.isVisible)) }
     }
   }
 
   /// The paper as a PNG, or `nil` when it is plain white and a rectangle says as much.
   @MainActor
-  private static func paperPNG(of page: Page, pdfPage: CGPDFPage?) -> Data? {
+  private static func paperPNG(
+    of page: Page, pdfPage: CGPDFPage?, background: ExportBackground
+  ) -> Data? {
     if pdfPage == nil && page.background == .plain { return nil }
     guard
       let image = StrokeRenderer.makeImage(
-        size: page.size, scale: 2, draw: { drawPaper(of: page, pdfPage: pdfPage, in: $0) })
+        size: page.size, scale: 2,
+        draw: { PaperExport.draw(page, pdfPage: pdfPage, background: background, in: $0) })
     else { return nil }
     return encodePNG(image)
   }

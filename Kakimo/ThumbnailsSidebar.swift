@@ -98,12 +98,8 @@ struct PageThumbnail: View {
       context.withCGContext { cgContext in
         cgContext.scaleBy(x: scale, y: scale)
         // Drawn like the page and its exports: the PDF replaces the paper's pattern.
-        if let pdfPage {
-          BackgroundRenderer.draw(.plain, size: size, in: cgContext, zoom: scale)
-          PDFBackground.draw(pdfPage, size: size, in: cgContext)
-        } else {
-          BackgroundRenderer.draw(background, size: size, in: cgContext, zoom: scale)
-        }
+        BackgroundRenderer.drawPaper(
+          background, pdfPage: pdfPage, size: size, in: cgContext, zoom: scale)
         HighlightRenderer.draw(highlights, in: cgContext)
         ImageRenderer.draw(pictures, source: images, in: cgContext)
         FormulaRenderer.draw(formulaObjects, source: formulas, in: cgContext)

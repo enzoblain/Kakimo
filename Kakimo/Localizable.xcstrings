@@ -561,16 +561,6 @@
         }
       }
     },
-    "Choose the folder that will receive one image per page.": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Choisissez le dossier qui recevra une image par page."
-          }
-        }
-      }
-    },
     "Click a shortcut, then press the new keys. Escape cancels, Delete removes it.": {
       "localizations": {
         "fr": {
@@ -1386,16 +1376,6 @@
         }
       }
     },
-    "Isometric": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Isométrique"
-          }
-        }
-      }
-    },
     "Its script threw: %@": {
       "localizations": {
         "fr": {
@@ -1432,16 +1412,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Kakimo n’a pas pu créer le PDF."
-          }
-        }
-      }
-    },
-    "Kakimo could not create the image for %@.": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Kakimo n’a pas pu créer l’image de %@."
           }
         }
       }
@@ -1546,16 +1516,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Calque %lld"
-          }
-        }
-      }
-    },
-    "Layer by layer": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Calque par calque"
           }
         }
       }
@@ -3921,6 +3881,196 @@
           "stringUnit": {
             "state": "translated",
             "value": "6 lignes"
+          }
+        }
+      }
+    },
+    "Layers progressively": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Calques progressivement"
+          }
+        }
+      }
+    },
+    "Each layer on its own": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chaque calque seul"
+          }
+        }
+      }
+    },
+    "All pages, or such as 1-3,5": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toutes les pages, ou par ex. 1-3,5"
+          }
+        }
+      }
+    },
+    "Paper and PDF": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Papier et PDF"
+          }
+        }
+      }
+    },
+    "No ruling": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sans motif"
+          }
+        }
+      }
+    },
+    "No background": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sans fond"
+          }
+        }
+      }
+    },
+    "Pages:": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pages :"
+          }
+        }
+      }
+    },
+    "Background:": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fond :"
+          }
+        }
+      }
+    },
+    "Resolution (dpi):": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Résolution (ppp) :"
+          }
+        }
+      }
+    },
+    "One output per layer, each adding a layer to the previous one": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Une sortie par calque, chacune ajoutant un calque à la précédente"
+          }
+        }
+      }
+    },
+    "One image per layer holding that layer's ink alone": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Une image par calque, avec l'encre de ce seul calque"
+          }
+        }
+      }
+    },
+    "The pages or the resolution are not valid. Use pages such as 1-3,5 within the document, and a resolution from 1 to 2400 dpi.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les pages ou la résolution ne sont pas valides. Indiquez des pages du document, par exemple 1-3,5, et une résolution de 1 à 2400 ppp."
+          }
+        }
+      }
+    },
+    "Kakimo could not create the images.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kakimo n'a pas pu créer les images."
+          }
+        }
+      }
+    },
+    "Choose the folder that will receive the images of %@.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choisissez le dossier qui recevra les images de %@."
+          }
+        }
+      }
+    },
+    "Isometric Graph": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Isométrique à lignes"
+          }
+        }
+      }
+    },
+    "Isometric Dots": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Isométrique à points"
+          }
+        }
+      }
+    },
+    "Show Background": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Afficher le fond"
+          }
+        }
+      }
+    },
+    "Hide Background": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Masquer le fond"
+          }
+        }
+      }
+    },
+    "Background": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fond"
           }
         }
       }

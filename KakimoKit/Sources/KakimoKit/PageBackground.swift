@@ -17,6 +17,9 @@ public struct PageBackground: Hashable, Sendable {
     /// Vertical lines crossed by two families of diagonals at ±30° from the horizontal, which
     /// form the equilateral triangles of isometric drawing paper.
     case isometric
+    /// Dots on the crossings of the isometric lattice: the corners of the same equilateral
+    /// triangles, without the lines.
+    case isometricDots
   }
 
   /// The pattern.
@@ -27,6 +30,10 @@ public struct PageBackground: Hashable, Sendable {
   public var lineColor: [Double]
   /// The distance between two lines or dots, in points.
   public var spacing: Double
+  /// Whether the paper is hidden: the page then shows plain white, without its pattern and
+  /// without the PDF page behind it, so the ink can be read or exported alone. It is the
+  /// "Background" pseudo-layer's eye.
+  public var isHidden: Bool
 
   /// White paper, as the page of a new document.
   public static let whitePaper = [1.0, 1.0, 1.0, 1.0]
@@ -42,9 +49,11 @@ public struct PageBackground: Hashable, Sendable {
   ///   - paperColor: Red, green, blue and alpha components, each from 0 to 1. Defaults to white.
   ///   - lineColor: The pattern color, as four components. Defaults to light blue-gray.
   ///   - spacing: The distance between lines or dots, in points; at least 2.
+  ///   - isHidden: Whether the paper is hidden. Defaults to shown.
   public init(
     style: Style = .plain, paperColor: [Double] = whitePaper,
-    lineColor: [Double] = defaultLineColor, spacing: Double = defaultSpacing
+    lineColor: [Double] = defaultLineColor, spacing: Double = defaultSpacing,
+    isHidden: Bool = false
   ) {
     precondition(
       paperColor.count == 4 && lineColor.count == 4,
@@ -53,6 +62,7 @@ public struct PageBackground: Hashable, Sendable {
     self.paperColor = paperColor.map { min(max($0, 0), 1) }
     self.lineColor = lineColor.map { min(max($0, 0), 1) }
     self.spacing = max(spacing, 2)
+    self.isHidden = isHidden
   }
 
   /// The color whiteout strokes paint on this page: the paper as it shows, made opaque, so
@@ -64,7 +74,7 @@ public struct PageBackground: Hashable, Sendable {
   /// - Parameter showsPDF: Whether a PDF page is drawn as the paper instead of the pattern.
   /// - Returns: Red, green, blue and alpha components, alpha 1.
   public func whiteoutColor(showsPDF: Bool = false) -> [Double] {
-    showsPDF ? Self.whitePaper : [paperColor[0], paperColor[1], paperColor[2], 1]
+    showsPDF || isHidden ? Self.whitePaper : [paperColor[0], paperColor[1], paperColor[2], 1]
   }
 
   /// Plain white paper.

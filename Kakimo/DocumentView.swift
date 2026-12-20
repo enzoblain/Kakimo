@@ -918,9 +918,9 @@ struct DocumentView: View {
   /// The File menu's export and print commands.
   private var exportActions: ExportActions {
     ExportActions(
-      exportPDF: { DocumentExport.savePDF(of: document) },
-      exportPNG: { DocumentExport.saveImages(of: document, format: .png) },
-      exportSVG: { DocumentExport.saveImages(of: document, format: .svg) },
+      exportPDF: { Task { await DocumentExport.savePDF(of: document) } },
+      exportPNG: { Task { await DocumentExport.saveImages(of: document, format: .png) } },
+      exportSVG: { Task { await DocumentExport.saveImages(of: document, format: .svg) } },
       printDocument: { DocumentExport.printDocument(document) })
   }
 

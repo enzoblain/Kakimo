@@ -33,7 +33,8 @@ struct PaperCommands: View {
     case .ruledWithMargin: "Ruled with Margin"
     case .grid: "Grid"
     case .dots: "Dots"
-    case .isometric: "Isometric"
+    case .isometric: "Isometric Graph"
+    case .isometricDots: "Isometric Dots"
     }
   }
 
@@ -42,6 +43,8 @@ struct PaperCommands: View {
       ForEach(PageBackground.Style.allCases, id: \.self) { Text(Self.name(of: $0)).tag($0) }
     }
     .disabled(actions == nil)
+    Toggle("Show Background", isOn: shownPaper)
+      .disabled(actions == nil)
     Picker("Paper Color", selection: paper(\.paperColor)) {
       ForEach(Self.colors) { Text($0.name).tag($0.components) }
     }
@@ -65,6 +68,18 @@ struct PaperCommands: View {
       set: { value in
         guard var paper = actions?.paper else { return }
         paper[keyPath: keyPath] = value
+        actions?.setPaper(paper)
+      })
+  }
+
+  /// A binding to whether the paper, and the PDF behind it, is shown: the Background
+  /// pseudo-layer's eye.
+  private var shownPaper: Binding<Bool> {
+    Binding(
+      get: { !(actions?.paper ?? .plain).isHidden },
+      set: { shown in
+        guard var paper = actions?.paper else { return }
+        paper.isHidden = !shown
         actions?.setPaper(paper)
       })
   }

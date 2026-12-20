@@ -25,7 +25,7 @@ struct LocalizationTests {
 
   @Test func stringsLookedUpByThePackageAreTranslated() {
     for key in [
-      "Layer %lld", "Draw", "Add Page", "Move to Layer", "Type a formula to preview it.",
+      "Layer %lld", "Page", "Draw", "Add Page", "Move to Layer", "Type a formula to preview it.",
       "a { is not closed.",
     ] {
       #expect(fr(key) != "MISSING", "\(key) has no French translation")
