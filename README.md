@@ -35,8 +35,9 @@ What works now:
 - **Files**: documents open and save as `.kakimo` packages, with File > Open Recent, autosave in place, Revert To > Browse All Versions, and recovery of unsaved work after a crash or force quit.
 - **Customizable toolbar**: View > Customize Toolbar… opens a sheet to hide, show and reorder the toolbar's controls, and View > Show Floating Toolbox floats a glass palette of the main tools over the document; drag its handle to move it. The layout and the toolbox's place are remembered between launches.
 - **Input settings**: in Settings, give each stylus barrel button, the stylus eraser end and the mouse's right and middle buttons a tool (selected tool, pen, eraser, stroke eraser or nothing); the assignment applies whatever tool is selected. Palm rejection ignores the trackpad and mouse while a pen is near the tablet, so a resting palm does not draw, select or follow a link. Two-finger trackpad scrolling keeps scrolling the pages.
+- **Keyboard shortcuts**: in Settings > Shortcuts, click a menu command's shortcut and press new keys; it takes effect at once and is kept across launches. A combination already used by another command, or reserved by macOS or a standard menu, is refused with a message; Delete removes a shortcut and Reset restores the default.
 
-Planned, in order (see the [roadmap](docs/roadmap.md)): display modes and presentation, customizable shortcuts.
+Planned, in order (see the [roadmap](docs/roadmap.md)): display modes and presentation, plugins and localization.
 
 ## Install
 
