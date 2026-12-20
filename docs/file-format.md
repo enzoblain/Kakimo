@@ -1,6 +1,6 @@
 # Kakimo file format
 
-Format version: **3**.
+Format version: **4**.
 
 A Kakimo document is a package: a folder with the `.kakimo` extension that macOS shows as a single file. It holds the document as one JSON file and its attachments as plain files, so it can be read without Kakimo and diffs reasonably under version control.
 
@@ -67,8 +67,8 @@ Readers clamp a color component outside 0 to 1 and a spacing under 2 to the near
 | Key | Type | Description |
 |---|---|---|
 | `points` | array of numbers | The points of the stroke in drawing order, flat, six numbers per point (see below). Its length is a multiple of 6; it may be empty. |
-| `pen` | [pen](#pen) | The stroke's style. Required from version 3; a stroke of an earlier version has none and opens with the standard pen (thin black ink, solid, no fill). |
-| `polyline` | boolean | Whether the points are joined by straight segments (shapes: lines, rectangles, arrows…) instead of a smooth curve (freehand ink). Required from version 3; a stroke of an earlier version has none and opens as freehand. |
+| `pen` | [pen](#pen) | The stroke's style. Required from version 4; a stroke of an earlier version has none and opens with the standard pen (thin black ink, solid, no fill). |
+| `polyline` | boolean | Whether the points are joined by straight segments (shapes: lines, rectangles, arrows…) instead of a smooth curve (freehand ink). Required from version 4; a stroke of an earlier version has none and opens as freehand. |
 
 Each point is six consecutive numbers, all finite:
 
@@ -139,7 +139,7 @@ A one-page US Letter document on ruled paper, with one layer and a two-point str
       "width": 612
     }
   ],
-  "version": 3
+  "version": 4
 }
 ```
 
@@ -148,7 +148,7 @@ A one-page US Letter document on ruled paper, with one layer and a two-point str
 - A reader reads every version up to its own and refuses a file with a later `version`, reporting it as written by a newer Kakimo, rather than opening it and dropping what it does not know on the next save. It reads `format` and `version` before the rest, so a later version is reported as such even when its body no longer fits this schema.
 - Readers ignore keys they do not know.
 - Adding an element that older readers could ignore without losing data on save is still a new version, since they would drop it when saving: every change to what a document holds increases `version`, and this file describes each version's additions.
-- A reader refuses, as corrupted, a file that breaks a rule above: missing or mistyped keys, no page, a page without layers or with two layers sharing an `id`, a non-positive or non-finite page size, a page of version 2 or later without `background`, a stroke of version 3 or later without `pen` or `polyline`, a background `style`, pen `kind` or `dash` this version does not know, a color without exactly four components, a `points` length that is not a multiple of 6, a non-finite number, or an `attachments` entry that is not a folder or holds a subfolder.
+- A reader refuses, as corrupted, a file that breaks a rule above: missing or mistyped keys, no page, a page without layers or with two layers sharing an `id`, a non-positive or non-finite page size, a page of version 2 or later without `background`, a stroke of version 4 or later without `pen` or `polyline`, a background `style`, pen `kind` or `dash` this version does not know, a color without exactly four components, a `points` length that is not a multiple of 6, a non-finite number, or an `attachments` entry that is not a folder or holds a subfolder.
 
 ## History
 
@@ -156,4 +156,5 @@ A one-page US Letter document on ruled paper, with one layer and a two-point str
 |---|---|
 | 1 | First version: pages with size, layers with name and visibility, active layer, strokes with pressure, tilt and time, attachments. |
 | 2 | Page `background`: pattern, paper color, line color and spacing. Version 1 pages open on plain white paper. |
-| 3 | Stroke `pen` (kind, color and opacity, width, pressure share, dash, fill) and `polyline`. Strokes of earlier versions open with the standard pen, as freehand. |
+| 3 | Reserved for the page `pdf` reference of milestone M3 (PDF backgrounds), not yet part of this specification. |
+| 4 | Stroke `pen` (kind, color and opacity, width, pressure share, dash, fill) and `polyline`. Strokes of earlier versions open with the standard pen, as freehand. |

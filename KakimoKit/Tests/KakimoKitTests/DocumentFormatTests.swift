@@ -188,7 +188,7 @@ struct DocumentFormatTests {
         "name":"Ink","strokes":[{"pen":{"color":[0,0,0,1],"dash":"solid","fill":0,"kind":"pen",\
         "minimumPressureWidth":0.25,"width":1.41},\
         "points":[10,20,0.5,-0.25,0.75,0,30.5,40,1,0,0,0.125],"polyline":false}],\
-        "visible":true}],"width":612}],"version":3}
+        "visible":true}],"width":612}],"version":4}
         """)
   }
 
@@ -295,7 +295,7 @@ struct DocumentFormatTests {
   @Test func outOfRangePenValuesAreClamped() throws {
     let wrapper = package(
       json: """
-        {"format":"kakimo","version":3,"pages":[{"width":100,"height":50,\
+        {"format":"kakimo","version":4,"pages":[{"width":100,"height":50,\
         "activeLayer":"6F1C2A4E-0B7D-4E8A-9C3F-2D5B8E1A7C40","background":{"style":"plain",\
         "paperColor":[1,1,1,1],"lineColor":[0,0,0,1],"spacing":10},"layers":[\
         {"id":"6F1C2A4E-0B7D-4E8A-9C3F-2D5B8E1A7C40","name":"A","visible":true,"strokes":[\
@@ -316,15 +316,15 @@ struct DocumentFormatTests {
 
   @Test func refusesALaterVersion() {
     expectError(
-      .unsupportedVersion(4),
-      opening: package(json: #"{"format":"kakimo","version":4,"pages":"anything"}"#))
+      .unsupportedVersion(5),
+      opening: package(json: #"{"format":"kakimo","version":5,"pages":"anything"}"#))
   }
 
   @Test func refusesBrokenStrokeStyles() {
     func document(stroke: String) -> FileWrapper {
       package(
         json: """
-          {"format":"kakimo","version":3,"pages":[{"width":100,"height":50,\
+          {"format":"kakimo","version":4,"pages":[{"width":100,"height":50,\
           "activeLayer":"6F1C2A4E-0B7D-4E8A-9C3F-2D5B8E1A7C40","background":{"style":"plain",\
           "paperColor":[1,1,1,1],"lineColor":[0,0,0,1],"spacing":10},"layers":[\
           {"id":"6F1C2A4E-0B7D-4E8A-9C3F-2D5B8E1A7C40","name":"A","visible":true,\

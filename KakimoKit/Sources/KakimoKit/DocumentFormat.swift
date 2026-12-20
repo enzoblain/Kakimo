@@ -8,7 +8,7 @@ public enum DocumentFormat {
 
   /// The format version this build writes. It reads every version up to this one and refuses
   /// later ones, which may hold elements it would silently drop on the next save.
-  public static let currentVersion = 3
+  public static let currentVersion = 4
 
   /// The name of the JSON file inside the package.
   static let contentsName = "document.json"
@@ -133,7 +133,7 @@ extension DocumentContents {
   }
 }
 
-/// The JSON representation of a document, version 3.
+/// The JSON representation of a document, version 4.
 struct DocumentFile: Codable {
   /// The keys every version keeps, read before the rest of the file.
   struct Header: Decodable {
@@ -168,9 +168,9 @@ struct DocumentFile: Codable {
     /// Six values per point, flat, which keeps the file about half the size of an array of
     /// objects with repeated keys.
     var points: [Double]
-    /// Required from version 3; older strokes have none and open with the standard pen.
+    /// Required from version 4; older strokes have none and open with the standard pen.
     var pen: PenFile?
-    /// Required from version 3; older strokes have none and open as freehand strokes.
+    /// Required from version 4; older strokes have none and open as freehand strokes.
     var polyline: Bool?
   }
 
@@ -300,7 +300,7 @@ extension DocumentFile.StrokeFile {
   /// - Parameter version: The format version of the file, which says whether the stroke must
   ///   have a pen and a polyline flag.
   /// - Returns: The stroke, with the standard pen and drawn freehand when a file older than
-  ///   version 3 gives no style.
+  ///   version 4 gives no style.
   /// - Throws: ``DocumentFormatError/corrupted(_:)`` if the stroke breaks a rule of the format.
   func stroke(version: Int) throws -> Stroke {
     let stride = DocumentFormat.valuesPerPoint
@@ -310,7 +310,7 @@ extension DocumentFile.StrokeFile {
     guard points.allSatisfy(\.isFinite) else {
       throw DocumentFormatError.corrupted("stroke with a value that is not a finite number")
     }
-    if version >= 3, pen == nil || polyline == nil {
+    if version >= 4, pen == nil || polyline == nil {
       throw DocumentFormatError.corrupted("stroke without pen or polyline")
     }
     return Stroke(

@@ -102,6 +102,8 @@ struct StrokeInput: NSViewRepresentable {
   var snapsToGrid = false
   /// Whether shape directions snap to multiples of 15° and the set square turns in 15° steps.
   var snapsAngles = false
+  /// Called when the pointer or the pen presses on the page, whatever the tool.
+  var onPress: () -> Void = {}
   /// Called for every sample of the stroke being drawn.
   var onSample: (InputSample) -> Void
   /// Called with each finished stroke.
@@ -124,6 +126,7 @@ struct StrokeInput: NSViewRepresentable {
     view.pen = pen
     view.snapsToGrid = snapsToGrid
     view.snapsAngles = snapsAngles
+    view.onPress = onPress
     view.onSample = onSample
     view.onStroke = onStroke
     view.onErase = onErase
@@ -142,6 +145,7 @@ struct StrokeInput: NSViewRepresentable {
     view.pen = pen
     view.snapsToGrid = snapsToGrid
     view.snapsAngles = snapsAngles
+    view.onPress = onPress
     view.onSample = onSample
     view.onStroke = onStroke
     view.onErase = onErase
@@ -184,6 +188,8 @@ final class StrokeInputView: NSView {
       if background != oldValue { needsDisplay = true }
     }
   }
+  /// Called when the pointer or the pen presses on the page, whatever the tool.
+  var onPress: () -> Void = {}
   /// Called for every sample of the stroke being drawn.
   var onSample: (InputSample) -> Void = { _ in }
   /// Called with each finished stroke.
@@ -301,6 +307,7 @@ final class StrokeInputView: NSView {
   override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
   override func mouseDown(with event: NSEvent) {
+    onPress()
     // The mode is fixed for the whole gesture, so lifting the pen mid-way cannot switch it.
     // A pen flipped to its eraser end uses the selected eraser, or the partial one.
     erasing = tabletDevice == .eraser ? (tool.eraserMode ?? .partial) : tool.eraserMode

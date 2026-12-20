@@ -58,10 +58,10 @@ struct DocumentView: View {
             strokes: page.activeLayer.isVisible ? page.strokes : [],
             strokesBelow: page.visibleStrokesBelow, strokesAbove: page.visibleStrokesAbove,
             tool: tool, pen: activePen, snapsToGrid: snapsToGrid, snapsAngles: snapsAngles,
-            onSample: { sample in
-              if index != currentIndex { currentIndex = index }
-              recordSample(sample)
-            },
+            // Any press makes this the current page, whatever the tool, so the page and layer
+            // commands act on the page last worked on.
+            onPress: { if index != currentIndex { currentIndex = index } },
+            onSample: recordSample,
             onStroke: { page.add($0) }, onEraseStart: { page.beginErasure() },
             onErase: { page.erase(leaving: $0) }, onEraseEnd: { page.endErasure() }
           )
@@ -269,6 +269,8 @@ struct PageView: View {
   var snapsToGrid = false
   /// Whether shape directions and the set square snap to 15° steps.
   var snapsAngles = false
+  /// Called when the pointer or the pen presses on the page, whatever the tool.
+  var onPress: () -> Void = {}
   /// Called for every input sample of the stroke being drawn.
   var onSample: (InputSample) -> Void = { _ in }
   /// Called with each finished stroke.
@@ -297,7 +299,7 @@ struct PageView: View {
           strokes: strokes,
           strokesBelow: strokesBelow, strokesAbove: strokesAbove,
           tool: tool, pen: pen, snapsToGrid: snapsToGrid, snapsAngles: snapsAngles,
-          onSample: onSample, onStroke: onStroke, onErase: onErase,
+          onPress: onPress, onSample: onSample, onStroke: onStroke, onErase: onErase,
           onEraseStart: onEraseStart, onEraseEnd: onEraseEnd)
       }
       .accessibilityElement(children: .ignore)
