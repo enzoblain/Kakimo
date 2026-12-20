@@ -415,11 +415,30 @@ struct DocumentView: View {
     case .style:
       let page = document.pages[current]
       Button("Style", systemImage: "paintpalette") { showsStyle.toggle() }
-        .disabled(!tool.drawsStrokes && tool != .text && tool.eraserMode == nil)
+        .disabled(
+          !tool.drawsStrokes && tool != .text && tool.eraserMode == nil
+            && selectedText(on: page) == nil
+        )
         .help("Color, opacity, width, dashes and fill; font, size and alignment for text")
         .popover(isPresented: $showsStyle) {
           if tool == .text {
             TextStyleControls(style: $textStyle).id(styleVersion)
+          } else if !tool.drawsStrokes, tool.eraserMode == nil, let box = selectedText(on: page) {
+            // A selected text box is restyled in place, as Xournal++'s font button does.
+            TextStyleControls(
+              style: Binding(
+                get: { box },
+                set: { new in
+                  page.restyleSelectedText {
+                    $0.fontName = new.fontName
+                    $0.size = new.size
+                    $0.isBold = new.isBold
+                    $0.isItalic = new.isItalic
+                    $0.alignment = new.alignment
+                    $0.color = new.color
+                    $0.link = new.link
+                  }
+                }))
           } else {
             StyleControls(
               pen: Binding(get: { activePen }, set: { pens[styleKey] = $0 }), tool: styleKey,
@@ -620,13 +639,24 @@ struct DocumentView: View {
     for page in document.pages where page !== kept { page.clearSelection() }
   }
 
-  /// The picture selected on its own on the current page, for Edit > Link….
-  private var selectedImage: (page: Page, id: PageImage.ID)? {
+  /// The text box a selection holds on its own, for the Style popover.
+  private func selectedText(on page: Page) -> TextBox? {
+    guard page.selection.isEmpty, page.selectedObjects.count == 1,
+      case .textBox(let id) = page.selectedObjects.first
+    else { return nil }
+    return page.textBoxes.first { $0.id == id }
+  }
+
+  /// The object selected on its own on the current page, for Edit > Link….
+  private var selectedLinkable: (page: Page, object: PageObject)? {
     let page = document.pages[current]
     guard page.selection.isEmpty, page.selectedObjects.count == 1,
-      case .image(let id) = page.selectedObjects.first
+      let object = page.selectedObjects.first
     else { return nil }
-    return (page, id)
+    switch object {
+    case .image, .textBox: return (page, object)
+    case .formula: return nil
+    }
   }
 
   /// Puts a formula the sheet finished on its page, or updates the one it edited.
@@ -648,8 +678,14 @@ struct DocumentView: View {
   ///   - data: The bytes of the picture.
   ///   - page: The page to put it on.
   ///   - center: Where its center goes, in page coordinates; the page's center by default.
-  private func place(_ data: Data, on page: Page, centeredAt center: CGPoint? = nil) {
-    guard let placed = document.insertImage(data: data, on: page, centeredAt: center) else {
+  ///   - area: A dragged rectangle the picture fills, keeping its shape.
+  private func place(
+    _ data: Data, on page: Page, centeredAt center: CGPoint? = nil, fitting area: CGRect? = nil
+  ) {
+    guard
+      let placed = document.insertImage(
+        data: data, on: page, centeredAt: center, fitting: area)
+    else {
       NSSound.beep()
       return
     }
@@ -670,27 +706,69 @@ struct DocumentView: View {
           if let data { place(data, on: page) }
         }
       },
-      editLink: selectedImage.map { selected in { editLink(of: selected.id, on: selected.page) } })
+      editLink: { editLink() })
   }
 
-  /// Asks for the address a picture opens; an empty answer removes the link.
-  private func editLink(of id: PageImage.ID, on page: Page) {
+  /// Asks for a link and applies it to the selected picture or text box. With nothing
+  /// selected, it makes a new text box that opens the address, the equivalent of Xournal++'s
+  /// link object.
+  private func editLink() {
+    let page = document.pages[current]
+    let target = selectedLinkable
+    let creating = target == nil
+    var existing = ""
+    switch target?.object {
+    case .image(let id): existing = page.images.first { $0.id == id }?.link ?? ""
+    case .textBox(let id): existing = page.textBoxes.first { $0.id == id }?.link ?? ""
+    default: break
+    }
     let alert = NSAlert()
     alert.messageText = String(localized: "Link")
-    alert.informativeText = String(localized: "Opens when you ⌘-click the picture.")
-    let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 300, height: 24))
-    field.placeholderString = String(localized: "https://…")
-    field.stringValue = page.images.first { $0.id == id }?.link ?? ""
-    alert.accessoryView = field
-    alert.addButton(withTitle: String(localized: "Set Link"))
+    alert.informativeText =
+      creating
+      ? String(localized: "Adds text that opens the address when you ⌘-click it.")
+      : String(localized: "Opens when you ⌘-click the object.")
+    let address = NSTextField(frame: NSRect(x: 0, y: 0, width: 300, height: 24))
+    address.placeholderString = String(localized: "https://…")
+    address.stringValue = existing
+    let label = NSTextField(frame: NSRect(x: 0, y: 32, width: 300, height: 24))
+    label.placeholderString = String(localized: "Text")
+    let accessory = NSView(frame: NSRect(x: 0, y: 0, width: 300, height: creating ? 56 : 24))
+    accessory.addSubview(address)
+    if creating { accessory.addSubview(label) }
+    alert.accessoryView = accessory
+    alert.addButton(withTitle: String(localized: creating ? "Add Link" : "Set Link"))
     alert.addButton(withTitle: String(localized: "Cancel"))
-    alert.window.initialFirstResponder = field
+    alert.window.initialFirstResponder = creating ? label : address
     guard alert.runModal() == .alertFirstButtonReturn else { return }
-    let text = field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
-    if text.isEmpty {
-      page.setImageLink(nil, for: id)
-    } else if !page.setImageLink(text, for: id), ObjectLink.normalized(text) == nil {
-      NSSound.beep()
+    let text = address.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+    switch target?.object {
+    case .image(let id):
+      if text.isEmpty {
+        page.setImageLink(nil, for: id)
+      } else if !page.setImageLink(text, for: id), ObjectLink.normalized(text) == nil {
+        NSSound.beep()
+      }
+    case .textBox:
+      if text.isEmpty {
+        page.restyleSelectedText(named: "Change Link") { $0.link = nil }
+      } else if let url = ObjectLink.normalized(text) {
+        page.restyleSelectedText(named: "Change Link") { $0.link = url }
+      } else {
+        NSSound.beep()
+      }
+    default:
+      guard let url = ObjectLink.normalized(text) else {
+        NSSound.beep()
+        return
+      }
+      let shown = label.stringValue.isEmpty ? text : label.stringValue
+      let box = TextBox(
+        text: shown, x: max((page.size.width - TextBox.defaultWidth) / 2, 0),
+        y: page.size.height / 2, color: [0.05, 0.3, 0.8, 1], link: url)
+      clearSelections()
+      page.add(box)
+      page.select([], objects: [.textBox(box.id)])
     }
   }
 
@@ -699,7 +777,7 @@ struct DocumentView: View {
     let page = document.pages[current]
     return SelectionActions(
       hasSelection: page.hasSelection,
-      hasStrokeSelection: !page.selection.isEmpty,
+      hasStrokeSelection: page.hasSelection,
       duplicate: { page.duplicateSelection(offset: Self.pasteOffset) },
       reorder: { page.reorderSelection($0) },
       moveToLayer: { page.moveSelectionToLayer(up: $0) },
@@ -834,9 +912,9 @@ struct DocumentView: View {
         clearSelections(except: page)
         page.selectAll()
       },
-      onImageTool: { point in
+      onImageTool: { point, area in
         guard let data = ImageSource.chooseFile() else { return }
-        place(data, on: page, centeredAt: point)
+        place(data, on: page, centeredAt: point, fitting: area)
       },
       onInsertSpace: { document.insertSpace(at: $0, amount: $1, onPage: index, above: $2) },
       onTransform: { page.apply($0) },
@@ -1089,7 +1167,7 @@ struct PageView: View {
   /// Called when Edit > Select All selects everything on the page.
   var onSelectAll: () -> Void = {}
   /// Called with the position of a click with the image tool.
-  var onImageTool: (CGPoint) -> Void = { _ in }
+  var onImageTool: (CGPoint, CGRect?) -> Void = { _, _ in }
   /// Called with the height where a space gesture started and the distance dragged down.
   var onInsertSpace: (Double, Double, Bool) -> Void = { _, _, _ in }
   /// Called with the edit a handle or body drag of the selection produced.

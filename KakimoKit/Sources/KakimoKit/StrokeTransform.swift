@@ -148,7 +148,7 @@ public struct StrokeClipboard: Hashable, Sendable, Codable {
     var result: StrokeBounds?
     func add(_ box: StrokeBounds) { result = result.map { $0.union(box) } ?? box }
     for box in strokes.compactMap(\.bounds) { add(box) }
-    for frame in textBoxes.map(\.bounds) + images.map(\.rect) + formulas.map(\.rect) {
+    for frame in textBoxes.map(\.frame) + images.map(\.frame) + formulas.map(\.frame) {
       let f = frame.standardized
       add(StrokeBounds(minX: f.minX, minY: f.minY, maxX: f.maxX, maxY: f.maxY))
     }

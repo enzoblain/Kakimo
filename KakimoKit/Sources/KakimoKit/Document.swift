@@ -181,18 +181,24 @@ extension Document {
   ///   - page: A page of this document.
   ///   - center: Where the picture's center goes, in page coordinates; the page's center by
   ///     default.
+  ///   - area: A rectangle the user dragged: the picture then keeps its shape and fills as
+  ///     much of it as it can, centered, as in Xournal++, instead of its natural size.
   /// - Returns: The placed picture, or `nil` if the data is not a picture.
   @discardableResult
-  public func insertImage(data: Data, on page: Page, centeredAt center: CGPoint? = nil)
-    -> PageImage?
-  {
+  public func insertImage(
+    data: Data, on page: Page, centeredAt center: CGPoint? = nil, fitting area: CGRect? = nil
+  ) -> PageImage? {
     guard let picture = ImageRenderer.decode(data), picture.width > 0, picture.height > 0
     else { return nil }
     var size = CGSize(width: picture.width, height: picture.height)
     let room = CGSize(width: page.size.width * 0.8, height: page.size.height * 0.8)
-    let fit = min(1, room.width / size.width, room.height / size.height)
+    var fit = min(1, room.width / size.width, room.height / size.height)
+    var target = center ?? CGPoint(x: page.size.width / 2, y: page.size.height / 2)
+    if let area = area?.standardized, area.width >= 1, area.height >= 1 {
+      fit = min(area.width / size.width, area.height / size.height)
+      target = CGPoint(x: area.midX, y: area.midY)
+    }
     size = CGSize(width: size.width * fit, height: size.height * fit)
-    let target = center ?? CGPoint(x: page.size.width / 2, y: page.size.height / 2)
     let origin = CGPoint(
       x: min(max(target.x - size.width / 2, 0), max(page.size.width - size.width, 0)),
       y: min(max(target.y - size.height / 2, 0), max(page.size.height - size.height, 0)))

@@ -14,6 +14,11 @@ public struct PageImage: Identifiable, Hashable, Sendable, Codable {
   public var rect: CGRect
   /// The address the picture opens when clicked, or `nil`.
   public var link: String?
+  /// The rotation around the center of ``rect``, in radians, clockwise on screen.
+  public var angle: Double
+
+  /// The smallest upright rectangle holding the picture once rotated.
+  public var frame: CGRect { rect.rotatedBounds(by: angle) }
 
   /// Creates a placed picture.
   ///
@@ -22,11 +27,15 @@ public struct PageImage: Identifiable, Hashable, Sendable, Codable {
   ///   - attachment: The file name of the picture in the document's attachments.
   ///   - rect: Where it is drawn, in page coordinates.
   ///   - link: The address it opens when clicked.
-  public init(id: UUID = UUID(), attachment: String, rect: CGRect, link: String? = nil) {
+  ///   - angle: The rotation around its center, in radians.
+  public init(
+    id: UUID = UUID(), attachment: String, rect: CGRect, link: String? = nil, angle: Double = 0
+  ) {
     self.id = id
     self.attachment = attachment
     self.rect = rect
     self.link = link
+    self.angle = angle
   }
 }
 
@@ -138,6 +147,7 @@ public enum ImageRenderer {
     for image in images {
       guard let picture = source(image.attachment) else { continue }
       context.saveGState()
+      context.rotate(around: CGPoint(x: image.rect.midX, y: image.rect.midY), by: image.angle)
       // CGContext.draw puts the picture's top at the rectangle's maximum y, which is the
       // bottom in a top-left context; flip around the rectangle to keep it upright.
       context.translateBy(x: image.rect.minX, y: image.rect.maxY)

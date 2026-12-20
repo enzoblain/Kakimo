@@ -242,7 +242,7 @@ struct StrokeInput: NSViewRepresentable {
   /// Called when Edit > Select All selects everything on the page.
   var onSelectAll: () -> Void = {}
   /// Called with the position of a click with the image tool.
-  var onImageTool: (CGPoint) -> Void = { _ in }
+  var onImageTool: (CGPoint, CGRect?) -> Void = { _, _ in }
   /// Called with the height where a space gesture started and the distance dragged down, in
   /// points.
   var onInsertSpace: (Double, Double, Bool) -> Void = { _, _, _ in }
@@ -398,7 +398,7 @@ final class StrokeInputView: NSView, NSUserInterfaceValidations {
   /// Called when Edit > Select All selects everything on the page.
   var onSelectAll: () -> Void = {}
   /// Called with the position of a click with the image tool.
-  var onImageTool: (CGPoint) -> Void = { _ in }
+  var onImageTool: (CGPoint, CGRect?) -> Void = { _, _ in }
   /// The points of the selection gesture in progress, `nil` between gestures.
   private var selectionPath: [CGPoint]?
   /// Called with the edit a handle or body drag of the selection produced.
@@ -467,6 +467,8 @@ final class StrokeInputView: NSView, NSUserInterfaceValidations {
       }
     }
   }
+  /// The rectangle being dragged with the Image tool, from where it began to where it is.
+  var imageToolDrag: (start: CGPoint, current: CGPoint)?
   /// The text boxes of the page, drawn over the strokes. The one being edited is drawn by its
   /// text view instead.
   var textBoxes: [TextBox] = [] {
@@ -481,6 +483,7 @@ final class StrokeInputView: NSView, NSUserInterfaceValidations {
       box.fontName = textStyle.fontName
       box.size = textStyle.size
       box.isBold = textStyle.isBold
+      box.isItalic = textStyle.isItalic
       box.alignment = textStyle.alignment
       box.color = textStyle.color
       // The link follows the popover only when it was changed there, so styling another box
@@ -913,20 +916,19 @@ final class StrokeInputView: NSView, NSUserInterfaceValidations {
     }
     if event.modifierFlags.contains(.command), followLink(at: location) { return }
     if gestureTool == .latex {
-      onFormulaTap(formulas.last { $0.rect.contains(location) }?.id, location)
+      onFormulaTap(formulas.last { $0.frame.contains(location) }?.id, location)
       return
     }
     if gestureTool == .image {
       // The file panel runs a modal loop that swallows this press's release, so the gesture
       // ends here and the panel opens once the press is handled.
-      activeButton = nil
-      DispatchQueue.main.async { [weak self] in self?.onImageTool(location) }
+      imageToolDrag = (location, location)
       return
     }
     if gestureTool == .text {
       // A click outside the box being edited ends that edit; it then edits or places another.
       endTextEditing()
-      let hit = textBoxes.last { $0.bounds.contains(location) }
+      let hit = textBoxes.last { $0.frame.contains(location) }
       editingOriginal = hit
       beginTextEditing(hit ?? newTextBox(at: location))
       return
@@ -1094,8 +1096,8 @@ final class StrokeInputView: NSView, NSUserInterfaceValidations {
   private func hit(at location: CGPoint) -> PageHit? {
     HitTesting.hit(
       atX: location.x, y: location.y, tolerance: hitReach, layers: layers,
-      textBoxes: textBoxes.map { ($0.id, $0.bounds) }, images: images.map { ($0.id, $0.rect) },
-      formulas: formulas.map { ($0.id, $0.rect) })
+      textBoxes: textBoxes.map { ($0.id, $0.frame) }, images: images.map { ($0.id, $0.frame) },
+      formulas: formulas.map { ($0.id, $0.frame) })
   }
 
   /// Splits hits into the strokes and the objects they name.
@@ -1115,8 +1117,8 @@ final class StrokeInputView: NSView, NSUserInterfaceValidations {
 
   /// The frame of every object on the page.
   private var objectFrames: [(object: PageObject, frame: CGRect)] {
-    textBoxes.map { (.textBox($0.id), $0.bounds) } + images.map { (.image($0.id), $0.rect) }
-      + formulas.map { (.formula($0.id), $0.rect) }
+    textBoxes.map { (.textBox($0.id), $0.frame) } + images.map { (.image($0.id), $0.frame) }
+      + formulas.map { (.formula($0.id), $0.frame) }
   }
 
   /// The box around the selected strokes and objects, `nil` when nothing is selected.
@@ -1241,7 +1243,7 @@ final class StrokeInputView: NSView, NSUserInterfaceValidations {
 
   /// The address of the linked text box or picture under a point, the top one first.
   private func objectLink(at location: CGPoint) -> URL? {
-    if let box = textBoxes.last(where: { $0.bounds.contains(location) && $0.link != nil }) {
+    if let box = textBoxes.last(where: { $0.frame.contains(location) && $0.link != nil }) {
       return ObjectLink.url(for: box.link)
     }
     return ObjectLink.url(
@@ -1780,7 +1782,12 @@ final class StrokeInputView: NSView, NSUserInterfaceValidations {
 
   private func move(_ event: NSEvent) {
     guard event.buttonNumber == activeButton, !ignoringGesture else { return }
-    if gestureTool == .text || gestureTool == .latex || gestureTool == .image { return }
+    if gestureTool == .image {
+      imageToolDrag?.current = convert(event.locationInWindow, from: nil)
+      needsDisplay = true
+      return
+    }
+    if gestureTool == .text || gestureTool == .latex { return }
     if let drag = handDrag {
       let now = event.locationInWindow
       pan(byX: now.x - drag.lastInWindow.x, y: now.y - drag.lastInWindow.y)
@@ -1812,7 +1819,7 @@ final class StrokeInputView: NSView, NSUserInterfaceValidations {
       return
     }
     if imageDrag != nil {
-      imageDrag?.current = convert(event.locationInWindow, from: nil)
+      imageToolDrag?.current = convert(event.locationInWindow, from: nil)
       imageDrag?.free = event.modifierFlags.contains(.option)
       needsDisplay = true
       return
@@ -1892,6 +1899,17 @@ final class StrokeInputView: NSView, NSUserInterfaceValidations {
     StrokeRenderer.draw(spaced(strokes), in: context, dirtyRect: dirtyRect, whiteout: whiteout)
     StrokeRenderer.draw(strokesAbove, in: context, dirtyRect: dirtyRect, whiteout: whiteout)
     TextRenderer.draw(spaced(textBoxes.filter { $0.id != editing?.box.id }), in: context)
+    if let drag = imageToolDrag {
+      let zoom = viewZoom
+      context.setStrokeColor(NSColor.controlAccentColor.cgColor)
+      context.setLineWidth(1 / zoom)
+      context.setLineDash(phase: 0, lengths: [4 / zoom, 3 / zoom])
+      context.stroke(
+        CGRect(
+          x: min(drag.start.x, drag.current.x), y: min(drag.start.y, drag.current.y),
+          width: abs(drag.current.x - drag.start.x), height: abs(drag.current.y - drag.start.y)))
+      context.setLineDash(phase: 0, lengths: [])
+    }
     if !matches.isEmpty {
       context.setFillColor(NSColor.systemYellow.withAlphaComponent(0.4).cgColor)
       for rect in matches where rect.intersects(dirtyRect) { context.fill(rect) }
@@ -1913,7 +1931,22 @@ final class StrokeInputView: NSView, NSUserInterfaceValidations {
       ignoringGesture = false
       return
     }
-    if gestureTool == .text || gestureTool == .latex || gestureTool == .image { return }
+    if gestureTool == .image, let drag = imageToolDrag {
+      imageToolDrag = nil
+      needsDisplay = true
+      let end = convert(event.locationInWindow, from: nil)
+      let area = CGRect(
+        x: min(drag.start.x, end.x), y: min(drag.start.y, end.y),
+        width: abs(end.x - drag.start.x), height: abs(end.y - drag.start.y))
+      let dragged = hypot(end.x - drag.start.x, end.y - drag.start.y) > tapSlop
+      // The file panel runs a modal loop, so it opens once this release is handled.
+      DispatchQueue.main.async { [weak self] in
+        self?.onImageTool(
+          dragged ? CGPoint(x: area.midX, y: area.midY) : drag.start, dragged ? area : nil)
+      }
+      return
+    }
+    if gestureTool == .text || gestureTool == .latex { return }
     if let drag = handDrag {
       handDrag = nil
       NSCursor.pop()
@@ -2347,7 +2380,7 @@ extension StrokeInputView {
       text: "", x: location.x, y: location.y,
       width: min(TextBox.defaultWidth, max(40, Double(pageSize.width - location.x) - 4)),
       fontName: box.fontName, size: box.size, isBold: box.isBold, alignment: box.alignment,
-      color: box.color)
+      color: box.color, isItalic: box.isItalic)
     return box
   }
 
@@ -2362,6 +2395,15 @@ extension StrokeInputView {
       self.onTextPreview(box)
     }
     view.onEscape = { [weak self] in self?.endTextEditing() }
+    view.onStyleKey = { [weak self] change in
+      guard let self, var box = self.editing?.box else { return }
+      change(&box)
+      self.editing?.box = box
+      self.editing?.view.restyle(box)
+      self.onTextPreview(box)
+      self.onTextEditStart(box)
+      self.needsDisplay = true
+    }
     // The resignation is reported later in the run loop, by when another box may be open: it
     // ends only its own edit.
     view.onResign = { [weak self, weak view] in
@@ -2438,6 +2480,7 @@ final class TextEditorView: NSTextView {
       case .left: .left
       case .center: .center
       case .right: .right
+      case .justified: .justified
       }
     self.font = font
     textColor = color
@@ -2466,6 +2509,24 @@ final class TextEditorView: NSTextView {
   override var undoManager: UndoManager? { ownUndoManager }
 
   override func cancelOperation(_ sender: Any?) { onEscape() }
+
+  /// Called with a style change asked from the keyboard: ⌘B, ⌘I, ⌘+ and ⌘-.
+  var onStyleKey: ((inout TextBox) -> Void) -> Void = { _ in }
+
+  override func performKeyEquivalent(with event: NSEvent) -> Bool {
+    guard
+      event.modifierFlags.intersection(.deviceIndependentFlagsMask) == .command
+        || event.modifierFlags.intersection(.deviceIndependentFlagsMask) == [.command, .shift]
+    else { return super.performKeyEquivalent(with: event) }
+    switch event.charactersIgnoringModifiers {
+    case "b": onStyleKey { $0.isBold.toggle() }
+    case "i": onStyleKey { $0.isItalic.toggle() }
+    case "+", "=": onStyleKey { $0.size = min($0.size + 1, 200) }
+    case "-": onStyleKey { $0.size = max($0.size - 1, 6) }
+    default: return super.performKeyEquivalent(with: event)
+    }
+    return true
+  }
 
   /// Clicking another page or control ends the edit too, so no text stays unsaved.
   override func resignFirstResponder() -> Bool {
