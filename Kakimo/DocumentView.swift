@@ -94,6 +94,32 @@ struct DocumentView: View {
     RealScale.zoom(screenPointsPerInch: screenPointsPerInch)
   }
 
+  /// Every page, in the chosen layout.
+  @ViewBuilder private var pageStack: some View {
+    // Lazy: only the pages near the viewport are built, which keeps a 200-page PDF smooth.
+    if layout.scrollsHorizontally {
+      LazyHStack(alignment: .top, spacing: margin) {
+        ForEach(Array(document.pages.enumerated()), id: \.element.id) { index, page in
+          pageView(at: index, page: page)
+        }
+      }
+    } else {
+      LazyVStack(spacing: margin) {
+        ForEach(layout.rows(pageCount: document.pages.count), id: \.self) { row in
+          // Pages of different sizes line up on their top edge, as in a book spread.
+          HStack(alignment: .top, spacing: margin) {
+            ForEach(row, id: \.self) { index in
+              let page = document.pages[index]
+              // The page's own identity, so its input view never passes to another page
+              // after a move, and a jump can aim at a page inside a wide row.
+              pageView(at: index, page: page).id(page.id)
+            }
+          }
+        }
+      }
+    }
+  }
+
   /// A text selection and the page it is on.
   private struct PageTextSelection {
     var page: Page
@@ -107,36 +133,13 @@ struct DocumentView: View {
 
   var body: some View {
     ScrollView([.horizontal, .vertical]) {
-      // Lazy: only the pages near the viewport are built, which keeps a 200-page PDF smooth.
-      Group {
-        if layout.scrollsHorizontally {
-          LazyHStack(alignment: .top, spacing: margin) {
-            ForEach(Array(document.pages.enumerated()), id: \.element.id) { index, page in
-              pageView(at: index, page: page)
-            }
-          }
-        } else {
-          LazyVStack(spacing: margin) {
-            ForEach(layout.rows(pageCount: document.pages.count), id: \.self) { row in
-              // Pages of different sizes line up on their top edge, as in a book spread.
-              HStack(alignment: .top, spacing: margin) {
-                ForEach(row, id: \.self) { index in
-                  let page = document.pages[index]
-                  // The page's own identity, so its input view never passes to another page
-                  // after a move, and a jump can aim at a page inside a wide row.
-                  pageView(at: index, page: page).id(page.id)
-                }
-              }
-            }
-          }
-        }
-      }
-      .padding(margin)
-      // At least the viewport, so a page smaller than the window stays centered.
-      .frame(
-        minWidth: viewport.size.width, minHeight: viewport.size.height
-      )
-      .scrollTargetLayout()
+      pageStack
+        .padding(margin)
+        // At least the viewport, so a page smaller than the window stays centered.
+        .frame(
+          minWidth: viewport.size.width, minHeight: viewport.size.height
+        )
+        .scrollTargetLayout()
     }
     .safeAreaInset(edge: .leading, spacing: 0) {
       if showsThumbnails {
