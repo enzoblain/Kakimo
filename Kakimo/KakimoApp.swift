@@ -122,6 +122,16 @@ struct KakimoApp: App {
           Button("Back") { navigationActions?.back() }
             .shortcut(.back)
             .disabled(!(navigationActions?.canGoBack ?? false))
+          Button("Forward") { navigationActions?.forward() }
+            .shortcut(.forward)
+            .disabled(!(navigationActions?.canGoForward ?? false))
+          Divider()
+          Button("Next Annotated Page") { navigationActions?.nextAnnotatedPage() }
+            .shortcut(.nextAnnotatedPage)
+            .disabled(!(navigationActions?.canGoNextAnnotated ?? false))
+          Button("Previous Annotated Page") { navigationActions?.previousAnnotatedPage() }
+            .shortcut(.previousAnnotatedPage)
+            .disabled(!(navigationActions?.canGoPreviousAnnotated ?? false))
         }
       }
       CommandGroup(after: .textEditing) {

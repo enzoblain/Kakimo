@@ -76,6 +76,34 @@ struct DrawingSettingsView: View {
     Snapping.defaultAngleTolerance
   @AppStorage(SnappingDefaults.snapsRecognizedShapesKey) private var snapsRecognizedShapes = false
 
+  /// The color of the laser variant being edited.
+  private var laserColor: Binding<Color> {
+    let isPen = store.laser.variant == .pen
+    return Binding(
+      get: {
+        let c = isPen ? store.laser.penColor : store.laser.highlighterColor
+        return Color(.sRGB, red: c[0], green: c[1], blue: c[2], opacity: c[3])
+      },
+      set: {
+        guard let c = NSColor($0).usingColorSpace(.sRGB) else { return }
+        let components = [c.redComponent, c.greenComponent, c.blueComponent, c.alphaComponent].map {
+          Double($0)
+        }
+        if isPen {
+          store.laser.penColor = components
+        } else {
+          store.laser.highlighterColor = components
+        }
+      })
+  }
+
+  /// The size step of the laser variant being edited.
+  private var laserSize: Binding<Int> {
+    Binding(
+      get: { store.laser.sizeIndex[store.laser.variant] ?? 2 },
+      set: { store.laser.sizeIndex[store.laser.variant] = $0 })
+  }
+
   var body: some View {
     Form {
       Section("Pressure") {
@@ -132,6 +160,22 @@ struct DrawingSettingsView: View {
           Text("Stroke Eraser").tag(DrawingSettings.DefaultTool.strokeEraser)
         }
       }
+      Section("Laser Pointer") {
+        Picker("Style", selection: $store.laser.variant) {
+          Text("Pen").tag(LaserSettings.Variant.pen)
+          Text("Highlighter").tag(LaserSettings.Variant.highlighter)
+        }
+        ColorPicker("Color", selection: laserColor, supportsOpacity: true)
+        Picker("Size", selection: laserSize) {
+          ForEach(Array(ToolSizes.titles.enumerated()), id: \.offset) { index, title in
+            Text(title).tag(index)
+          }
+        }
+        LabeledContent("Fade-out Time") {
+          Slider(value: $store.laser.fadeDuration, in: LaserSettings.fadeRange)
+            .frame(width: 160)
+        }
+      }
       Section("Snapping") {
         LabeledContent("Grid Tolerance") {
           Slider(value: $gridTolerance, in: 0.1...1)
@@ -159,6 +203,7 @@ extension ToolAssignment {
     case .pen: "Pen"
     case .partialEraser: "Eraser"
     case .strokeEraser: "Stroke Eraser"
+    case .hand: "Hand"
     case .none: "Do Nothing"
     }
   }
