@@ -147,6 +147,8 @@ struct StrokeInput: NSViewRepresentable {
   var onTextCommit: (TextBox, TextBox?) -> Void = { _, _ in }
   /// Called as the text is typed, so the page holds it if the document is saved mid-edit.
   var onTextPreview: (TextBox) -> Void = { _ in }
+  /// Called with the box when an edit starts.
+  var onTextEditStart: (TextBox) -> Void = { _ in }
   /// The areas of the selected text, drawn over the paper.
   var textSelection: [CGRect] = []
   /// Called as a text selection drag moves, with where it began and where it is; `nil` ends a
@@ -223,6 +225,7 @@ struct StrokeInput: NSViewRepresentable {
     view.textStyle = textStyle
     view.onTextCommit = onTextCommit
     view.onTextPreview = onTextPreview
+    view.onTextEditStart = onTextEditStart
     view.textSelection = textSelection
     view.onSelectText = onSelectText
     view.onSample = onSample
@@ -267,6 +270,7 @@ struct StrokeInput: NSViewRepresentable {
     view.textStyle = textStyle
     view.onTextCommit = onTextCommit
     view.onTextPreview = onTextPreview
+    view.onTextEditStart = onTextEditStart
     view.textSelection = textSelection
     view.onSelectText = onSelectText
     view.onSample = onSample
@@ -381,6 +385,8 @@ final class StrokeInputView: NSView, NSUserInterfaceValidations {
   var onTextCommit: (TextBox, TextBox?) -> Void = { _, _ in }
   /// Called as the text is typed.
   var onTextPreview: (TextBox) -> Void = { _ in }
+  /// Called with the box when an edit starts.
+  var onTextEditStart: (TextBox) -> Void = { _ in }
   /// The text box being edited and the text view that edits it.
   private var editing: (box: TextBox, view: TextEditorView)?
   /// Observes the window closing, to end the edit in progress.
@@ -1477,6 +1483,7 @@ extension StrokeInputView {
     }
     addSubview(view)
     editing = (box, view)
+    onTextEditStart(box)
     window?.makeFirstResponder(view)
     needsDisplay = true
   }

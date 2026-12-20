@@ -25,6 +25,8 @@ struct DocumentView: View {
   ]
   /// The font, size, alignment and color of text boxes.
   @State private var textStyle = TextBox(x: 0, y: 0)
+  /// Changes when editing starts on a box, so the style popover shows that box's values.
+  @State private var styleVersion = 0
   /// Whether shape endpoints snap to the grid.
   @State private var snapsToGrid = false
   /// Whether shape directions and the set square snap to 15° steps.
@@ -173,7 +175,7 @@ struct DocumentView: View {
           .help("Color, opacity, width, dashes and fill; font, size and alignment for text")
           .popover(isPresented: $showsStyle) {
             if tool == .text {
-              TextStyleControls(style: $textStyle)
+              TextStyleControls(style: $textStyle).id(styleVersion)
             } else {
               StyleControls(
                 pen: Binding(get: { activePen }, set: { pens[tool.styleTool] = $0 }), tool: tool)
@@ -399,6 +401,10 @@ struct DocumentView: View {
       textBoxes: page.textBoxes, textStyle: textStyle,
       onTextCommit: { page.commitText($0, replacing: $1) },
       onTextPreview: { page.previewTextBox($0) },
+      onTextEditStart: { box in
+        textStyle = box
+        styleVersion += 1
+      },
       images: page.images, imageSource: document.image(named:),
       selectedImage: selectedImage?.page === page ? selectedImage?.id : nil,
       onSelectImage: { id in selectedImage = id.map { (page, $0) } },
@@ -570,6 +576,8 @@ struct PageView: View {
   var onTextCommit: (TextBox, TextBox?) -> Void = { _, _ in }
   /// Called as the text is typed.
   var onTextPreview: (TextBox) -> Void = { _ in }
+  /// Called with the box when an edit starts, so the style controls show its values.
+  var onTextEditStart: (TextBox) -> Void = { _ in }
   /// The pictures on the page.
   var images: [PageImage] = []
   /// Finds the decoded picture of an attachment name.
@@ -629,7 +637,8 @@ struct PageView: View {
           layers: layers, selection: selection,
           tool: tool, pen: pen, snapsToGrid: snapsToGrid, snapsAngles: snapsAngles,
           onPress: onPress, highlights: highlights, textBoxes: textBoxes, textStyle: textStyle,
-          onTextCommit: onTextCommit, onTextPreview: onTextPreview, textSelection: textSelection,
+          onTextCommit: onTextCommit, onTextPreview: onTextPreview,
+          onTextEditStart: onTextEditStart, textSelection: textSelection,
           onSelectText: onSelectText, links: links, matches: matches,
           onLink: onLink, onSample: onSample, onStroke: onStroke, onErase: onErase,
           onEraseStart: onEraseStart, onEraseEnd: onEraseEnd, onSelect: onSelect,
