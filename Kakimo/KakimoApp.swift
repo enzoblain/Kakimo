@@ -6,6 +6,9 @@ import SwiftUI
 struct KakimoApp: App {
   @FocusedValue(\.zoomActions) private var zoomActions
   @FocusedValue(\.pageActions) private var pageActions
+  @AppStorage(DisplayDefaults.nightMode) private var nightMode = false
+  @FocusedValue(\.layoutActions) private var layoutActions
+  @FocusedValue(\.presentationActions) private var presentationActions
   @FocusedValue(\.selectionActions) private var selectionActions
   @FocusedValue(\.textActions) private var textActions
   @FocusedValue(\.navigationActions) private var navigationActions
@@ -105,7 +108,20 @@ struct KakimoApp: App {
         Button("Zoom to Fit") { zoomActions?.fit() }
           .keyboardShortcut("9", modifiers: .command)
           .disabled(zoomActions == nil)
+        Divider()
+        Toggle("Night Mode", isOn: $nightMode)
+          .keyboardShortcut("n", modifiers: [.command, .option])
+        LayoutCommands(actions: layoutActions)
+        Divider()
+        Button(
+          presentationActions?.isPresenting == true ? "End Presentation" : "Start Presentation"
+        ) {
+          presentationActions?.toggle()
+        }
+        .keyboardShortcut("p", modifiers: [.command, .option])
+        .disabled(presentationActions == nil)
       }
     }
+    Settings { DisplaySettings() }
   }
 }
