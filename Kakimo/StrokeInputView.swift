@@ -379,7 +379,7 @@ final class StrokeInputView: NSView {
       return
     }
     if tool == .verticalSpace {
-      let y = convert(event.locationInWindow, from: nil).y
+      let y = Double(convert(event.locationInWindow, from: nil).y)
       spaceDrag = (y, y)
       needsDisplay = true
       return
@@ -542,7 +542,7 @@ final class StrokeInputView: NSView {
       return
     }
     if spaceDrag != nil {
-      spaceDrag?.current = convert(event.locationInWindow, from: nil).y
+      spaceDrag?.current = Double(convert(event.locationInWindow, from: nil).y)
       needsDisplay = true
       return
     }
