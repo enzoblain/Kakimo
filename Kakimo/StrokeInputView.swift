@@ -385,13 +385,22 @@ final class StrokeInputView: NSView, NSUserInterfaceValidations {
   /// gesture turns the set square on it.
   var onPress: () -> Void = {}
   /// Whether this is the document's current page. Only the current page shows the set square
-  /// and the compass; a page that stops being current drops its compass, so a press on
-  /// another page sets a new one there.
+  /// and the compass; a page that stops being current commits the spline being placed on it
+  /// and drops its compass, so a press on another page sets a new one there.
   var isCurrentPage = true {
     didSet {
       guard isCurrentPage != oldValue else { return }
       needsDisplay = true
-      if !isCurrentPage { compass = nil }
+      guard !isCurrentPage else { return }
+      compass = nil
+      // After the update that brought the change: committing hands the stroke to the page,
+      // which must not change while SwiftUI is updating its views.
+      if !splineControls.isEmpty {
+        DispatchQueue.main.async { [weak self] in
+          guard let self, !self.isCurrentPage, !self.splineControls.isEmpty else { return }
+          self.finishSpline()
+        }
+      }
     }
   }
   /// The text boxes of the page, drawn over the strokes. The one being edited is drawn by its
