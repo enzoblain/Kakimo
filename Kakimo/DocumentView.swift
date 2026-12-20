@@ -182,7 +182,10 @@ struct DocumentView: View {
     if presenting {
       presenting = false
       tool = toolBeforePresenting
-      if enteredFullScreen { window?.toggleFullScreen(nil) }
+      // The user may have left full screen meanwhile: toggling blindly would re-enter it.
+      if enteredFullScreen, window?.styleMask.contains(.fullScreen) == true {
+        window?.toggleFullScreen(nil)
+      }
       enteredFullScreen = false
       // The scroll view is rebuilt, so aim it at the page that was presented.
       Task { @MainActor in show(current) }
