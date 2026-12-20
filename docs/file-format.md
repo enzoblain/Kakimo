@@ -1,6 +1,6 @@
 # Kakimo file format
 
-Format version: **7**.
+Format version: **8**.
 
 A Kakimo document is a package: a folder with the `.kakimo` extension that macOS shows as a single file. It holds the document as one JSON file and its attachments as plain files, so it can be read without Kakimo and diffs reasonably under version control.
 
@@ -97,10 +97,11 @@ Highlights are drawn with a multiply blend so the text below stays readable.
 
 | Key | Type | Description |
 |---|---|---|
-| `style` | string | The pattern printed on the paper: `"plain"`, `"ruled"`, `"ruledWithMargin"` (ruled with a vertical margin line on the left), `"grid"`, `"dots"` or `"isometric"`. Any other value makes the file corrupted. |
+| `style` | string | The pattern printed on the paper: `"plain"`, `"ruled"`, `"ruledWithMargin"` (ruled with a vertical margin line on the left), `"grid"`, `"dots"`, `"isometric"` (the isometric graph: lines forming equilateral triangles) or `"isometricDots"` (from version 8: dots on the corners of those triangles). Any other value makes the file corrupted. |
 | `paperColor` | array of 4 numbers | The paper color: red, green, blue and alpha, each from 0 to 1. |
 | `lineColor` | array of 4 numbers | The color of the pattern's lines and dots, as `paperColor`. |
 | `spacing` | number | The distance between two lines or dots, in points. At least 2. |
+| `hidden` | boolean | Optional, from version 8; absent means `false`. When `true` the page shows plain white instead of its pattern and its PDF page: the Background pseudo-layer is hidden. Exports draw it the same way. |
 
 Readers clamp a color component outside 0 to 1 and a spacing under 2 to the nearest valid value, as the app does for any value it is given. A file written by Kakimo is unchanged by this.
 
@@ -268,3 +269,4 @@ A `link` is an absolute `http`, `https` or `mailto` address with a host (or a ma
 | 6 | Page `latex`: formulas with their source and a cached PDF attachment. |
 | 6 | Optional `link` on text boxes and images. |
 | 7 | Optional `angle` on text boxes, images and formulas, optional `italic` and the `justified` alignment on text boxes. A version 6 file opens unchanged. |
+| 8 | Background style `isometricDots` and optional `hidden` on the background. A version 7 file opens unchanged. |

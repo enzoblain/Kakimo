@@ -250,7 +250,7 @@ Counts are at the end.
 | Thumbnail context menu (insert before/after, duplicate, move, delete) | Yes (`ui/sidebar.ui`) | Right-click menu | ✅ | `ThumbnailsSidebar` |
 | Paper format dialog | Presets (A3/A4/A5/Letter/Legal/custom), width/height in units, orientation | Sheet | 🟡 A3, A4, A5, US Letter, US Legal + Rotate Page ✅; the custom width/height sheet is ⏭ handed to task 9.10 (settings and units) | `App/PaperCommands.swift` |
 | Paper colour | Colour chooser, any colour | Colour panel | ⏭ the 5 fixed colours stay; the free colour chooser is handed to task 9.10 with the editable colour palette | `PaperCommands.colors` |
-| Backgrounds | Plain, lined, ruled (lined+margin), graph, dotted, isometric dotted, isometric graph (+ PDF) | Same | ⏭ plain, ruled, ruled+margin, grid, dots, isometric ✅; the isometric graph variant is a new file-format value, handed to task 9.9 (files) | `Kit/PageBackground.Style` |
+| Backgrounds | Plain, lined, ruled (lined+margin), graph, dotted, isometric dotted, isometric graph (+ PDF) | Same | ✅ plain, ruled, ruled+margin, grid, dots, isometric graph (`isometric`), isometric dots (`isometricDots`, format 8) | `Kit/PageBackground.Style` |
 | Apply background to all pages | "Apply to current page" / "Apply to all pages" | Same | ✅ Page ▸ Apply Paper to All Pages, one undo step | `Kit/Document.setBackgroundOnAllPages` |
 | Page template (settings for new pages), save/load template | Configure Page Template dialog | Templates submenu | ✅ save page setup, apply, new document from template, default for new pages | `App/TemplateCommands.swift`, `Kit/PageTemplateStore.swift` |
 | Append new PDF pages | Journal ▸ Append New PDF Pages | Page ▸ Append PDF Pages… | ✅ asks for a PDF and adds its pages at the end, each sized like its PDF page, as one undo step | `Document.appendPDF`, `DocumentExport.appendPDF` |
@@ -269,7 +269,7 @@ Counts are at the end.
 | Move layer up/down | Sidebar buttons | Buttons and menu | ✅ panel buttons, context menu and Layer menu (no drag in the list) | `Kit/Page.moveLayer` |
 | Show/hide a layer | Checkbox in layer combo/sidebar | Eye button | ✅ undoable | `LayersPanel.row` |
 | Show all / hide all | Toolbar layer menu | Layer menu | ✅ one undo step | `Kit/Page.setAllLayersVisible` |
-| Background pseudo-layer (hide paper/PDF) | Layer 0 "Background" can be hidden | Same | ⏭ needs a per-page flag in the file format and in every renderer: handed to task 9.9 (files) | — |
+| Background pseudo-layer (hide paper/PDF) | Layer 0 "Background" can be hidden | Same | ✅ the Layers panel's Background row and Page > Show Background hide paper and PDF, saved as `hidden` (format 8), honored by screen, thumbnails and exports | `Kit/PageBackground.isHidden` |
 | Active layer = where new strokes go | Yes; drawing on a hidden layer | Same | ✅; drawing re-shows the hidden active layer | `Kit/Page.add(_ stroke:)` |
 | Next/previous/top layer navigation | Shift+PgUp/PgDn, menu | Menu + shortcuts | ✅ Layer ▸ Next (⌥⌘]), Previous (⌥⌘[), Top | `Kit/Page.activateLayer` |
 | Layer selector in toolbar | Combo with page's layers | — | ✅ as an Active Layer picker in the Layer menu plus the layers panel, not a toolbar combo | `LayerCommands` |
@@ -338,17 +338,17 @@ Counts are at the end.
 | Autosave | Every N minutes to a backup file (setting) | Autosave in place, versions | ✅ | `KakimoDocument` |
 | Crash recovery | Recovery of autosave file on next launch | NSDocument restore | ✅ 🖐 kill the app mid-edit, relaunch: document reopens with the edits | `KakimoDocument` |
 | Autoload last document on start | Setting | Window restoration | 🟡 system window restoration 🖐 | system |
-| Default save / export names | Placeholders setting | Document name | 🟡 PDF export proposes "Untitled.pdf", not the document's name | `App/DocumentExport.savePDF` |
+| Default save / export names | Placeholders setting | Document name | ✅ the sheet proposes the document's name | `App/DocumentExport.documentName` |
 | Export as PDF | File ▸ Export as PDF + dialog | ⇧⌘E | ✅ all pages, vector, text selectable | `DocumentExport.savePDF` |
-| Export dialog: page range (all / current / 1-3,5) | Yes | Save panel accessory | ❌ | `DocumentExport` |
-| Export PNG: DPI or width/height | Yes | Accessory | ❌ fixed 2× (144 dpi) | `Kit/ImageExport.png` (`scale: 2`) |
-| Export background: none / no ruling / all | Yes | Accessory | ❌ | — |
-| Export layers progressively (PDF for presentations) | Yes | Accessory | ❌ | — |
-| Export layer by layer (images) | Per-layer range | Checkbox | 🟡 "Layer by layer" writes each layer alone (not cumulative) | `DocumentExport.saveImages` |
-| SVG export | Yes, with text and images | Same | 🟡 strokes as paths; no text, no images | `Kit/ImageExport.svg` |
-| Export via sheet attached to window | GTK dialog | Sheet on the window (HIG) | 🟡 app-modal panels (`runModal`) | `DocumentExport` |
+| Export dialog: page range (all / current / 1-3,5) | Yes | Save panel accessory | ✅ pages such as `1-3,5`, blank for all | `ExportOptions.parsePageRange`, `ExportAccessory` |
+| Export PNG: DPI or width/height | Yes | Accessory | ✅ dpi field, 1 to 2400 | `ExportOptions.dpi`, `ImageExporter.png` |
+| Export background: none / no ruling / all | Yes | Accessory | ✅ paper and PDF, no ruling, or none (transparent PNG) | `ExportBackground`, `PaperExport` |
+| Export layers progressively (PDF for presentations) | Yes | Accessory | ✅ one PDF page per layer step, each adding a layer | `ExportOptions.progressiveLayers`, `PDFExporter` |
+| Export layer by layer (images) | Per-layer range | Checkbox | ✅ "Each layer on its own" and "Layers progressively" (cumulative) | `ImageExporter.images` |
+| SVG export | Yes, with text and images | Same | ✅ strokes as paths, text as `<text>`, pictures and formulas as one embedded picture | `Kit/ImageExport.svg` |
+| Export via sheet attached to window | GTK dialog | Sheet on the window (HIG) | ✅ `beginSheetModal` on the key window | `DocumentExport.run` |
 | Print | Ctrl+P | ⌘P, system print panel | ✅ | `DocumentExport.printDocument` |
-| Command line export | `-p` PDF, `-i` image, `--export-range`, `--export-png-dpi`, `--export-layers-progressively`, `--export-no-background/ruling` | `kakimo export` | 🟡 `--pdf` only | `Kit/CommandLineTool.swift` |
+| Command line export | `-p` PDF, `-i` image, `--export-range`, `--export-png-dpi`, `--export-layers-progressively`, `--export-no-background/ruling` | `kakimo export` | ✅ `--pdf`, `--png`, `--svg`, `--range`, `--png-dpi`, `--layers-progressively`, `--no-background`, `--no-ruling` | `Kit/CommandLineTool.swift` |
 
 ## 21. Input
 
@@ -445,10 +445,10 @@ Counts are at the end.
 
 | Status | Count |
 |---|---|
-| ✅ same | 229 |
-| 🟡 partial / different | 29 |
-| ❌ missing | 17 |
-| ⏭ out of scope or handed to another task | 18 |
+| ✅ same | 240 |
+| 🟡 partial / different | 24 |
+| ❌ missing | 13 |
+| ⏭ out of scope or handed to another task | 16 |
 | 🖐 hand test needed | 2 rows whose status is 🖐 only, plus the 🖐 checks attached to other rows |
 
 ## The 15 most important gaps (priority order)
