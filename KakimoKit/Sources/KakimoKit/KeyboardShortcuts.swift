@@ -63,6 +63,12 @@ public struct KeyShortcut: Hashable, Codable, Sendable {
     KeyShortcut("n", .command), KeyShortcut("o", .command), KeyShortcut("w", .command),
     KeyShortcut("q", .command), KeyShortcut("m", .command), KeyShortcut("h", .command),
     KeyShortcut(",", .command), KeyShortcut("g", .command), KeyShortcut("g", [.command, .shift]),
+    // Print and Page Setup, the Find submenu's selection shortcuts, full screen, and window keys.
+    KeyShortcut("p", .command), KeyShortcut("p", [.command, .shift]),
+    KeyShortcut("e", .command), KeyShortcut("j", .command),
+    KeyShortcut("f", [.command, .control]), KeyShortcut("w", [.command, .option]),
+    KeyShortcut("m", [.command, .option]), KeyShortcut("h", [.command, .option]),
+    KeyShortcut("`", .command), KeyShortcut("/", [.command, .shift]),
   ]
 }
 

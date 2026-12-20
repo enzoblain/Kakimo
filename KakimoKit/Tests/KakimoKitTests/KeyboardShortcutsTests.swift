@@ -38,6 +38,16 @@ import Testing
     }
   }
 
+  @Test func printAndStandardMenuShortcutsAreReserved() {
+    var map = ShortcutMap()
+    for shortcut in [
+      KeyShortcut("p", .command), KeyShortcut("e", .command), KeyShortcut("j", .command),
+      KeyShortcut("f", [.command, .control]),
+    ] {
+      #expect(throws: ShortcutError.reserved) { try map.set(shortcut, for: .zoomIn) }
+    }
+  }
+
   @Test func removedShortcutFreesTheCombination() throws {
     var map = ShortcutMap()
     map.remove(.find)
