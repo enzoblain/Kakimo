@@ -26,6 +26,10 @@ public final class Page: Identifiable {
   /// The paper: its color and printed pattern.
   public private(set) var background: PageBackground
 
+  /// The PDF page shown as the paper, `nil` for a page drawn on ``background`` alone. It never
+  /// changes after creation: a PDF page is part of what the page is.
+  public let pdf: PDFPageReference?
+
   /// Where edits are recorded. The window's manager makes ⌘Z and ⇧⌘Z work through the Edit
   /// menu; with `nil`, edits apply but cannot be undone.
   @ObservationIgnored public var undoManager: UndoManager?
@@ -56,12 +60,14 @@ public final class Page: Identifiable {
   ///   - background: The paper.
   ///   - layers: The layers from bottom to top; a page given none gets one empty layer.
   ///   - activeLayerID: The active layer; the top layer if it is `nil` or not among `layers`.
+  ///   - pdf: The PDF page shown as the paper, if any.
   ///   - undoManager: Where edits are recorded for undo.
   public init(
     size: PageSize = .a4, background: PageBackground = .plain, layers: [Layer],
-    activeLayerID: Layer.ID? = nil,
+    activeLayerID: Layer.ID? = nil, pdf: PDFPageReference? = nil,
     undoManager: UndoManager? = nil
   ) {
+    self.pdf = pdf
     let layers = layers.isEmpty ? [Layer()] : layers
     self.size = size
     self.background = background

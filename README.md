@@ -2,7 +2,7 @@
 
 > A native Mac app to handwrite and annotate PDFs with a stylus, with the full toolset of Xournal++ and a modern macOS interface.
 
-**Status: early development.** The drawing engine (milestone M1) and the document model (M2) are done: documents have pages, layers, paper backgrounds and templates, and save as `.kakimo` packages with autosave, versions and crash recovery. PDF annotation and export come next (M3), see the [roadmap](docs/roadmap.md).
+**Status: early development.** The drawing engine (milestone M1) and the document model (M2) are done: documents have pages, layers, paper backgrounds and templates, and save as `.kakimo` packages with autosave, versions and crash recovery. PDF opening is in (M3); outline, search, text selection and export come next, see the [roadmap](docs/roadmap.md).
 
 ## Why
 
@@ -20,9 +20,10 @@ What works now:
 - **Paper**: the Page menu sets the current page's pattern (plain, ruled, ruled with margin, grid, dots, isometric), paper color (white, cream, yellow, blue, gray) and size (A4, A5, US Letter, portrait or landscape), undoably.
 - **Templates**: the Page menu saves the current page's size and paper as a named template, applies a template to the page, opens a new window from one, and picks the template new pages and documents start from. Templates are kept across launches.
 - **Zoom and scroll**: pinch on a trackpad, scroll with the trackpad or mouse, and use the View menu's Zoom In (⌘+), Zoom Out (⌘-), Actual Size (⌘0) and Zoom to Fit (⌘9), from 25 % to 400 %.
+- **PDF**: File > Open on a PDF makes a document with one page per PDF page, drawn as the paper under your ink; the PDF is stored inside the `.kakimo` package, and long PDFs scroll without building every page.
 - **Files**: documents open and save as `.kakimo` packages, with File > Open Recent, autosave in place, Revert To > Browse All Versions, and recovery of unsaved work after a crash or force quit.
 
-Planned, in order (see the [roadmap](docs/roadmap.md)): PDF annotation and export, selection, shapes and geometry tools (set square, compass, grid snapping), text, images and LaTeX, display modes and presentation, customizable toolbars and shortcuts.
+Planned, in order (see the [roadmap](docs/roadmap.md)): PDF outline, search, text selection and export, selection, shapes and geometry tools (set square, compass, grid snapping), text, images and LaTeX, display modes and presentation, customizable toolbars and shortcuts.
 
 ## Install
 

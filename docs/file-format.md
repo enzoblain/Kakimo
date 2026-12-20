@@ -1,6 +1,6 @@
 # Kakimo file format
 
-Format version: **2**.
+Format version: **3**.
 
 A Kakimo document is a package: a folder with the `.kakimo` extension that macOS shows as a single file. It holds the document as one JSON file and its attachments as plain files, so it can be read without Kakimo and diffs reasonably under version control.
 
@@ -41,6 +41,16 @@ UTF-8 JSON. Writers sort object keys and add no whitespace, so saving the same d
 | `layers` | array of [layers](#layer) | The layers from bottom to top. At least one; their `id`s are distinct. |
 | `activeLayer` | string (UUID) | The `id` of the layer new strokes go to. If no layer has this `id`, readers use the top layer. |
 | `background` | [background](#background) | The paper under the layers. Required from version 2; a version 1 page has none and opens on plain white paper. |
+| `pdf` | [PDF page](#pdf-page) | Optional, from version 3. The page of an attached PDF drawn as the paper, under the layers. |
+
+### PDF page
+
+| Key | Type | Description |
+|---|---|---|
+| `attachment` | string | The file name of the PDF in `attachments/`. A valid attachment name. |
+| `page` | integer | The page's position in that PDF, starting at 0. Not negative. |
+
+A page with a `pdf` is drawn on white paper, then the PDF page fitted into the page area, then the strokes; its `background` pattern is not drawn. A reader that finds the attachment missing or the page out of range draws the page on its `background` alone and keeps the reference, so no data is lost on save. `width` and `height` stay what the writer chose, normally the PDF page's crop box, turned by its rotation.
 
 ### Background
 
@@ -113,7 +123,7 @@ A one-page US Letter document on ruled paper, with one layer and a two-point str
       "width": 612
     }
   ],
-  "version": 2
+  "version": 3
 }
 ```
 
@@ -122,7 +132,7 @@ A one-page US Letter document on ruled paper, with one layer and a two-point str
 - A reader reads every version up to its own and refuses a file with a later `version`, reporting it as written by a newer Kakimo, rather than opening it and dropping what it does not know on the next save. It reads `format` and `version` before the rest, so a later version is reported as such even when its body no longer fits this schema.
 - Readers ignore keys they do not know.
 - Adding an element that older readers could ignore without losing data on save is still a new version, since they would drop it when saving: every change to what a document holds increases `version`, and this file describes each version's additions.
-- A reader refuses, as corrupted, a file that breaks a rule above: missing or mistyped keys, no page, a page without layers or with two layers sharing an `id`, a non-positive or non-finite page size, a page of version 2 or later without `background`, a background `style` this version does not know, a color without exactly four components, a `points` length that is not a multiple of 6, a non-finite number, or an `attachments` entry that is not a folder or holds a subfolder.
+- A reader refuses, as corrupted, a file that breaks a rule above: missing or mistyped keys, no page, a page without layers or with two layers sharing an `id`, a non-positive or non-finite page size, a page of version 2 or later without `background`, a `pdf` with a negative `page` or an invalid `attachment` name, a background `style` this version does not know, a color without exactly four components, a `points` length that is not a multiple of 6, a non-finite number, or an `attachments` entry that is not a folder or holds a subfolder.
 
 ## History
 
@@ -130,3 +140,4 @@ A one-page US Letter document on ruled paper, with one layer and a two-point str
 |---|---|
 | 1 | First version: pages with size, layers with name and visibility, active layer, strokes with pressure, tilt and time, attachments. |
 | 2 | Page `background`: pattern, paper color, line color and spacing. Version 1 pages open on plain white paper. |
+| 3 | Page `pdf`: the page of an attached PDF drawn as the paper. Older pages have none. |
