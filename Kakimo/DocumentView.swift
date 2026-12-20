@@ -65,7 +65,8 @@ struct DocumentView: View {
             onSample: recordSample,
             onStroke: { page.add($0) }, onEraseStart: { page.beginErasure() },
             onErase: { page.erase(leaving: $0) }, onEraseEnd: { page.endErasure() },
-            onSelect: { page.select($0, extending: $1) }
+            onSelect: { page.select($0, extending: $1) },
+            onInsertSpace: { document.insertSpace(at: $0, amount: $1, onPage: index) }
           )
           .overlay(alignment: .bottom) {
             Text("\(index + 1)")
@@ -125,6 +126,15 @@ struct DocumentView: View {
           .pickerStyle(.inline)
         }
         .help("Select strokes on any layer by tapping, dragging a rectangle or a lasso")
+      }
+      ToolbarItem {
+        Toggle(
+          "Vertical Space", systemImage: "arrow.up.and.down.text.horizontal",
+          isOn: Binding(
+            get: { tool == .verticalSpace },
+            set: { tool = $0 ? .verticalSpace : .pen })
+        )
+        .help("Drag down from a height of the page to push everything below it down")
       }
       ToolbarItem {
         Menu("Geometry", systemImage: "triangle") {
@@ -301,6 +311,8 @@ struct PageView: View {
   var onEraseEnd: () -> Void = {}
   /// Called with the strokes a selection gesture picked and whether to extend the selection.
   var onSelect: (Set<StrokeReference>, Bool) -> Void = { _, _ in }
+  /// Called with the height where a space gesture started and the distance dragged down.
+  var onInsertSpace: (Double, Double) -> Void = { _, _ in }
 
   var body: some View {
     Rectangle()
@@ -321,7 +333,8 @@ struct PageView: View {
           layers: layers, selection: selection,
           tool: tool, pen: pen, snapsToGrid: snapsToGrid, snapsAngles: snapsAngles,
           onPress: onPress, onSample: onSample, onStroke: onStroke, onErase: onErase,
-          onEraseStart: onEraseStart, onEraseEnd: onEraseEnd, onSelect: onSelect)
+          onEraseStart: onEraseStart, onEraseEnd: onEraseEnd, onSelect: onSelect,
+          onInsertSpace: onInsertSpace)
       }
       .accessibilityElement(children: .ignore)
       .accessibilityLabel("Page")

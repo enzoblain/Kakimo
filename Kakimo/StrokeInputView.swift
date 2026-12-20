@@ -43,12 +43,15 @@ enum DrawingTool: Hashable {
   case selectRectangle
   /// Selects the strokes entirely inside a freehand outline, on every visible layer.
   case selectLasso
+  /// Drags down from a height of the page to open blank space there, pushing the ink below
+  /// down, across pages if needed.
+  case verticalSpace
 
   /// The eraser mode of this tool, or `nil` if it is not an eraser.
   var eraserMode: Eraser.Mode? {
     switch self {
     case .pen, .highlighter, .whiteout, .laser, .shape, .spline, .recognizer, .setSquare, .compass,
-      .selectObject, .selectRectangle, .selectLasso:
+      .selectObject, .selectRectangle, .selectLasso, .verticalSpace:
       nil
     case .partialEraser: .partial
     case .strokeEraser: .stroke
@@ -61,7 +64,8 @@ extension DrawingTool {
   var drawsStrokes: Bool {
     switch self {
     case .pen, .highlighter, .whiteout, .shape, .spline, .recognizer, .setSquare, .compass: true
-    case .partialEraser, .strokeEraser, .laser, .selectObject, .selectRectangle, .selectLasso:
+    case .partialEraser, .strokeEraser, .laser, .selectObject, .selectRectangle, .selectLasso,
+      .verticalSpace:
       false
     }
   }
@@ -137,6 +141,9 @@ struct StrokeInput: NSViewRepresentable {
   /// Called with the strokes a selection gesture picked, and whether to add them to the
   /// current selection (Shift held) instead of replacing it.
   var onSelect: (Set<StrokeReference>, Bool) -> Void = { _, _ in }
+  /// Called with the height where a space gesture started and the distance dragged down, in
+  /// points.
+  var onInsertSpace: (Double, Double) -> Void = { _, _ in }
 
   func makeNSView(context: Context) -> StrokeInputView {
     let view = StrokeInputView()
@@ -148,6 +155,7 @@ struct StrokeInput: NSViewRepresentable {
     view.layers = layers
     view.selection = selection
     view.onSelect = onSelect
+    view.onInsertSpace = onInsertSpace
     view.tool = tool
     view.pen = pen
     view.snapsToGrid = snapsToGrid
@@ -170,6 +178,7 @@ struct StrokeInput: NSViewRepresentable {
     view.layers = layers
     view.selection = selection
     view.onSelect = onSelect
+    view.onInsertSpace = onInsertSpace
     view.tool = tool
     view.pen = pen
     view.snapsToGrid = snapsToGrid
@@ -216,6 +225,10 @@ final class StrokeInputView: NSView {
   var onSelect: (Set<StrokeReference>, Bool) -> Void = { _, _ in }
   /// The points of the selection gesture in progress, `nil` between gestures.
   private var selectionPath: [CGPoint]?
+  /// Called with where a space gesture started and how far it was dragged down.
+  var onInsertSpace: (Double, Double) -> Void = { _, _ in }
+  /// The start and current heights of the space gesture, `nil` outside one.
+  private var spaceDrag: (start: Double, current: Double)?
   /// How far a press may move and still count as a tap, in points.
   private let tapSlop = 3.0
   /// How far from the ink a tap still hits it, in points.
@@ -365,6 +378,12 @@ final class StrokeInputView: NSView {
       pointLaser(at: convert(event.locationInWindow, from: nil))
       return
     }
+    if tool == .verticalSpace {
+      let y = Double(convert(event.locationInWindow, from: nil).y)
+      spaceDrag = (y, y)
+      needsDisplay = true
+      return
+    }
     if tool.selects {
       selectionPath = [convert(event.locationInWindow, from: nil)]
       return
@@ -420,6 +439,22 @@ final class StrokeInputView: NSView {
       picked = HitTesting.strokes(inLasso: path.map { (x: $0.x, y: $0.y) }, of: layers)
     }
     onSelect(picked, extending)
+  }
+
+  /// Shades the space being opened, between the press height and the pointer.
+  private func drawSpaceDrag(in context: CGContext) {
+    guard let drag = spaceDrag, drag.current > drag.start else { return }
+    context.saveGState()
+    context.setFillColor(NSColor.controlAccentColor.withAlphaComponent(0.12).cgColor)
+    context.fill(
+      CGRect(x: 0, y: drag.start, width: pageSize.width, height: drag.current - drag.start))
+    context.setStrokeColor(NSColor.controlAccentColor.cgColor)
+    context.setLineWidth(1)
+    context.setLineDash(phase: 0, lengths: [4, 3])
+    context.move(to: CGPoint(x: 0, y: drag.start))
+    context.addLine(to: CGPoint(x: pageSize.width, y: drag.start))
+    context.strokePath()
+    context.restoreGState()
   }
 
   /// Outlines the selected strokes and draws the selection gesture in progress.
@@ -506,6 +541,11 @@ final class StrokeInputView: NSView {
       dragInstrument(event)
       return
     }
+    if spaceDrag != nil {
+      spaceDrag?.current = Double(convert(event.locationInWindow, from: nil).y)
+      needsDisplay = true
+      return
+    }
     if selectionPath != nil {
       selectionPath?.append(convert(event.locationInWindow, from: nil))
       needsDisplay = true
@@ -540,6 +580,7 @@ final class StrokeInputView: NSView {
       StrokeRenderer.draw([stroke], in: context, dirtyRect: dirtyRect)
     }
     drawSelection(in: context)
+    drawSpaceDrag(in: context)
     drawInstruments(in: context)
     laser.draw(at: ProcessInfo.processInfo.systemUptime, in: context)
   }
@@ -551,6 +592,14 @@ final class StrokeInputView: NSView {
       return
     }
     if tool == .laser { return }
+    if let drag = spaceDrag {
+      spaceDrag = nil
+      needsDisplay = true
+      // Dragging up or barely moving opens nothing, so a stray click changes nothing.
+      let amount = drag.current - drag.start
+      if amount >= tapSlop { onInsertSpace(drag.start, amount) }
+      return
+    }
     if selectionPath != nil {
       finishSelection(extending: event.modifierFlags.contains(.shift))
       return
