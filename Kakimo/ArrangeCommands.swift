@@ -35,14 +35,15 @@ struct ArrangeCommands: View {
 
   var body: some View {
     Group {
+      // Keynote's shortcuts: ⌘[ is Go > Back, as in Preview and Safari.
       Button("Bring to Front") { actions?.reorder(.toFront) }
-        .keyboardShortcut("]", modifiers: [.command, .shift])
+        .keyboardShortcut("f", modifiers: [.command, .shift])
       Button("Bring Forward") { actions?.reorder(.forward) }
-        .keyboardShortcut("]", modifiers: .command)
+        .keyboardShortcut("f", modifiers: [.command, .shift, .option])
       Button("Send Backward") { actions?.reorder(.backward) }
-        .keyboardShortcut("[", modifiers: .command)
+        .keyboardShortcut("b", modifiers: [.command, .shift, .option])
       Button("Send to Back") { actions?.reorder(.toBack) }
-        .keyboardShortcut("[", modifiers: [.command, .shift])
+        .keyboardShortcut("b", modifiers: [.command, .shift])
       Divider()
       Menu("Color") {
         ForEach(ColorPalette.swatches, id: \.name) { swatch in
