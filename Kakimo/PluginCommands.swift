@@ -52,10 +52,7 @@ struct PluginCommands: View {
     }
     if !failures.isEmpty {
       Divider()
-      Button(
-        failures.count == 1
-          ? "1 Plugin Could Not Be Loaded…" : "\(failures.count) Plugins Could Not Be Loaded…"
-      ) { reportFailures() }
+      Button("\(failures.count) Plugins Could Not Be Loaded…") { reportFailures() }
     }
     Divider()
     Button("Reload Plugins") {
@@ -75,8 +72,9 @@ struct PluginCommands: View {
       try host.run(command, on: target.document, currentPage: target.currentPage)
     } catch {
       show(
-        message: "The plugin command could not finish.",
-        details: "\(error.localizedDescription)\n\nAny change it made before failing can be undone."
+        message: String(localized: "The plugin command could not finish."),
+        details: error.localizedDescription + "\n\n"
+          + String(localized: "Any change it made before failing can be undone.")
       )
     }
   }
@@ -93,8 +91,10 @@ struct PluginCommands: View {
     guard !failures.isEmpty else { return }
     show(
       message: failures.count == 1
-        ? "A plugin could not be loaded." : "Some plugins could not be loaded.",
-      details: failures.joined(separator: "\n") + "\n\nFix the plugin, then choose Reload Plugins.")
+        ? String(localized: "A plugin could not be loaded.")
+        : String(localized: "Some plugins could not be loaded."),
+      details: failures.joined(separator: "\n") + "\n\n"
+        + String(localized: "Fix the plugin, then choose Reload Plugins."))
   }
 
   /// Shows an alert, attached to the focused window when there is one.
