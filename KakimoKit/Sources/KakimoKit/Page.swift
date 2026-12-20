@@ -45,6 +45,8 @@ public final class Page: Identifiable {
   /// The pictures on the page, bottom first. They sit over the paper and the highlights, under
   /// the strokes.
   public private(set) var images: [PageImage]
+  /// The LaTeX formulas on the page, bottom first. They draw with the pictures.
+  public private(set) var formulas: [PageFormula]
 
   /// Where edits are recorded. The window's manager makes ⌘Z and ⇧⌘Z work through the Edit
   /// menu; with `nil`, edits apply but cannot be undone.
@@ -84,17 +86,19 @@ public final class Page: Identifiable {
   ///   - highlights: The highlights over the page's text.
   ///   - textBoxes: The text boxes on the page.
   ///   - images: The pictures on the page.
+  ///   - formulas: The LaTeX formulas on the page.
   ///   - undoManager: Where edits are recorded for undo.
   public init(
     size: PageSize = .a4, background: PageBackground = .plain, layers: [Layer],
     activeLayerID: Layer.ID? = nil, pdf: PDFPageReference? = nil,
     highlights: [Highlight] = [], textBoxes: [TextBox] = [],
-    images: [PageImage] = [], undoManager: UndoManager? = nil
+    images: [PageImage] = [], formulas: [PageFormula] = [], undoManager: UndoManager? = nil
   ) {
     self.pdf = pdf
     self.highlights = highlights
     self.textBoxes = textBoxes
     self.images = images
+    self.formulas = formulas
     let layers = layers.isEmpty ? [Layer()] : layers
     self.size = size
     self.background = background
@@ -397,6 +401,48 @@ public final class Page: Identifiable {
     let old = images
     images[index].link = stored
     recordSetting(old: old, new: images, actionName: "Edit Link") { $0.images = $1 }
+    return true
+  }
+
+  // MARK: Formulas
+
+  /// Adds a formula on top of the others, as one undo step.
+  ///
+  /// - Parameter formula: The formula to add.
+  public func add(_ formula: PageFormula) {
+    let old = formulas
+    formulas.append(formula)
+    recordSetting(old: old, new: formulas, actionName: "Insert Formula") { $0.formulas = $1 }
+  }
+
+  /// Replaces a formula with an edited copy, as one undo step. An edit that changes nothing
+  /// records nothing.
+  ///
+  /// - Parameter formula: The formula with its new source or style; found by its identity.
+  /// - Returns: Whether the page had that formula.
+  @discardableResult
+  public func update(_ formula: PageFormula) -> Bool {
+    guard let index = formulas.firstIndex(where: { $0.id == formula.id }),
+      formula.rect.isFiniteRect
+    else { return false }
+    guard formulas[index] != formula else { return true }
+    let old = formulas
+    formulas[index] = formula
+    recordSetting(old: old, new: formulas, actionName: "Edit Formula") { $0.formulas = $1 }
+    return true
+  }
+
+  /// Removes a formula, as one undo step. Its cached PDF stays in the document's attachments,
+  /// so undo can bring it back.
+  ///
+  /// - Parameter id: The formula's identity.
+  /// - Returns: Whether the page had that formula.
+  @discardableResult
+  public func removeFormula(_ id: PageFormula.ID) -> Bool {
+    guard formulas.contains(where: { $0.id == id }) else { return false }
+    let old = formulas
+    formulas.removeAll { $0.id == id }
+    recordSetting(old: old, new: formulas, actionName: "Delete Formula") { $0.formulas = $1 }
     return true
   }
 

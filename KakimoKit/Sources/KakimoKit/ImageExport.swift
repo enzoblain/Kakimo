@@ -22,11 +22,13 @@ public enum ImageExporter {
   ///   - scale: Pixels per point.
   ///   - images: Finds the decoded picture of an attachment name (see ``Document/image(named:)``).
   ///     Required, so no caller can leave the page's pictures out by accident.
+  ///   - formulas: Finds the cached PDF page of a formula (see ``Document/formulaPage(named:)``).
   /// - Returns: The PNG bytes, or `nil` if the layer does not exist or the image cannot be made.
   @MainActor
   public static func png(
     of page: Page, pdfPage: CGPDFPage? = nil, scope: ImageExportScope = .page,
-    scale: Double = 2, images: (String) -> CGImage?
+    scale: Double = 2, images: (String) -> CGImage?,
+    formulas: (String) -> CGPDFPage? = { _ in nil }
   ) -> Data? {
     guard let layers = layers(of: page, scope: scope) else { return nil }
     let width = Int((page.size.width * scale).rounded(.up))
@@ -44,6 +46,7 @@ public enum ImageExporter {
       drawPaper(of: page, pdfPage: pdfPage, in: context)
       HighlightRenderer.draw(page.highlights, in: context)
       ImageRenderer.draw(page.images, source: images, in: context)
+      FormulaRenderer.draw(page.formulas, source: formulas, in: context)
     }
     for layer in layers {
       StrokeRenderer.draw(layer.strokes, in: context)

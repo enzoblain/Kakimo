@@ -158,6 +158,20 @@ struct DocumentFile: Codable {
     var texts: [TextFile]?
     /// Version 6 and later; absent on a page without pictures.
     var images: [ImageFile]?
+    /// Version 6 and later; absent on a page without formulas.
+    var latex: [LatexFile]?
+  }
+
+  struct LatexFile: Codable {
+    var id: UUID
+    var source: String
+    var packages: [String]
+    /// x, y, width, height.
+    var rect: [Double]
+    var color: [Double]
+    var fontSize: Double
+    /// The cached PDF.
+    var attachment: String
   }
 
   struct TextFile: Codable {
@@ -288,6 +302,14 @@ struct DocumentFile: Codable {
               id: $0.id, attachment: $0.attachment,
               rect: [$0.rect.origin.x, $0.rect.origin.y, $0.rect.width, $0.rect.height],
               link: $0.link)
+          },
+        latex: page.formulas.isEmpty
+          ? nil
+          : page.formulas.map {
+            LatexFile(
+              id: $0.id, source: $0.source, packages: $0.packages,
+              rect: [$0.rect.origin.x, $0.rect.origin.y, $0.rect.width, $0.rect.height],
+              color: $0.color, fontSize: $0.fontSize, attachment: $0.attachment)
           })
     }
   }
@@ -332,10 +354,34 @@ extension DocumentFile.PageFile {
     let highlights = try (self.highlights ?? []).map { try $0.highlight() }
     let textBoxes = try (texts ?? []).map { try $0.textBox() }
     let images = try (self.images ?? []).map { try $0.image() }
+    let formulas = try (latex ?? []).map { try $0.formula() }
     return DocumentContents.PageContents(
       size: PageSize(width: width, height: height), background: pageBackground, layers: layers,
       activeLayerID: activeLayer, pdf: pdfReference, highlights: highlights,
-      textBoxes: textBoxes, images: images)
+      textBoxes: textBoxes, images: images, formulas: formulas)
+  }
+}
+
+extension DocumentFile.LatexFile {
+  /// Builds the placed formula.
+  ///
+  /// - Throws: ``DocumentFormatError/corrupted(_:)`` if the attachment name is invalid, the
+  ///   rectangle is not four finite numbers with a positive size, the color does not have four
+  ///   components or the font size is not a positive number.
+  func formula() throws -> PageFormula {
+    guard DocumentContents.isValidAttachmentName(attachment) else {
+      throw DocumentFormatError.corrupted("formula attachment name \(attachment) is invalid")
+    }
+    guard rect.count == 4, rect.allSatisfy(\.isFinite), rect[2] > 0, rect[3] > 0 else {
+      throw DocumentFormatError.corrupted("formula with a malformed rectangle")
+    }
+    guard color.count == 4, color.allSatisfy(\.isFinite), fontSize.isFinite, fontSize > 0 else {
+      throw DocumentFormatError.corrupted("formula with a malformed color or font size")
+    }
+    return PageFormula(
+      id: id, source: source, packages: packages,
+      rect: CGRect(x: rect[0], y: rect[1], width: rect[2], height: rect[3]), color: color,
+      fontSize: fontSize, attachment: attachment)
   }
 }
 

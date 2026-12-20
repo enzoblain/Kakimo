@@ -24,6 +24,7 @@ public final class Document {
       pdfDocuments = [:]
       textDocuments = [:]
       decodedImages = [:]
+      formulaPages = [:]
     }
   }
 
@@ -37,6 +38,9 @@ public final class Document {
   /// The attached pictures decoded so far, by attachment name: a page draws them on every
   /// repaint, and decoding a photo takes far longer than a frame.
   @ObservationIgnored private var decodedImages: [String: CGImage] = [:]
+
+  /// The cached formula PDFs opened so far, by attachment name, for the same reason.
+  @ObservationIgnored private var formulaPages: [String: CGPDFPage] = [:]
 
   /// Where edits are recorded. Setting it also hands it to every page, so strokes and page
   /// operations share one undo history.
@@ -97,7 +101,7 @@ public final class Document {
       size: source.size, background: source.background, layers: source.layers,
       activeLayerID: source.activeLayerID, pdf: source.pdf, highlights: source.highlights,
       textBoxes: source.textBoxes,
-      images: source.images, undoManager: undoManager)
+      images: source.images, formulas: source.formulas, undoManager: undoManager)
     var new = pages
     new.insert(copy, at: index + 1)
     replace(with: new, actionName: "Duplicate Page")
@@ -198,6 +202,85 @@ extension Document {
     let placed = PageImage(attachment: name, rect: CGRect(origin: origin, size: size))
     page.add(placed)
     return placed
+  }
+
+  /// The cached PDF page of a formula.
+  ///
+  /// - Parameter name: The attachment's file name.
+  /// - Returns: The page, or `nil` if the attachment is missing or not a PDF.
+  public func formulaPage(named name: String) -> CGPDFPage? {
+    if let cached = formulaPages[name] { return cached }
+    guard let data = attachments[name], let page = FormulaRenderer.page(of: data) else {
+      return nil
+    }
+    formulaPages[name] = page
+    return page
+  }
+
+  /// Stores a rendered formula in the package and places it on a page, as one undo step.
+  ///
+  /// - Parameters:
+  ///   - rendering: The formula as TeX or the math-only renderer drew it.
+  ///   - source: The math it was rendered from.
+  ///   - packages: The extra packages it was rendered with.
+  ///   - color: Red, green, blue and alpha it was rendered with.
+  ///   - fontSize: The size it was rendered at, in points.
+  ///   - page: A page of this document.
+  ///   - center: Where the formula's center goes, in page coordinates; the page's center by
+  ///     default. The formula is kept inside the page when it fits.
+  /// - Returns: The placed formula.
+  @discardableResult
+  public func insertFormula(
+    _ rendering: LaTeXRendering, source: String, packages: [String], color: [Double],
+    fontSize: Double, on page: Page, centeredAt center: CGPoint? = nil
+  ) -> PageFormula {
+    let size = rendering.size
+    let target = center ?? CGPoint(x: page.size.width / 2, y: page.size.height / 2)
+    let origin = CGPoint(
+      x: min(max(target.x - size.width / 2, 0), max(page.size.width - size.width, 0)),
+      y: min(max(target.y - size.height / 2, 0), max(page.size.height - size.height, 0)))
+    let placed = PageFormula(
+      source: source, packages: packages, rect: CGRect(origin: origin, size: size),
+      color: color, fontSize: fontSize, attachment: store(rendering))
+    page.add(placed)
+    return placed
+  }
+
+  /// Gives a formula a new source or style, as one undo step: the formula keeps its top-left
+  /// corner and takes the size of the new rendering.
+  ///
+  /// - Parameters:
+  ///   - id: The formula's identity.
+  ///   - rendering: The new rendering.
+  ///   - source: The math it was rendered from.
+  ///   - packages: The extra packages it was rendered with.
+  ///   - color: Red, green, blue and alpha it was rendered with.
+  ///   - fontSize: The size it was rendered at, in points.
+  ///   - page: The page holding the formula.
+  /// - Returns: Whether the page had that formula.
+  @discardableResult
+  public func updateFormula(
+    _ id: PageFormula.ID, with rendering: LaTeXRendering, source: String, packages: [String],
+    color: [Double], fontSize: Double, on page: Page
+  ) -> Bool {
+    guard var formula = page.formulas.first(where: { $0.id == id }) else { return false }
+    formula.source = source
+    formula.packages = packages
+    formula.color = color
+    formula.fontSize = max(fontSize, 1)
+    formula.rect.size = rendering.size
+    // Unchanged output keeps its attachment, so an edit that changes nothing adds no file.
+    if attachments[formula.attachment] != rendering.pdfData {
+      formula.attachment = store(rendering)
+    }
+    return page.update(formula)
+  }
+
+  /// Keeps a rendering's PDF under a new attachment name.
+  private func store(_ rendering: LaTeXRendering) -> String {
+    let name = "formula-\(UUID().uuidString.lowercased()).pdf"
+    attachments[name] = rendering.pdfData
+    return name
   }
 
   /// The PDF page a page shows as its paper.
