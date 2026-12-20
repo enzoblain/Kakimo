@@ -63,6 +63,10 @@ struct DocumentView: View {
   @State private var selectedHit: Int?
   /// The pages jumps came from, for Back.
   @State private var history = PageHistory()
+  /// The toolbar controls shown and the toolbox's place, shared by every window.
+  @Bindable private var toolbarLayout = ToolbarLayoutStore.shared
+  /// Whether the toolbar customization sheet is open.
+  @State private var customizesToolbar = false
   @FocusState private var searchFocused: Bool
 
   /// The page the page commands act on, kept in range after deletions and undo.
@@ -82,7 +86,8 @@ struct DocumentView: View {
     var size: CGSize = .zero
   }
 
-  var body: some View {
+  /// The pages on their scrollable canvas, with the toolbar and toolbox.
+  private var scroller: some View {
     ScrollView([.horizontal, .vertical]) {
       // Lazy: only the pages near the viewport are built, which keeps a 200-page PDF smooth.
       LazyVStack(spacing: margin) {
@@ -96,178 +101,201 @@ struct DocumentView: View {
         minWidth: viewport.size.width, minHeight: viewport.size.height)
     }
     .toolbar {
-      ToolbarItem {
-        Picker("Tool", selection: $tool) {
-          Label("Pen", systemImage: "pencil.tip").tag(DrawingTool.pen)
-          Label("Eraser", systemImage: "eraser").tag(DrawingTool.partialEraser)
-          Label("Stroke Eraser", systemImage: "eraser.line.dashed").tag(DrawingTool.strokeEraser)
-          Label("Highlighter", systemImage: "highlighter").tag(DrawingTool.highlighter)
-          Label("Whiteout", systemImage: "square.fill").tag(DrawingTool.whiteout)
-          Label("Laser Pointer", systemImage: "dot.radiowaves.left.and.right")
-            .tag(DrawingTool.laser)
-          Label("Select Text", systemImage: "text.cursor").tag(DrawingTool.selectText)
-          Label("Text", systemImage: "textformat").tag(DrawingTool.text)
-          Label("Formula", systemImage: "function").tag(DrawingTool.latex)
-          Label("Hand", systemImage: "hand.point.up").tag(DrawingTool.hand)
+      // A group of views rather than a ForEach of items: the latter does not compile on every
+      // Xcode the project builds with.
+      ToolbarItemGroup {
+        ForEach(toolbarLayout.layout.controls, id: \.self) { control in
+          toolbarControl(control)
         }
-        .pickerStyle(.segmented)
-        .help(
-          "Choose a drawing tool, an eraser, the laser pointer, text selection, text boxes or the hand, which follows links"
-        )
-      }
-      ToolbarItem {
-        Menu("Shapes", systemImage: "square.on.circle") {
-          Picker("Shape", selection: $tool) {
-            Label("Line", systemImage: "line.diagonal").tag(DrawingTool.shape(.line))
-            Label("Rectangle", systemImage: "rectangle").tag(DrawingTool.shape(.rectangle))
-            Label("Ellipse", systemImage: "circle").tag(DrawingTool.shape(.ellipse))
-            Label("Arrow", systemImage: "arrow.right").tag(DrawingTool.shape(.arrow))
-            Label("Double Arrow", systemImage: "arrow.left.arrow.right")
-              .tag(DrawingTool.shape(.doubleArrow))
-            Label("Axes", systemImage: "chart.xyaxis.line").tag(DrawingTool.shape(.axes))
-            Label("Spline", systemImage: "point.topleft.down.to.point.bottomright.curvepath")
-              .tag(DrawingTool.spline)
-            Label("Shape Recognition", systemImage: "wand.and.sparkles")
-              .tag(DrawingTool.recognizer)
-          }
-          .pickerStyle(.inline)
-        }
-        .help(
-          "Draw a line, rectangle, ellipse, arrow, axes or spline; a spline ends on a double click")
-      }
-      ToolbarItem {
-        Menu("Selection", systemImage: "selection.pin.in.out") {
-          Picker("Selection", selection: $tool) {
-            Label("Select Object", systemImage: "cursorarrow.click").tag(DrawingTool.selectObject)
-            Label("Select Rectangle", systemImage: "rectangle.dashed")
-              .tag(DrawingTool.selectRectangle)
-            Label("Select Lasso", systemImage: "lasso").tag(DrawingTool.selectLasso)
-          }
-          .pickerStyle(.inline)
-        }
-        .help(
-          "Select strokes on any layer by tapping, dragging a rectangle or a lasso; drag the handles to resize or rotate them"
-        )
-      }
-      ToolbarItem {
-        Toggle(
-          "Vertical Space", systemImage: "arrow.up.and.down.text.horizontal",
-          isOn: Binding(
-            get: { tool == .verticalSpace },
-            set: { tool = $0 ? .verticalSpace : .pen })
-        )
-        .help("Drag down from a height of the page to push everything below it down")
-      }
-      ToolbarItem {
-        Menu("Geometry", systemImage: "triangle") {
-          Picker("Instrument", selection: $tool) {
-            Label("Set Square", systemImage: "triangle").tag(DrawingTool.setSquare)
-            Label("Compass", systemImage: "circle.dotted").tag(DrawingTool.compass)
-          }
-          .pickerStyle(.inline)
-          Divider()
-          Toggle("Snap to Grid", isOn: $snapsToGrid)
-          Toggle("Snap to 15° Angles", isOn: $snapsAngles)
-        }
-        .help(
-          "Set square and compass to draw straight lines and arcs; snap to a grid or 15° steps")
-      }
-      ToolbarItem {
-        Button("Style", systemImage: "paintpalette") { showsStyle.toggle() }
-          .disabled(!tool.drawsStrokes && tool != .text)
-          .help("Color, opacity, width, dashes and fill; font, size and alignment for text")
-          .popover(isPresented: $showsStyle) {
-            if tool == .text {
-              TextStyleControls(style: $textStyle).id(styleVersion)
-            } else {
-              StyleControls(
-                pen: Binding(get: { activePen }, set: { pens[tool.styleTool] = $0 }), tool: tool)
-            }
-          }
-      }
-      ToolbarItem {
-        Button("Default Tool", systemImage: "arrow.uturn.backward.circle") {
-          tool = .pen
-          pens[.pen] = .standard
-        }
-        .help("Back to the default pen: thin black ink")
-      }
-      if navigator != nil {
-        ToolbarItem {
-          Toggle("Outline and Search", systemImage: "sidebar.leading", isOn: $showsSidebar)
-            .help("Show or hide the outline and search")
-        }
-      }
-      ToolbarItem {
-        Toggle("Layers", systemImage: "square.3.layers.3d", isOn: $showsLayers)
-          .help("Show or hide the layers panel")
       }
     }
-    .inspector(isPresented: $showsLayers) {
-      LayersPanel(page: document.pages[current])
-        .inspectorColumnWidth(min: 180, ideal: 220, max: 320)
-    }
-    .safeAreaInset(edge: .leading, spacing: 0) { sidebar }
-    .onAppear { navigator = PDFNavigator(document: document) }
-    .onChange(of: query) {
-      hits = navigator?.search(query) ?? []
-      selectedHit = nil
-    }
-    .focusedSceneValue(\.navigationActions, navigationActions)
-    .scrollPosition($scrollPosition)
-    .onScrollGeometryChange(for: Viewport.self) {
-      Viewport(offset: $0.contentOffset, size: $0.containerSize)
-    } action: { _, new in
-      viewport = new
-    }
-    .gesture(
-      MagnifyGesture()
-        .onChanged { value in
-          let start = pinchStartZoom ?? zoom
-          pinchStartZoom = start
-          let anchor = CGPoint(
-            x: value.startLocation.x, y: value.startLocation.y)
-          setZoom(start * value.magnification, anchor: anchor)
-        }
-        .onEnded { _ in pinchStartZoom = nil }
-    )
-    .focusedSceneValue(
-      \.zoomActions,
-      ZoomActions(
-        zoomIn: { setZoom(Zoom.stepped(from: zoom, zoomingIn: true)) },
-        zoomOut: { setZoom(Zoom.stepped(from: zoom, zoomingIn: false)) },
-        actualSize: { setZoom(1) },
-        fit: { setZoom(Zoom.fit(page: pageSize, in: viewport.size, margin: margin)) }
+    .overlay { toolboxOverlay }
+  }
+
+  var body: some View {
+    scroller
+      .inspector(isPresented: $showsLayers) {
+        LayersPanel(page: document.pages[current])
+          .inspectorColumnWidth(min: 180, ideal: 220, max: 320)
+      }
+      .safeAreaInset(edge: .leading, spacing: 0) { sidebar }
+      .onAppear { navigator = PDFNavigator(document: document) }
+      .onChange(of: query) {
+        hits = navigator?.search(query) ?? []
+        selectedHit = nil
+      }
+      .focusedSceneValue(\.navigationActions, navigationActions)
+      .scrollPosition($scrollPosition)
+      .onScrollGeometryChange(for: Viewport.self) {
+        Viewport(offset: $0.contentOffset, size: $0.containerSize)
+      } action: { _, new in
+        viewport = new
+      }
+      .gesture(
+        MagnifyGesture()
+          .onChanged { value in
+            let start = pinchStartZoom ?? zoom
+            pinchStartZoom = start
+            let anchor = CGPoint(
+              x: value.startLocation.x, y: value.startLocation.y)
+            setZoom(start * value.magnification, anchor: anchor)
+          }
+          .onEnded { _ in pinchStartZoom = nil }
       )
-    )
-    .focusedSceneValue(\.pageActions, pageActions)
-    .focusedSceneValue(\.selectionActions, selectionActions)
-    .focusedSceneValue(\.textActions, textActions)
-    .focusedSceneValue(\.exportActions, exportActions)
-    .focusedSceneValue(\.imageActions, imageActions)
-    .sheet(item: $formulaRequest) { request in
-      FormulaEditor(
-        request: request,
-        onDone: { edit in
-          commit(edit, for: request)
-          formulaRequest = nil
-        },
-        onDelete: {
-          if let formula = request.formula { request.page.removeFormula(formula.id) }
-          formulaRequest = nil
-        },
-        onCancel: { formulaRequest = nil })
-    }
-    .onChange(of: tool) { textSelection = nil }
-    .onAppear { document.undoManager = undoManager }
-    .onChange(of: undoManager) { document.undoManager = undoManager }
-    .background(Color(nsColor: .underPageBackgroundColor))
-    #if DEBUG
-      .overlay(alignment: .topTrailing) {
-        InputDebugOverlay(sample: lastSample, strokeCount: document.pages[current].strokes.count)
-        .padding(margin)
+      .focusedSceneValue(
+        \.zoomActions,
+        ZoomActions(
+          zoomIn: { setZoom(Zoom.stepped(from: zoom, zoomingIn: true)) },
+          zoomOut: { setZoom(Zoom.stepped(from: zoom, zoomingIn: false)) },
+          actualSize: { setZoom(1) },
+          fit: { setZoom(Zoom.fit(page: pageSize, in: viewport.size, margin: margin)) }
+        )
+      )
+      .focusedSceneValue(\.pageActions, pageActions)
+      .focusedSceneValue(\.selectionActions, selectionActions)
+      .focusedSceneValue(\.textActions, textActions)
+      .focusedSceneValue(\.exportActions, exportActions)
+      .focusedSceneValue(\.imageActions, imageActions)
+      .focusedSceneValue(\.toolbarActions, ToolbarActions(customize: { customizesToolbar = true }))
+      .sheet(isPresented: $customizesToolbar) { ToolbarCustomizationSheet() }
+      .sheet(item: $formulaRequest) { request in
+        FormulaEditor(
+          request: request,
+          onDone: { edit in
+            commit(edit, for: request)
+            formulaRequest = nil
+          },
+          onDelete: {
+            if let formula = request.formula { request.page.removeFormula(formula.id) }
+            formulaRequest = nil
+          },
+          onCancel: { formulaRequest = nil })
       }
-    #endif
+      .onChange(of: tool) { textSelection = nil }
+      .onAppear { document.undoManager = undoManager }
+      .onChange(of: undoManager) { document.undoManager = undoManager }
+      .background(Color(nsColor: .underPageBackgroundColor))
+      #if DEBUG
+        .overlay(alignment: .topTrailing) {
+          InputDebugOverlay(sample: lastSample, strokeCount: document.pages[current].strokes.count)
+          .padding(margin)
+        }
+      #endif
+  }
+
+  /// The floating toolbox, when the layout shows it.
+  @ViewBuilder
+  private var toolboxOverlay: some View {
+    if toolbarLayout.layout.showsToolbox {
+      GeometryReader { proxy in
+        FloatingToolbox(
+          tool: $tool, placement: $toolbarLayout.layout.toolboxPlacement, container: proxy.size)
+      }
+    }
+  }
+
+  /// The toolbar control for one entry of the layout.
+  @ViewBuilder
+  private func toolbarControl(_ control: ToolbarControl) -> some View {
+    switch control {
+    case .tools:
+      Picker("Tool", selection: $tool) {
+        Label("Pen", systemImage: "pencil.tip").tag(DrawingTool.pen)
+        Label("Eraser", systemImage: "eraser").tag(DrawingTool.partialEraser)
+        Label("Stroke Eraser", systemImage: "eraser.line.dashed").tag(DrawingTool.strokeEraser)
+        Label("Highlighter", systemImage: "highlighter").tag(DrawingTool.highlighter)
+        Label("Whiteout", systemImage: "square.fill").tag(DrawingTool.whiteout)
+        Label("Laser Pointer", systemImage: "dot.radiowaves.left.and.right")
+          .tag(DrawingTool.laser)
+        Label("Select Text", systemImage: "text.cursor").tag(DrawingTool.selectText)
+        Label("Text", systemImage: "textformat").tag(DrawingTool.text)
+        Label("Formula", systemImage: "function").tag(DrawingTool.latex)
+        Label("Hand", systemImage: "hand.point.up").tag(DrawingTool.hand)
+      }
+      .pickerStyle(.segmented)
+      .help(
+        "Choose a drawing tool, an eraser, the laser pointer, text selection, text boxes or the hand, which follows links"
+      )
+    case .shapes:
+      Menu("Shapes", systemImage: "square.on.circle") {
+        Picker("Shape", selection: $tool) {
+          Label("Line", systemImage: "line.diagonal").tag(DrawingTool.shape(.line))
+          Label("Rectangle", systemImage: "rectangle").tag(DrawingTool.shape(.rectangle))
+          Label("Ellipse", systemImage: "circle").tag(DrawingTool.shape(.ellipse))
+          Label("Arrow", systemImage: "arrow.right").tag(DrawingTool.shape(.arrow))
+          Label("Double Arrow", systemImage: "arrow.left.arrow.right")
+            .tag(DrawingTool.shape(.doubleArrow))
+          Label("Axes", systemImage: "chart.xyaxis.line").tag(DrawingTool.shape(.axes))
+          Label("Spline", systemImage: "point.topleft.down.to.point.bottomright.curvepath")
+            .tag(DrawingTool.spline)
+          Label("Shape Recognition", systemImage: "wand.and.sparkles")
+            .tag(DrawingTool.recognizer)
+        }
+        .pickerStyle(.inline)
+      }
+      .help(
+        "Draw a line, rectangle, ellipse, arrow, axes or spline; a spline ends on a double click")
+    case .selection:
+      Menu("Selection", systemImage: "selection.pin.in.out") {
+        Picker("Selection", selection: $tool) {
+          Label("Select Object", systemImage: "cursorarrow.click").tag(DrawingTool.selectObject)
+          Label("Select Rectangle", systemImage: "rectangle.dashed")
+            .tag(DrawingTool.selectRectangle)
+          Label("Select Lasso", systemImage: "lasso").tag(DrawingTool.selectLasso)
+        }
+        .pickerStyle(.inline)
+      }
+      .help(
+        "Select strokes on any layer by tapping, dragging a rectangle or a lasso; drag the handles to resize or rotate them"
+      )
+    case .verticalSpace:
+      Toggle(
+        "Vertical Space", systemImage: "arrow.up.and.down.text.horizontal",
+        isOn: Binding(
+          get: { tool == .verticalSpace },
+          set: { tool = $0 ? .verticalSpace : .pen })
+      )
+      .help("Drag down from a height of the page to push everything below it down")
+    case .geometry:
+      Menu("Geometry", systemImage: "triangle") {
+        Picker("Instrument", selection: $tool) {
+          Label("Set Square", systemImage: "triangle").tag(DrawingTool.setSquare)
+          Label("Compass", systemImage: "circle.dotted").tag(DrawingTool.compass)
+        }
+        .pickerStyle(.inline)
+        Divider()
+        Toggle("Snap to Grid", isOn: $snapsToGrid)
+        Toggle("Snap to 15° Angles", isOn: $snapsAngles)
+      }
+      .help(
+        "Set square and compass to draw straight lines and arcs; snap to a grid or 15° steps")
+    case .style:
+      Button("Style", systemImage: "paintpalette") { showsStyle.toggle() }
+        .disabled(!tool.drawsStrokes && tool != .text)
+        .help("Color, opacity, width, dashes and fill; font, size and alignment for text")
+        .popover(isPresented: $showsStyle) {
+          if tool == .text {
+            TextStyleControls(style: $textStyle).id(styleVersion)
+          } else {
+            StyleControls(
+              pen: Binding(get: { activePen }, set: { pens[tool.styleTool] = $0 }), tool: tool)
+          }
+        }
+    case .defaultTool:
+      Button("Default Tool", systemImage: "arrow.uturn.backward.circle") {
+        tool = .pen
+        pens[.pen] = .standard
+      }
+      .help("Back to the default pen: thin black ink")
+    case .sidebar:
+      if navigator != nil {
+        Toggle("Outline and Search", systemImage: "sidebar.leading", isOn: $showsSidebar)
+          .help("Show or hide the outline and search")
+      }
+    case .layers:
+      Toggle("Layers", systemImage: "square.3.layers.3d", isOn: $showsLayers)
+        .help("Show or hide the layers panel")
+    }
   }
 
   /// Puts the page's selected strokes on the system clipboard.
