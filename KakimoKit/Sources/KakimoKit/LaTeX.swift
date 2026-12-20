@@ -92,20 +92,25 @@ public enum LaTeXError: Error, Equatable, Sendable, LocalizedError {
   public var errorDescription: String? {
     switch self {
     case .emptyFormula:
-      "Type a formula to preview it."
+      localized("Type a formula to preview it.")
     case .missingPackage(let name):
-      "The LaTeX package “\(name)” is not installed. Install it with your TeX distribution "
-        + "(for example `tlmgr install \(name)`), or remove it from the formula."
+      String(
+        format: localized(
+          "The LaTeX package “%@” is not installed. Install it with your TeX distribution (for example `tlmgr install %@`), or remove it from the formula."
+        ), name, name)
     case .compilationFailed(let message):
-      "LaTeX could not compile the formula: \(message)"
+      String(format: localized("LaTeX could not compile the formula: %@"), message)
     case .engineFailed(let reason):
-      "LaTeX could not be started: \(reason)"
+      String(format: localized("LaTeX could not be started: %@"), reason)
     case .timedOut:
-      "LaTeX took too long to compile the formula."
+      localized("LaTeX took too long to compile the formula.")
     case .unsupportedCommand(let name):
-      "\\\(name) needs TeX, which is not installed. Install MacTeX or tectonic to use it."
+      String(
+        format: localized(
+          "%@ needs TeX, which is not installed. Install MacTeX or tectonic to use it."),
+        "\\" + name)
     case .syntax(let reason):
-      "The formula could not be read: \(reason)"
+      String(format: localized("The formula could not be read: %@"), reason)
     }
   }
 

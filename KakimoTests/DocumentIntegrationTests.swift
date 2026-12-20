@@ -224,7 +224,9 @@ struct DocumentIntegrationTests {
     // the event loop, so it closes the group itself.
     #expect(undoManager.groupingLevel == 1)
     undoManager.endUndoGrouping()
-    #expect(undoManager.undoActionName == "Edit Text")
+    #expect(
+      undoManager.undoActionName
+        == Bundle.main.localizedString(forKey: "Edit Text", value: nil, table: nil))
     RunLoop.main.run(mode: .default, before: Date(timeIntervalSinceNow: 0.2))
 
     // The edit is still open: nothing ended it, yet the document knows it changed.

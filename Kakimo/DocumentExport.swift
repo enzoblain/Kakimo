@@ -30,17 +30,17 @@ enum DocumentExport {
   /// Asks where to save, then writes the document as a PDF with its annotations flattened.
   static func savePDF(of document: KakimoKit.Document) {
     guard let data = PDFExporter.export(document) else {
-      showFailure("Kakimo could not create the PDF.")
+      showFailure(String(localized: "Kakimo could not create the PDF."))
       return
     }
     let panel = NSSavePanel()
     panel.allowedContentTypes = [.pdf]
-    panel.nameFieldStringValue = "Untitled.pdf"
+    panel.nameFieldStringValue = String(localized: "Untitled") + ".pdf"
     guard panel.runModal() == .OK, let url = panel.url else { return }
     do {
       try data.write(to: url, options: .atomic)
     } catch {
-      showFailure("Kakimo could not save the PDF: \(error.localizedDescription)")
+      showFailure(String(localized: "Kakimo could not save the PDF: \(error.localizedDescription)"))
     }
   }
 
@@ -58,9 +58,10 @@ enum DocumentExport {
     panel.canChooseFiles = false
     panel.canChooseDirectories = true
     panel.canCreateDirectories = true
-    panel.prompt = "Export"
-    panel.message = "Choose the folder that will receive one image per page."
-    let layerBox = NSButton(checkboxWithTitle: "Layer by layer", target: nil, action: nil)
+    panel.prompt = String(localized: "Export")
+    panel.message = String(localized: "Choose the folder that will receive one image per page.")
+    let layerBox = NSButton(
+      checkboxWithTitle: String(localized: "Layer by layer"), target: nil, action: nil)
     panel.accessoryView = layerBox
     guard panel.runModal() == .OK, let folder = panel.url else { return }
     let byLayer = layerBox.state == .on
@@ -68,7 +69,7 @@ enum DocumentExport {
     do {
       for (index, page) in document.pages.enumerated() {
         let pdfPage = document.pdfPage(of: page)
-        let stem = "Page \(index + 1)"
+        let stem = String(localized: "Page \(index + 1)")
         let jobs: [(name: String, scope: ImageExportScope)] =
           byLayer
           ? page.layers.enumerated().map {
@@ -93,9 +94,10 @@ enum DocumentExport {
         }
       }
     } catch ExportError.render(let name) {
-      showFailure("Kakimo could not create the image for \(name).")
+      showFailure(String(localized: "Kakimo could not create the image for \(name)."))
     } catch {
-      showFailure("Kakimo could not save the images: \(error.localizedDescription)")
+      showFailure(
+        String(localized: "Kakimo could not save the images: \(error.localizedDescription)"))
     }
   }
 
@@ -114,7 +116,7 @@ enum DocumentExport {
       let operation = pdf.printOperation(
         for: NSPrintInfo.shared, scalingMode: .pageScaleDownToFit, autoRotate: true)
     else {
-      showFailure("Kakimo could not prepare the document for printing.")
+      showFailure(String(localized: "Kakimo could not prepare the document for printing."))
       return
     }
     operation.run()

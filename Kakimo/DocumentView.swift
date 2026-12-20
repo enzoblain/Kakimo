@@ -506,14 +506,14 @@ struct DocumentView: View {
   /// Asks for the address a picture opens; an empty answer removes the link.
   private func editLink(of id: PageImage.ID, on page: Page) {
     let alert = NSAlert()
-    alert.messageText = "Link"
-    alert.informativeText = "Opens when you ⌘-click the picture."
+    alert.messageText = String(localized: "Link")
+    alert.informativeText = String(localized: "Opens when you ⌘-click the picture.")
     let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 300, height: 24))
-    field.placeholderString = "https://…"
+    field.placeholderString = String(localized: "https://…")
     field.stringValue = page.images.first { $0.id == id }?.link ?? ""
     alert.accessoryView = field
-    alert.addButton(withTitle: "Set Link")
-    alert.addButton(withTitle: "Cancel")
+    alert.addButton(withTitle: String(localized: "Set Link"))
+    alert.addButton(withTitle: String(localized: "Cancel"))
     alert.window.initialFirstResponder = field
     guard alert.runModal() == .alertFirstButtonReturn else { return }
     let text = field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)

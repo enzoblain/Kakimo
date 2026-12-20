@@ -200,7 +200,7 @@ public final class Page: Identifiable {
       }
     }
     if !undoManager.isUndoing && !undoManager.isRedoing {
-      undoManager.setActionName(actionName)
+      undoManager.setActionName(localized(actionName))
     }
   }
 
@@ -293,7 +293,7 @@ public final class Page: Identifiable {
       }
     }
     if !undoManager.isUndoing && !undoManager.isRedoing {
-      undoManager.setActionName("Edit Text")
+      undoManager.setActionName(localized("Edit Text"))
     }
   }
 
@@ -496,7 +496,7 @@ public final class Page: Identifiable {
   /// - Returns: The new layer.
   @discardableResult
   public func addLayer(named name: String? = nil) -> Layer {
-    let layer = Layer(name: name ?? "Layer \(layers.count + 1)")
+    let layer = Layer(name: name ?? String(format: localized("Layer %lld"), layers.count + 1))
     var new = layers
     new.insert(layer, at: activeIndex + 1)
     replace(with: new, actionName: "Add Layer")
@@ -588,7 +588,7 @@ public final class Page: Identifiable {
     }
     // During an undo the manager is filling its redo stack, and the name belongs to that step.
     if !undoManager.isUndoing && !undoManager.isRedoing {
-      undoManager.setActionName(actionName)
+      undoManager.setActionName(localized(actionName))
     }
   }
 }
