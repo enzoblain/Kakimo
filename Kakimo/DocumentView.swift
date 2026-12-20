@@ -137,6 +137,7 @@ struct DocumentView: View {
     )
     .focusedSceneValue(\.pageActions, pageActions)
     .focusedSceneValue(\.textActions, textActions)
+    .focusedSceneValue(\.exportActions, exportActions)
     .onChange(of: tool) { textSelection = nil }
     .onAppear { document.undoManager = undoManager }
     .onChange(of: undoManager) { document.undoManager = undoManager }
@@ -147,6 +148,15 @@ struct DocumentView: View {
         .padding(margin)
       }
     #endif
+  }
+
+  /// The File menu's export and print commands.
+  private var exportActions: ExportActions {
+    ExportActions(
+      exportPDF: { DocumentExport.savePDF(of: document) },
+      exportPNG: { DocumentExport.saveImages(of: document, format: .png) },
+      exportSVG: { DocumentExport.saveImages(of: document, format: .svg) },
+      printDocument: { DocumentExport.printDocument(document) })
   }
 
   /// The Edit menu's commands on the selected text.
