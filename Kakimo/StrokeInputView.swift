@@ -1261,6 +1261,11 @@ extension StrokeInputView {
       self.editing?.view.fit(box)
     }
     view.onEscape = { [weak self] in self?.endTextEditing() }
+    // The resignation is reported later in the run loop, by when another box may be open: it
+    // ends only its own edit.
+    view.onResign = { [weak self, weak view] in
+      if let view, self?.editing?.view === view { self?.endTextEditing() }
+    }
     addSubview(view)
     editing = (box, view)
     window?.makeFirstResponder(view)
@@ -1285,6 +1290,8 @@ final class TextEditorView: NSTextView {
   var onChange: (String) -> Void = { _ in }
   /// Called when Escape is pressed.
   var onEscape: () -> Void = {}
+  /// Called after the view lost the keyboard focus.
+  var onResign: () -> Void = {}
 
   init(box: TextBox) {
     super.init(frame: box.bounds, textContainer: nil)
@@ -1342,7 +1349,7 @@ final class TextEditorView: NSTextView {
   /// Clicking another page or control ends the edit too, so no text stays unsaved.
   override func resignFirstResponder() -> Bool {
     let resigned = super.resignFirstResponder()
-    if resigned { DispatchQueue.main.async { [onEscape] in onEscape() } }
+    if resigned { DispatchQueue.main.async { [onResign] in onResign() } }
     return resigned
   }
 }
