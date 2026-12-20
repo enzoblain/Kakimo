@@ -8,7 +8,7 @@ public struct Layer: Identifiable, Hashable, Sendable {
   /// Identifies the layer on its page, stable across renames and reordering.
   public let id: UUID
 
-  /// The name shown in the layers panel.
+  /// The name shown in the layers panel; "Layer 1" in the user's language by default.
   public var name: String
 
   /// Whether the layer is drawn. A hidden layer keeps its strokes.
@@ -21,14 +21,15 @@ public struct Layer: Identifiable, Hashable, Sendable {
   ///
   /// - Parameters:
   ///   - id: The layer's identity; a new one by default.
-  ///   - name: The name shown in the layers panel.
+  ///   - name: The name shown in the layers panel; "Layer 1" in the user's language by default.
   ///   - isVisible: Whether the layer is drawn.
   ///   - strokes: The strokes, in drawing order.
   public init(
-    id: UUID = UUID(), name: String = "Layer 1", isVisible: Bool = true, strokes: [Stroke] = []
+    id: UUID = UUID(), name: String? = nil,
+    isVisible: Bool = true, strokes: [Stroke] = []
   ) {
     self.id = id
-    self.name = name
+    self.name = name ?? String(format: localized("Layer %lld"), 1)
     self.isVisible = isVisible
     self.strokes = strokes
   }

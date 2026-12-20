@@ -1266,6 +1266,17 @@
         }
       }
     },
+    "Layer %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Calque %lld"
+          }
+        }
+      }
+    },
     "Layer by layer": {
       "localizations": {
         "fr": {
