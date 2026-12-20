@@ -31,14 +31,19 @@ public enum StrokeRenderer {
   ///   - stroke: The stroke to draw.
   ///   - pen: The pen that gives its style.
   ///   - context: The context to draw into.
-  public static func draw(_ stroke: Stroke, pen: Pen, in context: CGContext) {
+  ///   - whiteout: The color a whiteout pen paints: the page's paper, from
+  ///     ``PageBackground/whiteoutColor(showsPDF:)``. Defaults to white.
+  public static func draw(
+    _ stroke: Stroke, pen: Pen, in context: CGContext,
+    whiteout: [Double] = PageBackground.whitePaper
+  ) {
     let samples = smoothedSamples(of: stroke, pen: pen)
     guard !samples.isEmpty else { return }
     context.saveGState()
     defer { context.restoreGState() }
     // Multiply keeps what is under a highlighter visible, like a marker on printed text.
     if pen.kind == .highlighter { context.setBlendMode(.multiply) }
-    let color = pen.renderedColor
+    let color = pen.renderedColor(whiteout: whiteout)
 
     if let area = fillArea(of: samples, pen: pen) {
       context.setFillColor(red: color[0], green: color[1], blue: color[2], alpha: pen.fill)
@@ -56,8 +61,11 @@ public enum StrokeRenderer {
   /// - Parameters:
   ///   - stroke: The stroke to draw.
   ///   - context: The context to draw into.
-  public static func draw(_ stroke: Stroke, in context: CGContext) {
-    draw(stroke, pen: stroke.pen, in: context)
+  ///   - whiteout: The color a whiteout stroke paints. Defaults to white.
+  public static func draw(
+    _ stroke: Stroke, in context: CGContext, whiteout: [Double] = PageBackground.whitePaper
+  ) {
+    draw(stroke, pen: stroke.pen, in: context, whiteout: whiteout)
   }
 
   /// The filled outline of a stroke's line, dashes included, in page coordinates, or `nil`
@@ -103,11 +111,13 @@ public enum StrokeRenderer {
   ///   - pen: The pen that gives all their styles.
   ///   - context: The context to draw into.
   ///   - dirtyRect: The region being redrawn, or `nil` to draw everything.
+  ///   - whiteout: The color a whiteout pen paints. Defaults to white.
   public static func draw(
-    _ strokes: [Stroke], pen: Pen, in context: CGContext, dirtyRect: CGRect? = nil
+    _ strokes: [Stroke], pen: Pen, in context: CGContext, dirtyRect: CGRect? = nil,
+    whiteout: [Double] = PageBackground.whitePaper
   ) {
     for stroke in strokes where mayTouch(stroke, pen: pen, dirtyRect: dirtyRect) {
-      draw(stroke, pen: pen, in: context)
+      draw(stroke, pen: pen, in: context, whiteout: whiteout)
     }
   }
 
@@ -117,9 +127,14 @@ public enum StrokeRenderer {
   ///   - strokes: The strokes, in drawing order.
   ///   - context: The context to draw into.
   ///   - dirtyRect: The region being redrawn, or `nil` to draw everything.
-  public static func draw(_ strokes: [Stroke], in context: CGContext, dirtyRect: CGRect? = nil) {
+  ///   - whiteout: The color whiteout strokes paint: the page's paper, from
+  ///     ``PageBackground/whiteoutColor(showsPDF:)``. Defaults to white.
+  public static func draw(
+    _ strokes: [Stroke], in context: CGContext, dirtyRect: CGRect? = nil,
+    whiteout: [Double] = PageBackground.whitePaper
+  ) {
     for stroke in strokes where mayTouch(stroke, pen: stroke.pen, dirtyRect: dirtyRect) {
-      draw(stroke, pen: stroke.pen, in: context)
+      draw(stroke, pen: stroke.pen, in: context, whiteout: whiteout)
     }
   }
 

@@ -1023,7 +1023,7 @@ final class StrokeInputView: NSView, NSUserInterfaceValidations {
     }
     context.saveGState()
     context.setAlpha(0.6)
-    StrokeRenderer.draw(moved, in: context, dirtyRect: bounds)
+    StrokeRenderer.draw(moved, in: context, dirtyRect: bounds, whiteout: whiteoutColor)
     context.restoreGState()
     let box = geometry.box
     let corners = [
@@ -1068,6 +1068,9 @@ final class StrokeInputView: NSView, NSUserInterfaceValidations {
     return snapped && snapsToGrid
       ? Snapping.snapToGrid(point, spacing: gridSpacing) : point
   }
+
+  /// The color whiteout paints on this page: its paper's.
+  private var whiteoutColor: [Double] { background.whiteoutColor(showsPDF: pdfPage != nil) }
 
   /// The snapping grid's spacing: the paper's own on grid and dot paper, so the grids match.
   private var gridSpacing: Double {
@@ -1168,16 +1171,17 @@ final class StrokeInputView: NSView, NSUserInterfaceValidations {
       context.fill(textSelection)
     }
     // Each stroke carries its own style, so every layer is drawn with its strokes' pens.
-    StrokeRenderer.draw(strokesBelow, in: context, dirtyRect: dirtyRect)
-    StrokeRenderer.draw(strokes, in: context, dirtyRect: dirtyRect)
-    StrokeRenderer.draw(strokesAbove, in: context, dirtyRect: dirtyRect)
+    let whiteout = whiteoutColor
+    StrokeRenderer.draw(strokesBelow, in: context, dirtyRect: dirtyRect, whiteout: whiteout)
+    StrokeRenderer.draw(strokes, in: context, dirtyRect: dirtyRect, whiteout: whiteout)
+    StrokeRenderer.draw(strokesAbove, in: context, dirtyRect: dirtyRect, whiteout: whiteout)
     TextRenderer.draw(textBoxes.filter { $0.id != editing?.box.id }, in: context)
     if !matches.isEmpty {
       context.setFillColor(NSColor.systemYellow.withAlphaComponent(0.4).cgColor)
       for rect in matches where rect.intersects(dirtyRect) { context.fill(rect) }
     }
     if let stroke {
-      StrokeRenderer.draw([stroke], in: context, dirtyRect: dirtyRect)
+      StrokeRenderer.draw([stroke], in: context, dirtyRect: dirtyRect, whiteout: whiteout)
     }
     drawSelectedImage(in: context)
     drawSelection(in: context)

@@ -142,6 +142,25 @@ import UniformTypeIdentifiers
         == [255, 255, 255])
   }
 
+  @Test func whiteoutPaintsThePaperColor() throws {
+    let paper = PageBackground(paperColor: [1, 0.8, 0.6, 1])
+    let cover = Stroke(
+      points: [StrokePoint(x: 80, y: 50), StrokePoint(x: 120, y: 50)], pen: .whiteout)
+    let image = try #require(
+      StrokeRenderer.makeImage(size: Self.pageSize, scale: 2) {
+        StrokeRenderer.draw([cover], in: $0, whiteout: paper.whiteoutColor())
+      })
+    #expect(
+      Self.pixel(StrokeRendererTests.pixels(of: image), image: image, x: 100, y: 50)
+        == [255, 204, 153])
+  }
+
+  @Test func whiteoutColorIsTheOpaquePaperOrWhiteUnderAPDF() {
+    let paper = PageBackground(paperColor: [0.2, 0.3, 0.4, 0.5])
+    #expect(paper.whiteoutColor() == [0.2, 0.3, 0.4, 1])
+    #expect(paper.whiteoutColor(showsPDF: true) == PageBackground.whitePaper)
+  }
+
   @Test func partialErasureKeepsTheStyle() {
     let pen = Pen(color: [1, 0, 0, 1], width: 3, dash: .dashed, fill: 0.2)
     let pieces = Eraser(mode: .partial, radius: 5).erase(

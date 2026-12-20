@@ -138,7 +138,7 @@ Readers normalize points as live input is: pressure and tilt are clamped to thei
 
 | Key | Type | Description |
 |---|---|---|
-| `kind` | string | What the stroke is: `"pen"` (ink whose width follows pressure), `"highlighter"` (translucent marker that darkens what is under it) or `"whiteout"` (opaque white that hides what is under it, whatever `color` says). Any other value makes the file corrupted. |
+| `kind` | string | What the stroke is: `"pen"` (ink whose width follows pressure), `"highlighter"` (translucent marker that darkens what is under it) or `"whiteout"` (opaque, in the page's paper color, or white on a page showing a PDF, so it hides what is under it whatever `color` says). Any other value makes the file corrupted. |
 | `color` | array of 4 numbers | The ink color: red, green, blue and alpha, each from 0 to 1. The alpha is the stroke's opacity. |
 | `width` | number | The width at full pressure, in points. 0 or more. |
 | `minimumPressureWidth` | number | The share of `width` kept at zero pressure, from 0 to 1. |

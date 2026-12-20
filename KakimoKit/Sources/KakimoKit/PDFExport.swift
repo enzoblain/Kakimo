@@ -47,7 +47,9 @@ public enum PDFExporter {
     HighlightRenderer.draw(page.highlights, in: context)
     ImageRenderer.draw(page.images, source: document.image(named:), in: context)
     FormulaRenderer.draw(page.formulas, source: document.formulaPage(named:), in: context)
-    StrokeRenderer.draw(page.visibleStrokes, in: context)
+    StrokeRenderer.draw(
+      page.visibleStrokes, in: context,
+      whiteout: page.background.whiteoutColor(showsPDF: pdfPage != nil))
     TextRenderer.draw(page.textBoxes, in: context)
     ObjectLink.addAnnotations(
       images: page.images, textBoxes: page.textBoxes, pageHeight: page.size.height,

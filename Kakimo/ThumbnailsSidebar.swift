@@ -82,7 +82,8 @@ struct PageThumbnail: View {
         HighlightRenderer.draw(highlights, in: cgContext)
         ImageRenderer.draw(pictures, source: images, in: cgContext)
         FormulaRenderer.draw(formulaObjects, source: formulas, in: cgContext)
-        StrokeRenderer.draw(strokes, in: cgContext)
+        StrokeRenderer.draw(
+          strokes, in: cgContext, whiteout: background.whiteoutColor(showsPDF: pdfPage != nil))
         TextRenderer.draw(textBoxes, in: cgContext)
       }
     }

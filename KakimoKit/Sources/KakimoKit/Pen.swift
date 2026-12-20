@@ -11,7 +11,8 @@ public struct Pen: Hashable, Sendable, Codable {
     /// A wide, translucent marker of constant width that darkens what is under it, like
     /// ink on paper, instead of hiding it.
     case highlighter
-    /// Opaque white of constant width that hides the ink under it (the "whiteout" eraser).
+    /// Opaque paper color of constant width that hides the ink under it (the "whiteout"
+    /// eraser); see ``PageBackground/whiteoutColor(showsPDF:)``.
     case whiteout
   }
 
@@ -86,7 +87,7 @@ public struct Pen: Hashable, Sendable, Codable {
   public static let highlighter = Pen(
     kind: .highlighter, color: [1, 0.9, 0, 0.5], width: 10, minimumPressureWidth: 1)
 
-  /// White paper-colored ink, 12 points wide whatever the pressure.
+  /// Paper-colored ink, 12 points wide whatever the pressure.
   public static let whiteout = Pen(
     kind: .whiteout, color: [1, 1, 1, 1], width: 12, minimumPressureWidth: 1)
 
@@ -96,10 +97,14 @@ public struct Pen: Hashable, Sendable, Codable {
     set { color[3] = Self.clamp(newValue) }
   }
 
-  /// The color the stroke is drawn with: the pen's own, except for ``Kind/whiteout``, which is
-  /// always opaque white so it hides what it covers.
-  var renderedColor: [Double] {
-    kind == .whiteout ? [1, 1, 1, 1] : color
+  /// The color the stroke is drawn with: the pen's own, except for ``Kind/whiteout``, which
+  /// paints the page's paper color so it hides what it covers.
+  ///
+  /// - Parameter whiteout: The color whiteout paints, from
+  ///   ``PageBackground/whiteoutColor(showsPDF:)``.
+  /// - Returns: Red, green, blue and alpha components.
+  func renderedColor(whiteout: [Double]) -> [Double] {
+    kind == .whiteout ? whiteout : color
   }
 
   /// The ink radius at a given pressure, in points.
