@@ -253,7 +253,7 @@ Counts are at the end.
 | Backgrounds | Plain, lined, ruled (lined+margin), graph, dotted, isometric dotted, isometric graph (+ PDF) | Same | ⏭ plain, ruled, ruled+margin, grid, dots, isometric ✅; the isometric graph variant is a new file-format value, handed to task 9.9 (files) | `Kit/PageBackground.Style` |
 | Apply background to all pages | "Apply to current page" / "Apply to all pages" | Same | ✅ Page ▸ Apply Paper to All Pages, one undo step | `Kit/Document.setBackgroundOnAllPages` |
 | Page template (settings for new pages), save/load template | Configure Page Template dialog | Templates submenu | ✅ save page setup, apply, new document from template, default for new pages | `App/TemplateCommands.swift`, `Kit/PageTemplateStore.swift` |
-| Append new PDF pages | Journal ▸ Append New PDF Pages | — | ⏭ handed to task 9.7 (PDF tools) | — |
+| Append new PDF pages | Journal ▸ Append New PDF Pages | Page ▸ Append PDF Pages… | ✅ asks for a PDF and adds its pages at the end, each sized like its PDF page, as one undo step | `Document.appendPDF`, `DocumentExport.appendPDF` |
 | Page changes undoable | Yes | Same | ✅ | `Kit/Page.recordSetting` |
 
 ## 16. Layers
@@ -283,13 +283,13 @@ Counts are at the end.
 | Open / annotate a PDF | File ▸ Annotate PDF | File ▸ Open a PDF | ✅ opens as a new Kakimo document with the PDF attached | `App/KakimoDocument.swift` |
 | Outline sidebar | Sidebar tab | Sidebar | ✅ | `App/PDFSidebar.swift` |
 | Follow internal/external links | Link popover / click | ⌘-click or Hand | ✅ | `SIV.begin`, `Kit/PDFNavigation.links` |
-| Search | Ctrl+F search bar, next/previous, highlights | ⌘F, ⌘G / ⇧⌘G | 🟡 ⌘F opens sidebar search with results list and highlights; Return cycles; ❌ ⌘G/⇧⌘G | `DV.navigationActions.find`, `PDFSidebar.search` |
+| Search | Ctrl+F search bar, next/previous, highlights | ⌘F, ⌘G / ⇧⌘G | ✅ ⌘F opens sidebar search with results list and highlights; Return, ⌘G and ⇧⌘G (Edit ▸ Find Next / Find Previous) cycle through results, wrapping around | `DV.navigationActions`, `DV.stepHit`, `PDFSidebar.search` |
 | Select text linear | Ctrl+Shift+W tool | Tool | ✅ "Select Text" (linear) | `Kit/PDFText.select` |
-| Select text in rectangle | Ctrl+Shift+Y tool | Tool or ⌥-drag | ❌ | — |
-| Double/triple click selects word/line | Yes | Same | ❌ 🖐 double-click a word: should select the word | `SIV.begin` (`.selectText`) |
-| Floating toolbox after selection: Copy, Highlight, Underline, Strikethrough, change selection type | Yes | Popover or Edit menu | 🟡 Edit ▸ Copy Selected Text (⇧⌘C) and Highlight Selected Text (⇧⌘H); no underline/strike; no popover; ⌘C does not copy PDF text | `DV.textActions` |
-| Highlight colour/opacity | Uses current highlighter colour, marker-opacity setting, creates strokes | Same | 🟡 fixed yellow annotation, not strokes | `Kit/Highlight.swift` |
-| Remove a highlight | Erase it like a stroke | Select + ⌫ | ❌ only by undo (`removeHighlight` never called) | `Kit/Page.removeHighlight` |
+| Select text in rectangle | Ctrl+Shift+Y tool | Tool or ⌥-drag | ✅ ⌥-drag with Select Text, or the rectangle switch of the floating toolbox for every drag | `Kit/PDFText.select(rectangle:)`, `SIV.mouseDragged` |
+| Double/triple click selects word/line | Yes | Same | ✅ double click picks the word, triple click the line 🖐 double-click a word with Select Text: it is selected | `Kit/PDFText.select(at:unit:)`, `SIV.begin` |
+| Floating toolbox after selection: Copy, Highlight, Underline, Strikethrough, change selection type | Yes | Popover or Edit menu | ✅ a floating bar at the bottom of the window while text is selected (copy, highlight, underline, strike through, reading order / rectangle); the Edit menu has the same commands and ⌘C copies the selected text | `DV.TextSelectionBar`, `DV.textActions` |
+| Highlight colour/opacity | Uses current highlighter colour, marker-opacity setting, creates strokes | Same | ✅ marks are strokes in the highlighter's current colour and opacity, one per line, as thick as the line; underline and strike through use the pen's style | `Kit/TextMarkup`, `Page.add(_:[Stroke])` |
+| Remove a highlight | Erase it like a stroke | Select + ⌫ | ✅ new marks are strokes: erase, select and delete them; highlights saved by older versions stay fixed annotations of their page | `Kit/TextMarkup` |
 | PDF stored with the document | Linked file path (or attached) | Attached in package | ✅ | `Kit/DocumentFormat` |
 
 ## 18. View
@@ -445,10 +445,10 @@ Counts are at the end.
 
 | Status | Count |
 |---|---|
-| ✅ same | 213 |
-| 🟡 partial / different | 38 |
-| ❌ missing | 25 |
-| ⏭ out of scope or handed to another task | 17 |
+| ✅ same | 220 |
+| 🟡 partial / different | 35 |
+| ❌ missing | 22 |
+| ⏭ out of scope or handed to another task | 16 |
 | 🖐 hand test needed | 2 rows whose status is 🖐 only, plus the 🖐 checks attached to other rows |
 
 ## The 15 most important gaps (priority order)
@@ -466,5 +466,5 @@ Counts are at the end.
 11. ✅ *(done by task 9.3)* **Shape modifiers**: Shift = square/circle/15°, ⌥ = from centre, shapes with the highlighter; spline tangent drag, Escape/Backspace; recognizer triangles/arrows/multi-stroke polygons.
 12. **Tool size presets and eraser size**: 5 Xournal++ thickness presets for pen/highlighter/eraser; eraser radius is fixed at 6 pt with no UI; eraser circle and pen cursors.
 13. **Export dialog options**: page range, PNG resolution, background none/no ruling, progressive layers; PDF default file name = document name; SVG with text and images.
-14. **PDF text tools**: rectangle text selection, double/triple click, ⌘C on selected text, underline/strikethrough, highlight in the current colour and removable (select/erase).
+14. **PDF text tools** (done in 9.7): rectangle text selection, double/triple click, ⌘C on selected text, underline/strikethrough, highlight in the current colour and removable (select/erase).
 15. **Settings that Xournal++ users rely on**: pressure on/off, minimum pressure and multiplier, stroke stabilizer, configurable default tool, palette editing, tool styles and snapping toggles remembered across launches.

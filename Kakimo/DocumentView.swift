@@ -39,6 +39,9 @@ struct DocumentView: View {
   @State private var showsStyle = false
   /// The text selected on a page, `nil` when none is.
   @State private var textSelection: PageTextSelection?
+  /// Whether dragging with Select Text takes the text inside a rectangle instead of reading
+  /// from one point to the other; ⌥ switches it for one drag.
+  @State private var textRectangle = false
   /// Whether the layers panel is shown.
   @State private var showsLayers = false
   /// The latest input sample, shown by the debug overlay.
@@ -139,6 +142,8 @@ struct DocumentView: View {
   private struct PageTextSelection {
     var page: Page
     var selection: PDFTextSelection
+    /// What was picked, to pick again when the selection type changes.
+    var pick: TextPick
   }
 
   /// The visible document area: the scroll view less the sidebars and the toolbar over it.
@@ -289,6 +294,17 @@ struct DocumentView: View {
         if let real = realSizeZoom, zoom == real {
           RealSizeRuler(pointsPerCentimetre: RealScale.length(millimetres: 10, atZoom: real))
         }
+      }
+      .overlay(alignment: .bottom) {
+        if textSelection != nil {
+          TextSelectionBar(actions: textActions, rectangle: $textRectangle)
+            .padding(.bottom, 24)
+        }
+      }
+      .onChange(of: textRectangle) {
+        // Changing the selection type picks the same drag again in the new way.
+        guard let chosen = textSelection, case .drag(let a, let b, _) = chosen.pick else { return }
+        pickText(on: chosen.page, .drag(a, b, rectangle: false))
       }
       .onAppear { if navigator == nil { navigator = PDFNavigator(document: document) } }
       .onChange(of: query) {
@@ -651,6 +667,12 @@ struct DocumentView: View {
   /// Puts the page's selection on the system clipboard, with the files of its pictures and
   /// formulas, so it pastes into another document too.
   private func copySelection(of page: Page) {
+    // Selected PDF text takes precedence: it is what the Select Text tool just picked.
+    if let selected = textSelection?.selection {
+      NSPasteboard.general.clearContents()
+      NSPasteboard.general.setString(selected.text, forType: .string)
+      return
+    }
     if let copied = document.clipboard(of: page) { StrokePasteboard.write(copied) }
   }
 
@@ -851,11 +873,32 @@ struct DocumentView: View {
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(selected.text, forType: .string)
       },
-      highlight: {
+      mark: { kind in
         guard let chosen = textSelection else { return }
-        chosen.page.add(Highlight(rects: chosen.selection.rects))
+        // A highlight takes the highlighter's color and opacity, a line the pen's style, as in
+        // Xournal++: the marks are strokes, so they can be erased and selected.
+        let pen = kind == .highlight ? pens[.highlighter] ?? .highlighter : pens[.pen] ?? .standard
+        chosen.page.add(kind.strokes(for: chosen.selection.rects, pen: pen))
         textSelection = nil
       })
+  }
+
+  /// Selects the text a click or drag picked on a page, or clears the selection.
+  private func pickText(on page: Page, _ pick: TextPick?) {
+    guard let pick else {
+      textSelection = nil
+      return
+    }
+    let found: PDFTextSelection?
+    switch pick {
+    case .drag(let start, let end, let option):
+      found = document.selectText(
+        on: page, from: start, to: end,
+        rectangle: TextPick.takesRectangle(option: option, switchOn: textRectangle))
+    case .unit(let point, let unit):
+      found = document.selectText(on: page, at: point, unit: unit)
+    }
+    textSelection = found.map { PageTextSelection(page: page, selection: $0, pick: pick) }
   }
 
   /// The outline and search sidebar, when shown.
@@ -890,6 +933,8 @@ struct DocumentView: View {
         sidebarMode = .search
         searchFocused = true
       },
+      findNext: { stepHit(forward: true) }, findPrevious: { stepHit(forward: false) },
+      hasHits: !hits.isEmpty,
       hasPDF: navigator != nil)
   }
 
@@ -938,14 +983,7 @@ struct DocumentView: View {
           color: textStyle.color)
       },
       textSelection: textSelection?.page === page ? textSelection?.selection.rects ?? [] : [],
-      onSelectText: { drag in
-        guard let drag else {
-          textSelection = nil
-          return
-        }
-        textSelection = document.selectText(on: page, from: drag.0, to: drag.1)
-          .map { PageTextSelection(page: page, selection: $0) }
-      },
+      onSelectText: { pickText(on: page, $0) },
       onSample: recordSample,
       onStroke: { page.add($0) }, onReplaceStrokes: { page.add($1, replacing: $0) },
       onEraseStart: { page.beginErasure() },
@@ -1068,6 +1106,15 @@ struct DocumentView: View {
     }
   }
 
+  /// Shows the next or the previous search result, wrapping around at either end.
+  private func stepHit(forward: Bool) {
+    guard !hits.isEmpty else { return }
+    let count = hits.count
+    let step = forward ? 1 : count - 1
+    let next = selectedHit.map { ($0 + step) % count } ?? (forward ? 0 : count - 1)
+    openHit(next)
+  }
+
   /// Shows a search result; its highlight is already drawn on its page.
   private func openHit(_ index: Int) {
     guard hits.indices.contains(index) else { return }
@@ -1098,6 +1145,7 @@ struct DocumentView: View {
       setPageSize: { document.pages[current].setSize($0) },
       makeTemplate: { document.pages[current].template(named: $0) },
       applyTemplate: { document.pages[current].apply($0) },
+      appendPDF: { DocumentExport.appendPDF(to: document) },
       canDelete: document.pages.count > 1,
       canMoveUp: current > 0,
       canMoveDown: current < document.pages.count - 1
@@ -1239,7 +1287,7 @@ struct PageView: View {
   /// The areas of the selected text.
   var textSelection: [CGRect] = []
   /// Called as a text selection drag moves, `nil` when a click cleared the selection.
-  var onSelectText: ((CGPoint, CGPoint)?) -> Void = { _ in }
+  var onSelectText: (TextPick?) -> Void = { _ in }
   /// Called for every input sample of the stroke being drawn.
   var onSample: (InputSample) -> Void = { _ in }
   /// Called with each finished stroke.
@@ -1362,6 +1410,7 @@ struct PageActions {
   var setPageSize: (PageSize) -> Void
   var makeTemplate: (String) -> PageTemplate
   var applyTemplate: (PageTemplate) -> Void
+  var appendPDF: () -> Void
   var canDelete: Bool
   var canMoveUp: Bool
   var canMoveDown: Bool
@@ -1406,11 +1455,42 @@ extension FocusedValues {
   }
 }
 
+/// The floating toolbox shown over the page while text is selected: copy, mark and the
+/// selection type, as Xournal++'s toolbox does.
+private struct TextSelectionBar: View {
+  var actions: TextActions
+  @Binding var rectangle: Bool
+
+  var body: some View {
+    HStack(spacing: 4) {
+      Button("Copy", systemImage: "doc.on.doc", action: actions.copy)
+      Divider().frame(height: 16)
+      Button("Highlight", systemImage: "highlighter") { actions.mark(.highlight) }
+      Button("Underline", systemImage: "underline") { actions.mark(.underline) }
+      Button("Strike Through", systemImage: "strikethrough") { actions.mark(.strikethrough) }
+      Divider().frame(height: 16)
+      Picker("Selection", selection: $rectangle) {
+        Image(systemName: "text.alignleft").tag(false).help("Select text in reading order")
+        Image(systemName: "rectangle.dashed").tag(true).help("Select text in a rectangle")
+      }
+      .pickerStyle(.segmented)
+      .labelsHidden()
+      .frame(width: 70)
+    }
+    .labelStyle(.iconOnly)
+    .buttonStyle(.borderless)
+    .padding(.horizontal, 10)
+    .padding(.vertical, 6)
+    .background(.regularMaterial, in: Capsule())
+    .shadow(radius: 4, y: 1)
+  }
+}
+
 /// The text commands of the focused document window, called by the Edit menu.
 struct TextActions {
   var hasSelection: Bool
   var copy: () -> Void
-  var highlight: () -> Void
+  var mark: (TextMarkup) -> Void
 }
 
 private struct TextActionsKey: FocusedValueKey {
@@ -1443,6 +1523,9 @@ struct NavigationActions {
   var canGoPrevious: Bool
   var canGoNext: Bool
   var find: () -> Void
+  var findNext: () -> Void
+  var findPrevious: () -> Void
+  var hasHits: Bool
   var hasPDF: Bool
 }
 

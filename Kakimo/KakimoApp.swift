@@ -44,6 +44,8 @@ struct KakimoApp: App {
           .disabled(pageActions == nil)
         Button("Duplicate Page") { pageActions?.duplicate() }
           .disabled(pageActions == nil)
+        Button("Append PDF Pages…") { pageActions?.appendPDF() }
+          .disabled(pageActions == nil)
         Button("Delete Page") { pageActions?.delete() }
           .shortcut(.deletePage)
           .disabled(!(pageActions?.canDelete ?? false))
@@ -93,8 +95,14 @@ struct KakimoApp: App {
         Button("Copy Selected Text") { textActions?.copy() }
           .shortcut(.copyText)
           .disabled(!(textActions?.hasSelection ?? false))
-        Button("Highlight Selected Text") { textActions?.highlight() }
+        Button("Highlight Selected Text") { textActions?.mark(.highlight) }
           .shortcut(.highlightText)
+          .disabled(!(textActions?.hasSelection ?? false))
+        Button("Underline Selected Text") { textActions?.mark(.underline) }
+          .shortcut(.underlineText)
+          .disabled(!(textActions?.hasSelection ?? false))
+        Button("Strike Through Selected Text") { textActions?.mark(.strikethrough) }
+          .shortcut(.strikethroughText)
           .disabled(!(textActions?.hasSelection ?? false))
       }
       CommandMenu("Arrange") {
@@ -147,6 +155,13 @@ struct KakimoApp: App {
         Button("Find in PDF…") { navigationActions?.find() }
           .shortcut(.find)
           .disabled(!(navigationActions?.hasPDF ?? false))
+        // ⌘G and ⇧⌘G are the Find submenu's own keys, so they are not configurable.
+        Button("Find Next") { navigationActions?.findNext() }
+          .keyboardShortcut("g", modifiers: .command)
+          .disabled(!(navigationActions?.hasHits ?? false))
+        Button("Find Previous") { navigationActions?.findPrevious() }
+          .keyboardShortcut("g", modifiers: [.command, .shift])
+          .disabled(!(navigationActions?.hasHits ?? false))
       }
       CommandGroup(after: .toolbar) {
         Button("Customize Toolbar…") { toolbarActions?.customize() }

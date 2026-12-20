@@ -526,6 +526,18 @@ public final class Page: Identifiable {
     replace(with: new, actionName: "Draw")
   }
 
+  /// Adds several finished strokes on top of the active layer, as one undo step: the marks of
+  /// one piece of selected text.
+  ///
+  /// - Parameter strokes: The strokes to add.
+  public func add(_ strokes: [Stroke]) {
+    guard !strokes.isEmpty else { return }
+    var new = layers
+    new[activeIndex].strokes.append(contentsOf: strokes)
+    new[activeIndex].isVisible = true
+    replace(with: new, actionName: "Mark Text")
+  }
+
   /// Adds a stroke to the active layer in place of earlier ones, as one undo step: what the
   /// shape recognizer does when it joins strokes into a polygon or an arrow.
   ///

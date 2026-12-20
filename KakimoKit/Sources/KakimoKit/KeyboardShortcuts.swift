@@ -109,6 +109,10 @@ public enum ShortcutCommand: String, CaseIterable, Codable, Sendable {
   case copyText
   /// Edit menu: Highlight Selected Text.
   case highlightText
+  /// Edit menu: Underline Selected Text.
+  case underlineText
+  /// Edit menu: Strike Through Selected Text.
+  case strikethroughText
   /// Arrange menu: Bring to Front.
   case bringToFront
   /// Arrange menu: Bring Forward.
@@ -224,6 +228,8 @@ public enum ShortcutCommand: String, CaseIterable, Codable, Sendable {
     case .duplicate: KeyShortcut("d", .command)
     case .copyText: KeyShortcut("c", [.command, .shift])
     case .highlightText: KeyShortcut("h", [.command, .shift])
+    case .underlineText: KeyShortcut("u", [.command, .shift])
+    case .strikethroughText: KeyShortcut("x", [.command, .shift, .option])
     case .bringToFront: KeyShortcut("f", [.command, .shift])
     case .bringForward: KeyShortcut("f", [.command, .shift, .option])
     case .sendBackward: KeyShortcut("b", [.command, .shift, .option])

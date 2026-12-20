@@ -13,6 +13,14 @@ public struct PDFTextSelection: Hashable, Sendable {
 /// Selects the text of PDF pages with PDFKit's text layout, which knows reading order, lines
 /// and ligatures that raw content-stream parsing would have to rediscover.
 public enum PDFText {
+  /// How far a click reaches when it selects text.
+  public enum Unit: Sendable {
+    /// The word under the point (a double click).
+    case word
+    /// The line of text under the point (a triple click).
+    case line
+  }
+
   /// Selects the text between two points, as dragging the pointer over a page does.
   ///
   /// - Parameters:
@@ -21,16 +29,50 @@ public enum PDFText {
   ///   - size: The size of the document page, in points.
   ///   - start: Where the drag began, in page coordinates.
   ///   - end: Where the drag is, in page coordinates.
+  ///   - rectangle: Whether to take the text inside the rectangle the two points span, instead
+  ///     of the text read from one point to the other.
   /// - Returns: The selected text, or `nil` if the drag covers none.
   public static func select(
-    on page: PDFPage, drawing: CGPDFPage, size: PageSize, from start: CGPoint, to end: CGPoint
+    on page: PDFPage, drawing: CGPDFPage, size: PageSize, from start: CGPoint, to end: CGPoint,
+    rectangle: Bool = false
   ) -> PDFTextSelection? {
     let toPage = pageTransform(of: drawing, size: size)
     guard abs(toPage.a * toPage.d - toPage.b * toPage.c) > 1e-9 else { return nil }
     let toPDF = toPage.inverted()
-    guard
-      let selection = page.selection(
-        from: start.applying(toPDF), to: end.applying(toPDF)),
+    let a = start.applying(toPDF)
+    let b = end.applying(toPDF)
+    let selection =
+      rectangle
+      ? page.selection(
+        for: CGRect(
+          x: min(a.x, b.x), y: min(a.y, b.y), width: abs(a.x - b.x), height: abs(a.y - b.y)))
+      : page.selection(from: a, to: b)
+    return result(of: selection, on: page, toPage: toPage)
+  }
+
+  /// Selects the word or the line of text under a point, as a double or triple click does.
+  ///
+  /// - Parameters:
+  ///   - page: The page of the PDF, in PDFKit's model.
+  ///   - drawing: The same page, in the model that draws it, which gives the page's fitting.
+  ///   - size: The size of the document page, in points.
+  ///   - point: Where the click is, in page coordinates.
+  ///   - unit: Whether to take the word or the line.
+  /// - Returns: The selected text, or `nil` if there is none under the point.
+  public static func select(
+    on page: PDFPage, drawing: CGPDFPage, size: PageSize, at point: CGPoint, unit: Unit
+  ) -> PDFTextSelection? {
+    let toPage = pageTransform(of: drawing, size: size)
+    guard abs(toPage.a * toPage.d - toPage.b * toPage.c) > 1e-9 else { return nil }
+    let at = point.applying(toPage.inverted())
+    let selection = unit == .word ? page.selectionForWord(at: at) : page.selectionForLine(at: at)
+    return result(of: selection, on: page, toPage: toPage)
+  }
+
+  private static func result(
+    of selection: PDFSelection?, on page: PDFPage, toPage: CGAffineTransform
+  ) -> PDFTextSelection? {
+    guard let selection,
       let text = selection.string, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     else { return nil }
     let rects = selection.selectionsByLine().map { $0.bounds(for: page).applying(toPage) }
