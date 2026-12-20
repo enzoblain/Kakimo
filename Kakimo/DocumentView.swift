@@ -41,6 +41,12 @@ struct DocumentView: View {
     return PageLayout.rowSize(of: row.map { document.pages[$0].size }, spacing: margin)
   }
 
+  /// The size Zoom to Fit measures: the current row, except in the horizontal strip, where
+  /// fitting every page would shrink them all and the current page is what the user wants to see.
+  private var fitSize: PageSize {
+    layout.scrollsHorizontally ? document.pages[current].size : pageSize
+  }
+
   private struct Viewport: Equatable {
     var offset: CGPoint = .zero
     var size: CGSize = .zero
@@ -124,7 +130,7 @@ struct DocumentView: View {
         zoomIn: { setZoom(Zoom.stepped(from: zoom, zoomingIn: true)) },
         zoomOut: { setZoom(Zoom.stepped(from: zoom, zoomingIn: false)) },
         actualSize: { setZoom(1) },
-        fit: { setZoom(Zoom.fit(page: pageSize, in: viewport.size, margin: margin)) }
+        fit: { setZoom(Zoom.fit(page: fitSize, in: viewport.size, margin: margin)) }
       )
     )
     .focusedSceneValue(\.pageActions, pageActions)
