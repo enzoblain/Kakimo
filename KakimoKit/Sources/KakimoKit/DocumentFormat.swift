@@ -156,6 +156,8 @@ struct DocumentFile: Codable {
     var highlights: [HighlightFile]?
     /// Version 6 and later; absent on a page without text boxes.
     var texts: [TextFile]?
+    /// Version 6 and later; absent on a page without pictures.
+    var images: [ImageFile]?
   }
 
   struct TextFile: Codable {
@@ -169,6 +171,13 @@ struct DocumentFile: Codable {
     var bold: Bool
     var alignment: TextBox.Alignment
     var color: [Double]
+  }
+
+  struct ImageFile: Codable {
+    var id: UUID
+    var attachment: String
+    /// x, y, width, height.
+    var rect: [Double]
   }
 
   struct HighlightFile: Codable {
@@ -267,6 +276,13 @@ struct DocumentFile: Codable {
               id: box.id, text: box.text, x: box.x, y: box.y, width: box.width,
               font: box.fontName, size: box.size, bold: box.isBold, alignment: box.alignment,
               color: box.color)
+          },
+        images: page.images.isEmpty
+          ? nil
+          : page.images.map {
+            ImageFile(
+              id: $0.id, attachment: $0.attachment,
+              rect: [$0.rect.origin.x, $0.rect.origin.y, $0.rect.width, $0.rect.height])
           })
     }
   }
@@ -310,10 +326,29 @@ extension DocumentFile.PageFile {
     }
     let highlights = try (self.highlights ?? []).map { try $0.highlight() }
     let textBoxes = try (texts ?? []).map { try $0.textBox() }
+    let images = try (self.images ?? []).map { try $0.image() }
     return DocumentContents.PageContents(
       size: PageSize(width: width, height: height), background: pageBackground, layers: layers,
       activeLayerID: activeLayer, pdf: pdfReference, highlights: highlights,
-      textBoxes: textBoxes)
+      textBoxes: textBoxes, images: images)
+  }
+}
+
+extension DocumentFile.ImageFile {
+  /// Builds the placed picture.
+  ///
+  /// - Throws: ``DocumentFormatError/corrupted(_:)`` if the attachment name is invalid or the
+  ///   rectangle is not four finite numbers with a positive width and height.
+  func image() throws -> PageImage {
+    guard DocumentContents.isValidAttachmentName(attachment) else {
+      throw DocumentFormatError.corrupted("image attachment name \(attachment) is invalid")
+    }
+    guard rect.count == 4, rect.allSatisfy(\.isFinite), rect[2] > 0, rect[3] > 0 else {
+      throw DocumentFormatError.corrupted("image with a malformed rectangle")
+    }
+    return PageImage(
+      id: id, attachment: attachment,
+      rect: CGRect(x: rect[0], y: rect[1], width: rect[2], height: rect[3]))
   }
 }
 

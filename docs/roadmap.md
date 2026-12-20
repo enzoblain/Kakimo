@@ -74,7 +74,7 @@ Feature branch: `feature/text-media`.
 | # | Task | Depends on | Branch | Files | Done when | Status |
 |---|------|------------|--------|-------|-----------|--------|
 | 5.1 | Text boxes: font, bold, size, alignment, editing in place | 4.2, 4.3, 4.6 | `feat/text-media-text` | tools, renderer | Text saves, reloads and exports to PDF as text | ✅ |
-| 5.2 | Images: insert, paste, drag and drop, resize; screenshot of an area | 4.2 | `feat/text-media-images` | tools, model | Images are stored in the package and export at full resolution | ⬜ |
+| 5.2 | Images: insert, paste, drag and drop, resize; screenshot of an area | 4.2 | `feat/text-media-images` | tools, model | Images are stored in the package and export at full resolution | ✅ |
 | 5.3 | Links on objects | 4.2 | `feat/text-media-links` | model, tools | A link opens its URL and survives PDF export | ⬜ |
 | 5.4 | LaTeX: live preview, `tectonic` or `pdflatex` when installed, math-only fallback otherwise (hard) | 5.1 | `feat/text-media-latex` | `KakimoKit` LaTeX, editor | A formula renders with and without TeX installed; a clear message when a package is missing | ⬜ |
 

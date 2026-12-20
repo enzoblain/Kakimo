@@ -20,11 +20,13 @@ public enum ImageExporter {
   ///   - pdfPage: The PDF page behind it, if any (see ``Document/pdfPage(of:)``).
   ///   - scope: The whole page, or one layer.
   ///   - scale: Pixels per point.
+  ///   - images: Finds the decoded picture of an attachment name (see ``Document/image(named:)``).
+  ///     Required, so no caller can leave the page's pictures out by accident.
   /// - Returns: The PNG bytes, or `nil` if the layer does not exist or the image cannot be made.
   @MainActor
   public static func png(
     of page: Page, pdfPage: CGPDFPage? = nil, scope: ImageExportScope = .page,
-    scale: Double = 2
+    scale: Double = 2, images: (String) -> CGImage?
   ) -> Data? {
     guard let layers = layers(of: page, scope: scope) else { return nil }
     let width = Int((page.size.width * scale).rounded(.up))
@@ -41,6 +43,7 @@ public enum ImageExporter {
     if scope == .page {
       drawPaper(of: page, pdfPage: pdfPage, in: context)
       HighlightRenderer.draw(page.highlights, in: context)
+      ImageRenderer.draw(page.images, source: images, in: context)
     }
     for layer in layers {
       StrokeRenderer.draw(layer.strokes, in: context)

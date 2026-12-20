@@ -180,6 +180,20 @@ struct StrokeInput: NSViewRepresentable {
   var onCopy: () -> Void = {}
   /// Called when the Edit menu pastes the clipboard.
   var onPaste: () -> Void = {}
+  /// The pictures on the page.
+  var images: [PageImage] = []
+  /// Finds the decoded picture of an attachment name.
+  var imageSource: (String) -> CGImage? = { _ in nil }
+  /// The selected picture.
+  var selectedImage: PageImage.ID?
+  /// Called with the picture a press selected, `nil` when it cleared the selection.
+  var onSelectImage: (PageImage.ID?) -> Void = { _ in }
+  /// Called with a picture and the rectangle a drag moved or resized it to.
+  var onChangeImage: (PageImage.ID, CGRect) -> Void = { _, _ in }
+  /// Called when the Delete key removes the selected picture.
+  var onDeleteImage: (PageImage.ID) -> Void = { _ in }
+  /// Called with the bytes of a picture dropped on the page and the drop position.
+  var onDropImage: (Data, CGPoint) -> Void = { _, _ in }
 
   func makeNSView(context: Context) -> StrokeInputView {
     let view = StrokeInputView()
@@ -216,6 +230,13 @@ struct StrokeInput: NSViewRepresentable {
     view.onErase = onErase
     view.onEraseStart = onEraseStart
     view.onEraseEnd = onEraseEnd
+    view.images = images
+    view.imageSource = imageSource
+    view.selectedImage = selectedImage
+    view.onSelectImage = onSelectImage
+    view.onChangeImage = onChangeImage
+    view.onDeleteImage = onDeleteImage
+    view.onDropImage = onDropImage
     return view
   }
 
@@ -253,6 +274,13 @@ struct StrokeInput: NSViewRepresentable {
     view.onErase = onErase
     view.onEraseStart = onEraseStart
     view.onEraseEnd = onEraseEnd
+    view.images = images
+    view.imageSource = imageSource
+    view.selectedImage = selectedImage
+    view.onSelectImage = onSelectImage
+    view.onChangeImage = onChangeImage
+    view.onDeleteImage = onDeleteImage
+    view.onDropImage = onDropImage
   }
 }
 
@@ -368,6 +396,36 @@ final class StrokeInputView: NSView, NSUserInterfaceValidations {
       if highlights != oldValue { needsDisplay = true }
     }
   }
+  /// The pictures on the page, drawn over the paper and under the strokes.
+  var images: [PageImage] = [] {
+    didSet { if images != oldValue { needsDisplay = true } }
+  }
+  /// Finds the decoded picture of an attachment name.
+  var imageSource: (String) -> CGImage? = { _ in nil }
+  /// The selected picture, framed with a handle on each corner.
+  var selectedImage: PageImage.ID? {
+    didSet { if selectedImage != oldValue { needsDisplay = true } }
+  }
+  /// Called with the picture a press selected, `nil` when it cleared the selection.
+  var onSelectImage: (PageImage.ID?) -> Void = { _ in }
+  /// Called with a picture and the rectangle a drag moved or resized it to.
+  var onChangeImage: (PageImage.ID, CGRect) -> Void = { _, _ in }
+  /// Called when the Delete key removes the selected picture.
+  var onDeleteImage: (PageImage.ID) -> Void = { _ in }
+  /// Called with the bytes of a picture dropped on the page and the drop position.
+  var onDropImage: (Data, CGPoint) -> Void = { _, _ in }
+  /// What a drag that began on a picture holds: a corner to resize it, or its body to move it.
+  private enum ImageGrip {
+    case corner(ImageCorner)
+    case body
+  }
+  /// The picture drag in progress: the picture, what is held, where it began, where it is now
+  /// and the picture's rectangle at the start.
+  private var imageDrag:
+    (
+      id: PageImage.ID, grip: ImageGrip, start: CGPoint, current: CGPoint, original: CGRect,
+      free: Bool
+    )?
   /// The areas of the selected text.
   var textSelection: [CGRect] = [] {
     didSet {
@@ -482,6 +540,7 @@ final class StrokeInputView: NSView, NSUserInterfaceValidations {
 
   override init(frame: NSRect) {
     super.init(frame: frame)
+    registerForDraggedTypes([.fileURL, .png, .tiff])
     // Generic pressure gives a continuous force reading instead of a force click at the
     // second stage, which would interrupt the stroke.
     pressureConfiguration = NSPressureConfiguration(pressureBehavior: .primaryGeneric)
@@ -517,7 +576,8 @@ final class StrokeInputView: NSView, NSUserInterfaceValidations {
   func validateUserInterfaceItem(_ item: any NSValidatedUserInterfaceItem) -> Bool {
     switch item.action {
     case #selector(copy(_:)): !selection.isEmpty
-    case #selector(paste(_:)): StrokePasteboard.hasStrokes()
+    case #selector(paste(_:)):
+      StrokePasteboard.hasStrokes() || ImageSource.hasImage(on: .general)
     default: true
     }
   }
@@ -569,6 +629,8 @@ final class StrokeInputView: NSView, NSUserInterfaceValidations {
       return
     }
     if tool.selects {
+      if beginImageDrag(at: location, event: event) { return }
+      if selectedImage != nil { onSelectImage(nil) }
       if let grip = grip(at: location, extending: event.modifierFlags.contains(.shift)) {
         selectionDrag = (grip, location, location, event.modifierFlags.contains(.shift))
         // A press on a selected stroke that never moves is a tap, which selects as usual.
@@ -603,6 +665,97 @@ final class StrokeInputView: NSView, NSUserInterfaceValidations {
     strokeStart = event.timestamp
     trackpadPressure = nil
     add(event)
+  }
+
+  /// The pictures as they are drawn: the one being dragged shows where the drag would leave it.
+  private var displayedImages: [PageImage] {
+    guard let drag = imageDrag, let rect = draggedRect(drag) else { return images }
+    return images.map { image in
+      var shown = image
+      if image.id == drag.id { shown.rect = rect }
+      return shown
+    }
+  }
+
+  /// The rectangle a picture drag would leave the picture in.
+  private func draggedRect(
+    _ drag: (
+      id: PageImage.ID, grip: ImageGrip, start: CGPoint,
+      current: CGPoint, original: CGRect, free: Bool
+    )
+  ) -> CGRect? {
+    switch drag.grip {
+    case .body:
+      return drag.original.offsetBy(
+        dx: drag.current.x - drag.start.x, dy: drag.current.y - drag.start.y)
+    case .corner(let corner):
+      return PageImage(attachment: "", rect: drag.original).rect(
+        dragging: corner, to: drag.current, keepsAspectRatio: !drag.free)
+    }
+  }
+
+  /// Starts dragging a picture if the press lands on the selected picture's corner or on a
+  /// picture with no stroke over it, which it also selects.
+  ///
+  /// - Returns: Whether the press was taken.
+  private func beginImageDrag(at location: CGPoint, event: NSEvent) -> Bool {
+    let reach = 7 / viewZoom
+    if let selected = images.first(where: { $0.id == selectedImage }),
+      let corner = selected.corner(at: location, tolerance: reach)
+    {
+      imageDrag = (selected.id, .corner(corner), location, location, selected.rect, false)
+      return true
+    }
+    // Strokes are drawn over pictures, so a press on ink grabs the ink.
+    guard
+      HitTesting.stroke(atX: location.x, y: location.y, tolerance: tapReach, in: layers) == nil,
+      let hit = images.last(where: { $0.rect.contains(location) })
+    else { return false }
+    if hit.id != selectedImage { onSelectImage(hit.id) }
+    onSelect([], false)
+    imageDrag = (hit.id, .body, location, location, hit.rect, false)
+    return true
+  }
+
+  /// Frames the selected picture and draws a handle on each corner.
+  private func drawSelectedImage(in context: CGContext) {
+    guard let selected = displayedImages.first(where: { $0.id == selectedImage }) else { return }
+    let zoom = viewZoom
+    context.saveGState()
+    context.setStrokeColor(NSColor.controlAccentColor.cgColor)
+    context.setLineWidth(1 / zoom)
+    context.stroke(selected.rect)
+    context.setFillColor(NSColor.white.cgColor)
+    let size = 8 / zoom
+    for corner in ImageCorner.allCases {
+      let point = selected.position(of: corner)
+      let rect = CGRect(x: point.x - size / 2, y: point.y - size / 2, width: size, height: size)
+      context.fill(rect)
+      context.stroke(rect)
+    }
+    context.restoreGState()
+  }
+
+  // Delete removes the selected picture, as it would a selected file in Finder.
+  override func keyDown(with event: NSEvent) {
+    let deleteKeys: Set<UInt16> = [51, 117]
+    if deleteKeys.contains(event.keyCode), let id = selectedImage {
+      onDeleteImage(id)
+    } else {
+      super.keyDown(with: event)
+    }
+  }
+
+  // MARK: Dropping pictures
+
+  override func draggingEntered(_ sender: any NSDraggingInfo) -> NSDragOperation {
+    ImageSource.hasImage(on: sender.draggingPasteboard) ? .copy : []
+  }
+
+  override func performDragOperation(_ sender: any NSDraggingInfo) -> Bool {
+    guard let data = ImageSource.image(on: sender.draggingPasteboard) else { return false }
+    onDropImage(data, convert(sender.draggingLocation, from: nil))
+    return true
   }
 
   /// What a press at a point grabs on the selection: a handle, or a selected stroke to move.
@@ -846,6 +999,12 @@ final class StrokeInputView: NSView, NSUserInterfaceValidations {
       needsDisplay = true
       return
     }
+    if imageDrag != nil {
+      imageDrag?.current = convert(event.locationInWindow, from: nil)
+      imageDrag?.free = event.modifierFlags.contains(.option)
+      needsDisplay = true
+      return
+    }
     if selectionDrag != nil {
       selectionDrag?.current = convert(event.locationInWindow, from: nil)
       selectionDrag?.snaps = event.modifierFlags.contains(.shift)
@@ -884,6 +1043,7 @@ final class StrokeInputView: NSView, NSUserInterfaceValidations {
     }
     if snapsToGrid { drawGrid(in: context, dirtyRect: dirtyRect) }
     HighlightRenderer.draw(highlights, in: context)
+    ImageRenderer.draw(displayedImages, source: imageSource, in: context)
     if !textSelection.isEmpty {
       context.setFillColor(NSColor.selectedTextBackgroundColor.withAlphaComponent(0.4).cgColor)
       context.fill(textSelection)
@@ -900,6 +1060,7 @@ final class StrokeInputView: NSView, NSUserInterfaceValidations {
     if let stroke {
       StrokeRenderer.draw([stroke], in: context, dirtyRect: dirtyRect)
     }
+    drawSelectedImage(in: context)
     drawSelection(in: context)
     drawSpaceDrag(in: context)
     drawInstruments(in: context)
@@ -924,6 +1085,12 @@ final class StrokeInputView: NSView, NSUserInterfaceValidations {
       // Dragging up or barely moving opens nothing, so a stray click changes nothing.
       let amount = drag.current - drag.start
       if amount >= tapSlop { onInsertSpace(drag.start, amount) }
+      return
+    }
+    if let drag = imageDrag {
+      imageDrag = nil
+      needsDisplay = true
+      if let rect = draggedRect(drag), rect != drag.original { onChangeImage(drag.id, rect) }
       return
     }
     if selectionDrag != nil {

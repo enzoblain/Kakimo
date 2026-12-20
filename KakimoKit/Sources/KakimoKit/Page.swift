@@ -42,6 +42,9 @@ public final class Page: Identifiable {
 
   /// The text boxes, in the order they were made; later ones draw over earlier ones.
   public private(set) var textBoxes: [TextBox]
+  /// The pictures on the page, bottom first. They sit over the paper and the highlights, under
+  /// the strokes.
+  public private(set) var images: [PageImage]
 
   /// Where edits are recorded. The window's manager makes ⌘Z and ⇧⌘Z work through the Edit
   /// menu; with `nil`, edits apply but cannot be undone.
@@ -80,15 +83,18 @@ public final class Page: Identifiable {
   ///   - pdf: The PDF page shown as the paper, if any.
   ///   - highlights: The highlights over the page's text.
   ///   - textBoxes: The text boxes on the page.
+  ///   - images: The pictures on the page.
   ///   - undoManager: Where edits are recorded for undo.
   public init(
     size: PageSize = .a4, background: PageBackground = .plain, layers: [Layer],
     activeLayerID: Layer.ID? = nil, pdf: PDFPageReference? = nil,
-    highlights: [Highlight] = [], textBoxes: [TextBox] = [], undoManager: UndoManager? = nil
+    highlights: [Highlight] = [], textBoxes: [TextBox] = [],
+    images: [PageImage] = [], undoManager: UndoManager? = nil
   ) {
     self.pdf = pdf
     self.highlights = highlights
     self.textBoxes = textBoxes
+    self.images = images
     let layers = layers.isEmpty ? [Layer()] : layers
     self.size = size
     self.background = background
@@ -322,6 +328,53 @@ public final class Page: Identifiable {
     let old = textBoxes
     textBoxes.removeAll { $0.id == id }
     recordSetting(old: old, new: textBoxes, actionName: "Remove Text") { $0.textBoxes = $1 }
+    return true
+  }
+
+  // MARK: Images
+
+  /// Adds a picture on top of the others, as one undo step.
+  ///
+  /// - Parameter image: The picture to add.
+  public func add(_ image: PageImage) {
+    let old = images
+    images.append(image)
+    recordSetting(old: old, new: images, actionName: "Insert Image") { $0.images = $1 }
+  }
+
+  /// Moves or resizes a picture, as one undo step. A side under ``ImageRenderer/minimumSide``
+  /// is raised to it.
+  ///
+  /// - Parameters:
+  ///   - rect: The new rectangle, in page coordinates.
+  ///   - id: The picture's identity.
+  /// - Returns: Whether the picture changed.
+  @discardableResult
+  public func setImageRect(_ rect: CGRect, for id: PageImage.ID) -> Bool {
+    guard let index = images.firstIndex(where: { $0.id == id }), rect.isFiniteRect else {
+      return false
+    }
+    var rect = rect.standardized
+    rect.size.width = max(rect.width, ImageRenderer.minimumSide)
+    rect.size.height = max(rect.height, ImageRenderer.minimumSide)
+    guard images[index].rect != rect else { return false }
+    let old = images
+    images[index].rect = rect
+    recordSetting(old: old, new: images, actionName: "Resize Image") { $0.images = $1 }
+    return true
+  }
+
+  /// Removes a picture, as one undo step. Its file stays in the document's attachments, so
+  /// undo can bring it back.
+  ///
+  /// - Parameter id: The picture's identity.
+  /// - Returns: Whether the page had that picture.
+  @discardableResult
+  public func removeImage(_ id: PageImage.ID) -> Bool {
+    guard images.contains(where: { $0.id == id }) else { return false }
+    let old = images
+    images.removeAll { $0.id == id }
+    recordSetting(old: old, new: images, actionName: "Delete Image") { $0.images = $1 }
     return true
   }
 

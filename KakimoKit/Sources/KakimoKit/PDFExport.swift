@@ -2,7 +2,8 @@ import CoreGraphics
 import Foundation
 
 /// Writes a document as a PDF with its annotations flattened: every page is drawn as one PDF
-/// page holding the paper, the highlights, the visible strokes and the text boxes.
+/// page holding the paper, the highlights, the pictures at their original resolution, the
+/// visible strokes and the text boxes.
 public enum PDFExporter {
   /// Exports a document.
   ///
@@ -26,7 +27,7 @@ public enum PDFExporter {
       // PDF space has its origin at the bottom left; pages are drawn from the top left.
       context.translateBy(x: 0, y: box.height)
       context.scaleBy(x: 1, y: -1)
-      draw(page, pdfPage: document.pdfPage(of: page), in: context)
+      draw(page, of: document, in: context)
       context.endPDFPage()
     }
     context.closePDF()
@@ -35,7 +36,8 @@ public enum PDFExporter {
 
   /// Draws one page the way it appears on screen, without the editing overlays.
   @MainActor
-  private static func draw(_ page: Page, pdfPage: CGPDFPage?, in context: CGContext) {
+  private static func draw(_ page: Page, of document: Document, in context: CGContext) {
+    let pdfPage = document.pdfPage(of: page)
     if let pdfPage {
       BackgroundRenderer.draw(.plain, size: page.size, in: context)
       PDFBackground.draw(pdfPage, size: page.size, in: context)
@@ -43,6 +45,7 @@ public enum PDFExporter {
       BackgroundRenderer.draw(page.background, size: page.size, in: context)
     }
     HighlightRenderer.draw(page.highlights, in: context)
+    ImageRenderer.draw(page.images, source: document.image(named:), in: context)
     StrokeRenderer.draw(page.visibleStrokes, in: context)
     TextRenderer.draw(page.textBoxes, in: context)
   }
