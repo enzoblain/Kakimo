@@ -1,0 +1,61 @@
+import KakimoKit
+import SwiftUI
+
+/// The selection commands of the focused document window, called by the Edit and Arrange menus.
+struct SelectionActions {
+  /// Whether the current page has strokes selected.
+  var hasSelection: Bool
+  var duplicate: () -> Void
+  var reorder: (ZOrderMove) -> Void
+  var recolor: ([Double]) -> Void
+  var setWidth: (Double) -> Void
+}
+
+private struct SelectionActionsKey: FocusedValueKey {
+  typealias Value = SelectionActions
+}
+
+extension FocusedValues {
+  /// The focused window's selection commands, `nil` when no document is focused.
+  var selectionActions: SelectionActions? {
+    get { self[SelectionActionsKey.self] }
+    set { self[SelectionActionsKey.self] = newValue }
+  }
+}
+
+/// The Arrange menu: drawing order, color and stroke width of the selected strokes.
+struct ArrangeCommands: View {
+  /// The focused window's selection commands, `nil` when no document is focused.
+  let actions: SelectionActions?
+
+  /// The stroke widths offered, in points.
+  private static let widths: [Double] = [0.5, 1, 2, 4, 8, 16]
+
+  private var isEnabled: Bool { actions?.hasSelection ?? false }
+
+  var body: some View {
+    Group {
+      // Keynote's shortcuts, since ⌘[ is Go > Back, as in Preview and Safari.
+      Button("Bring to Front") { actions?.reorder(.toFront) }
+        .keyboardShortcut("f", modifiers: [.command, .shift])
+      Button("Bring Forward") { actions?.reorder(.forward) }
+        .keyboardShortcut("f", modifiers: [.command, .shift, .option])
+      Button("Send Backward") { actions?.reorder(.backward) }
+        .keyboardShortcut("b", modifiers: [.command, .shift, .option])
+      Button("Send to Back") { actions?.reorder(.toBack) }
+        .keyboardShortcut("b", modifiers: [.command, .shift])
+      Divider()
+      Menu("Color") {
+        ForEach(ColorPalette.swatches, id: \.name) { swatch in
+          Button(swatch.name) { actions?.recolor(swatch.color) }
+        }
+      }
+      Menu("Stroke Width") {
+        ForEach(Self.widths, id: \.self) { width in
+          Button("\(width.formatted()) pt") { actions?.setWidth(width) }
+        }
+      }
+    }
+    .disabled(!isEnabled)
+  }
+}

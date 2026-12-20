@@ -20,13 +20,74 @@ enum DrawingTool: Hashable {
   case partialEraser
   /// Erases every stroke the tip touches.
   case strokeEraser
+  /// Draws wide translucent strokes that leave the ink underneath visible.
+  case highlighter
+  /// Draws opaque white strokes that hide the ink underneath.
+  case whiteout
+  /// Shows a fading trail under the tip without drawing anything on the page.
+  case laser
+  /// Draws a geometric shape between the press point and the release point.
+  case shape(ShapeKind)
+  /// Draws a smooth curve through the points clicked one by one; a double click ends it.
+  case spline
+  /// Draws like the pen, then replaces the stroke with the line, rectangle or ellipse it
+  /// resembles when the pen lifts, if any.
+  case recognizer
+  /// Draws straight lines along the edges of a set square laid on the page.
+  case setSquare
+  /// Draws circular arcs around a center set with a compass.
+  case compass
+  /// Selects the topmost stroke under a tap, on any visible layer.
+  case selectObject
+  /// Selects the strokes a dragged rectangle touches, on every visible layer.
+  case selectRectangle
+  /// Selects the strokes entirely inside a freehand outline, on every visible layer.
+  case selectLasso
+  /// Drags down from a height of the page to open blank space there, pushing the ink below
+  /// down, across pages if needed.
+  case verticalSpace
+  /// Selects the text of a PDF page, to copy or highlight.
+  case selectText
+  /// Draws nothing: a click follows the link under it.
+  case hand
 
-  /// The eraser mode of this tool, or `nil` for the pen.
+  /// The eraser mode of this tool, or `nil` if it is not an eraser.
   var eraserMode: Eraser.Mode? {
     switch self {
-    case .pen: nil
+    case .pen, .highlighter, .whiteout, .laser, .shape, .spline, .recognizer, .setSquare, .compass,
+      .selectObject, .selectRectangle, .selectLasso, .verticalSpace, .selectText, .hand:
+      nil
     case .partialEraser: .partial
     case .strokeEraser: .stroke
+    }
+  }
+}
+
+extension DrawingTool {
+  /// Whether the tool leaves strokes on the page.
+  var drawsStrokes: Bool {
+    switch self {
+    case .pen, .highlighter, .whiteout, .shape, .spline, .recognizer, .setSquare, .compass: true
+    case .partialEraser, .strokeEraser, .laser, .selectObject, .selectRectangle, .selectLasso,
+      .verticalSpace, .selectText, .hand:
+      false
+    }
+  }
+
+  /// Whether the tool selects strokes instead of drawing or erasing.
+  var selects: Bool {
+    switch self {
+    case .selectObject, .selectRectangle, .selectLasso: true
+    default: false
+    }
+  }
+
+  /// The tool whose style this tool uses: every shape tool and the recognizer draw with the
+  /// pen's style, so a color picked for one carries over to the others.
+  var styleTool: DrawingTool {
+    switch self {
+    case .shape, .spline, .recognizer, .setSquare, .compass: .pen
+    default: self
     }
   }
 }
@@ -49,10 +110,45 @@ struct InputSample: Equatable {
 struct StrokeInput: NSViewRepresentable {
   /// The page size, in points: the view's bounds, whatever its zoomed frame.
   var pageSize: CGSize
+  /// The paper drawn under the strokes.
+  var background: PageBackground = .plain
+  /// The PDF page drawn as the paper in place of the pattern.
+  var pdfPage: CGPDFPage?
   /// The finished strokes of the page, drawn under the one in progress.
   var strokes: [Stroke] = []
+  /// The strokes of the visible layers below the active one, drawn under `strokes`.
+  var strokesBelow: [Stroke] = []
+  /// The strokes of the visible layers above the active one, drawn over `strokes`.
+  var strokesAbove: [Stroke] = []
+  /// Every layer of the page, which selection hit-tests across, and the strokes selected.
+  var layers: [Layer] = []
+  /// The selected strokes, outlined over the ink.
+  var selection: Set<StrokeReference> = []
   /// The selected tool. The eraser end of a tablet pen erases whatever tool is selected.
   var tool: DrawingTool = .pen
+  /// The style of the strokes drawn by the selected tool.
+  var pen: Pen = .standard
+  /// The pen tool's style, for a button assigned to the pen while another tool is selected.
+  var penToolStyle: Pen = .standard
+  /// Whether shape endpoints snap to the grid, which is then drawn.
+  var snapsToGrid = false
+  /// Whether shape directions snap to multiples of 15° and the set square turns in 15° steps.
+  var snapsAngles = false
+  /// Called when the pointer or the pen presses on the page, whatever the tool.
+  var onPress: () -> Void = {}
+  /// The highlights over the page's text, drawn under the strokes.
+  var highlights: [Highlight] = []
+  /// The areas of the selected text, drawn over the paper.
+  var textSelection: [CGRect] = []
+  /// Called as a text selection drag moves, with where it began and where it is; `nil` ends a
+  /// selection that a plain click cleared.
+  var onSelectText: ((CGPoint, CGPoint)?) -> Void = { _ in }
+  /// The PDF page's links, followed by a click with the hand tool or a ⌘-click.
+  var links: [PDFLink] = []
+  /// The areas of the search results to highlight, in page coordinates.
+  var matches: [CGRect] = []
+  /// Called with the target of a link that was clicked.
+  var onLink: (PDFLinkTarget) -> Void = { _ in }
   /// Called for every sample of the stroke being drawn.
   var onSample: (InputSample) -> Void
   /// Called with each finished stroke.
@@ -63,12 +159,46 @@ struct StrokeInput: NSViewRepresentable {
   var onEraseStart: () -> Void = {}
   /// Called when an eraser gesture ends.
   var onEraseEnd: () -> Void = {}
+  /// Called with the strokes a selection gesture picked, and whether to add them to the
+  /// current selection (Shift held) instead of replacing it.
+  var onSelect: (Set<StrokeReference>, Bool) -> Void = { _, _ in }
+  /// Called with the height where a space gesture started and the distance dragged down, in
+  /// points.
+  var onInsertSpace: (Double, Double) -> Void = { _, _ in }
+  /// Called with the edit a handle or body drag of the selection produced.
+  var onTransform: (SelectionEdit) -> Void = { _ in }
+  /// Called when the Edit menu copies the selection.
+  var onCopy: () -> Void = {}
+  /// Called when the Edit menu pastes the clipboard.
+  var onPaste: () -> Void = {}
 
   func makeNSView(context: Context) -> StrokeInputView {
     let view = StrokeInputView()
     view.pageSize = pageSize
+    view.background = background
+    view.pdfPage = pdfPage
+    view.links = links
+    view.matches = matches
+    view.onLink = onLink
     view.strokes = strokes
+    view.strokesBelow = strokesBelow
+    view.strokesAbove = strokesAbove
+    view.layers = layers
+    view.selection = selection
+    view.onSelect = onSelect
+    view.onInsertSpace = onInsertSpace
+    view.onTransform = onTransform
+    view.onCopy = onCopy
+    view.onPaste = onPaste
     view.tool = tool
+    view.pen = pen
+    view.penToolStyle = penToolStyle
+    view.snapsToGrid = snapsToGrid
+    view.snapsAngles = snapsAngles
+    view.onPress = onPress
+    view.highlights = highlights
+    view.textSelection = textSelection
+    view.onSelectText = onSelectText
     view.onSample = onSample
     view.onStroke = onStroke
     view.onErase = onErase
@@ -79,8 +209,30 @@ struct StrokeInput: NSViewRepresentable {
 
   func updateNSView(_ view: StrokeInputView, context: Context) {
     view.pageSize = pageSize
+    view.background = background
+    view.pdfPage = pdfPage
+    view.links = links
+    view.matches = matches
+    view.onLink = onLink
     view.strokes = strokes
+    view.strokesBelow = strokesBelow
+    view.strokesAbove = strokesAbove
+    view.layers = layers
+    view.selection = selection
+    view.onSelect = onSelect
+    view.onInsertSpace = onInsertSpace
+    view.onTransform = onTransform
+    view.onCopy = onCopy
+    view.onPaste = onPaste
     view.tool = tool
+    view.pen = pen
+    view.penToolStyle = penToolStyle
+    view.snapsToGrid = snapsToGrid
+    view.snapsAngles = snapsAngles
+    view.onPress = onPress
+    view.highlights = highlights
+    view.textSelection = textSelection
+    view.onSelectText = onSelectText
     view.onSample = onSample
     view.onStroke = onStroke
     view.onErase = onErase
@@ -93,18 +245,103 @@ struct StrokeInput: NSViewRepresentable {
 ///
 /// AppKit, not SwiftUI, because only `NSEvent` carries tablet pressure, tilt, proximity and
 /// the precise timestamps of each sample.
-final class StrokeInputView: NSView {
+final class StrokeInputView: NSView, NSUserInterfaceValidations {
   /// The finished strokes of the page. Replacing them redraws the whole view.
   var strokes: [Stroke] = [] {
     didSet {
       if strokes != oldValue { needsDisplay = true }
     }
   }
+  /// The strokes of the visible layers below the active one; they cannot be erased.
+  var strokesBelow: [Stroke] = [] {
+    didSet {
+      if strokesBelow != oldValue { needsDisplay = true }
+    }
+  }
+  /// The strokes of the visible layers above the active one; they cannot be erased.
+  var strokesAbove: [Stroke] = [] {
+    didSet {
+      if strokesAbove != oldValue { needsDisplay = true }
+    }
+  }
+  /// Every layer of the page, for hit testing across layers.
+  var layers: [Layer] = []
+  /// The selected strokes, outlined over the ink.
+  var selection: Set<StrokeReference> = [] {
+    didSet { if selection != oldValue { needsDisplay = true } }
+  }
+  /// Called with the strokes a selection gesture picked and whether to extend the selection.
+  var onSelect: (Set<StrokeReference>, Bool) -> Void = { _, _ in }
+  /// The points of the selection gesture in progress, `nil` between gestures.
+  private var selectionPath: [CGPoint]?
+  /// Called with the edit a handle or body drag of the selection produced.
+  var onTransform: (SelectionEdit) -> Void = { _ in }
+  /// Called when the Edit menu copies the selection.
+  var onCopy: () -> Void = {}
+  /// Called when the Edit menu pastes the clipboard.
+  var onPaste: () -> Void = {}
+  /// What a drag that began on the selection grabs: a handle, or the strokes themselves.
+  private enum Grip {
+    case handle(SelectionHandle)
+    case body
+  }
+  /// The drag of the selection in progress: what is held, where it began and where it is now.
+  private var selectionDrag: (grip: Grip, start: CGPoint, current: CGPoint, snaps: Bool)?
+  /// The zoom, 1 being 100 %: the frame grows with it while the bounds stay the page.
+  private var viewZoom: Double { pageSize.width > 0 ? frame.width / pageSize.width : 1 }
+  /// Called with where a space gesture started and how far it was dragged down.
+  var onInsertSpace: (Double, Double) -> Void = { _, _ in }
+  /// The start and current heights of the space gesture, `nil` outside one.
+  private var spaceDrag: (start: Double, current: Double)?
+  /// How far a press may move and still count as a tap, in points.
+  private let tapSlop = 3.0
+  /// How far from the ink a tap still hits it, in points.
+  private let tapReach = 4.0
   /// The page size, in points. Setting it keeps the bounds on the page, so a zoomed frame
   /// scales the drawing instead of changing the coordinates of input.
   var pageSize: CGSize = .zero {
     didSet { fitBoundsToPage() }
   }
+  /// The paper drawn under the strokes.
+  var background: PageBackground = .plain {
+    didSet {
+      if background != oldValue { needsDisplay = true }
+    }
+  }
+  /// Called when the pointer or the pen presses on the page, whatever the tool.
+  var onPress: () -> Void = {}
+  /// The highlights over the page's text.
+  var highlights: [Highlight] = [] {
+    didSet {
+      if highlights != oldValue { needsDisplay = true }
+    }
+  }
+  /// The areas of the selected text.
+  var textSelection: [CGRect] = [] {
+    didSet {
+      if textSelection != oldValue { needsDisplay = true }
+    }
+  }
+  /// Called as a text selection drag moves; `nil` when a click cleared the selection.
+  var onSelectText: ((CGPoint, CGPoint)?) -> Void = { _ in }
+  /// Where the text selection drag in progress began.
+  private var selectionStart: CGPoint?
+  /// The PDF page drawn as the paper in place of the pattern.
+  var pdfPage: CGPDFPage? {
+    didSet {
+      if pdfPage !== oldValue { needsDisplay = true }
+    }
+  }
+  /// The PDF page's links, followed by a click with the hand tool or a ⌘-click.
+  var links: [PDFLink] = []
+  /// The areas of the search results to highlight, in page coordinates.
+  var matches: [CGRect] = [] {
+    didSet {
+      if matches != oldValue { needsDisplay = true }
+    }
+  }
+  /// Called with the target of a link that was clicked.
+  var onLink: (PDFLinkTarget) -> Void = { _ in }
   /// Called for every sample of the stroke being drawn.
   var onSample: (InputSample) -> Void = { _ in }
   /// Called with each finished stroke.
@@ -116,7 +353,63 @@ final class StrokeInputView: NSView {
   /// Called when an eraser gesture ends.
   var onEraseEnd: () -> Void = {}
   /// The selected tool.
-  var tool: DrawingTool = .pen
+  var tool: DrawingTool = .pen {
+    didSet {
+      // Control points of an unfinished spline make no sense for another tool.
+      if tool != oldValue, !splineControls.isEmpty {
+        splineControls = []
+        stroke = nil
+        needsDisplay = true
+      }
+      if tool != oldValue, tool == .setSquare, setSquare == nil {
+        let origin: (x: Double, y: Double) = (
+          Double(pageSize.width) * 0.25, Double(pageSize.height) * 0.4
+        )
+        setSquare = SetSquare(origin: origin, angle: 0)
+      }
+      if tool != oldValue { needsDisplay = true }
+    }
+  }
+  /// The style given to each new stroke.
+  var pen: Pen = .standard
+  /// The pen tool's style, for strokes drawn by a button assigned to the pen while another
+  /// tool is selected.
+  var penToolStyle: Pen = .standard
+  /// Whether shape endpoints snap to the grid.
+  var snapsToGrid = false {
+    didSet { if snapsToGrid != oldValue { needsDisplay = true } }
+  }
+  /// Whether shape directions snap to multiples of 15°.
+  var snapsAngles = false
+
+  /// The set square on the page; it appears when its tool is first selected.
+  private var setSquare: SetSquare?
+  /// The set square's angle before snapping, which rotation gestures accumulate into.
+  private var squareRawAngle = 0.0
+  /// The compass on the page, `nil` until one is set.
+  private var compass: Compass?
+  /// What the pointer is doing with the set square or the compass.
+  private enum Instrument {
+    case movingSquare(last: CGPoint)
+    case drawingAlong(SetSquare.Edge)
+    case settingCompass
+    case movingCompass(last: CGPoint)
+    /// The angle where the arc began and the latest unwrapped angle.
+    case drawingArc(start: Double, current: Double)
+  }
+  private var instrument: Instrument?
+  /// How close to an edge or to the circle a press must be to draw along it, in points.
+  private let grabDistance = 10.0
+
+  /// Where the drag of a shape tool started, `nil` outside a shape gesture.
+  private var shapeAnchor: StrokePoint?
+  /// The control points of the spline being placed.
+  private var splineControls: [StrokePoint] = []
+
+  /// The laser pointer's trail, which is never saved.
+  private var laser = LaserPointer()
+  /// Redraws the fading trail until it is gone.
+  private var laserTimer: Timer?
 
   /// The eraser tip radius, in points; the size setting arrives with the toolbar.
   private let eraserRadius = 6.0
@@ -124,13 +417,13 @@ final class StrokeInputView: NSView {
   private var activeButton: Int?
   /// Whether the gesture in progress is dropped: a resting palm or an unassigned button.
   private var ignoringGesture = false
+  /// The tool of the gesture in progress: the selected one, or the one its button is assigned to.
+  private var gestureTool: DrawingTool = .pen
   /// The eraser mode of the gesture in progress, `nil` while drawing or between gestures.
   private var erasing: Eraser.Mode?
   /// Where the eraser tip was at the previous event of the gesture.
   private var eraserPosition: (x: Double, y: Double) = (0, 0)
 
-  /// The pen that draws every stroke; the tool settings arrive with the toolbar.
-  private let pen = Pen()
   /// The stroke being drawn, `nil` between strokes.
   private var stroke: Stroke?
   /// The timestamp of the stroke's first event, which point times are measured from.
@@ -170,6 +463,21 @@ final class StrokeInputView: NSView {
 
   override var isFlipped: Bool { true }
 
+  // The Edit menu's Copy and Paste reach the page last pressed through the responder chain.
+  override var acceptsFirstResponder: Bool { true }
+
+  @objc func copy(_ sender: Any?) { onCopy() }
+
+  @objc func paste(_ sender: Any?) { onPaste() }
+
+  func validateUserInterfaceItem(_ item: any NSValidatedUserInterfaceItem) -> Bool {
+    switch item.action {
+    case #selector(copy(_:)): !selection.isEmpty
+    case #selector(paste(_:)): StrokePasteboard.hasStrokes()
+    default: true
+    }
+  }
+
   // Strokes start on the first click, even when the window is in the background, as a pen
   // touching an inactive window is meant to write, not to activate it first.
   override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
@@ -184,6 +492,20 @@ final class StrokeInputView: NSView {
   override func rightMouseUp(with event: NSEvent) { end(event) }
   override func otherMouseUp(with event: NSEvent) { end(event) }
 
+  /// The tool a pressed button acts with under the input settings, `nil` for a button
+  /// assigned to nothing.
+  private func assignedTool(for button: InputButton?, settings: InputSettings) -> DrawingTool? {
+    switch button.map(settings.assignment(for:)) ?? .selected {
+    case .selected:
+      // The eraser end never draws: with a tool that is not an eraser it still erases.
+      button == .eraserTip && tool.eraserMode == nil ? .partialEraser : tool
+    case .pen: .pen
+    case .partialEraser: .partialEraser
+    case .strokeEraser: .strokeEraser
+    case .none: nil
+    }
+  }
+
   /// Starts a gesture with the tool the pressed button is assigned to.
   private func begin(_ event: NSEvent) {
     // A second button pressed mid-gesture must not restart it: the first one owns the gesture
@@ -192,60 +514,389 @@ final class StrokeInputView: NSView {
     activeButton = event.buttonNumber
     let settings = InputSettingsStore.shared.settings
     let isTablet = isTabletEvent(event)
-    // A resting palm, or a button assigned to nothing, is ignored until its release.
-    if settings.rejects(isPointer: !isTablet, penIsNear: tabletDevice != nil) {
-      ignoringGesture = true
-      return
-    }
     let button = InputButton.resolve(
       buttonNumber: event.buttonNumber, isTablet: isTablet, isEraserEnd: tabletDevice == .eraser)
-    let gestureTool: DrawingTool?
-    switch button.map(settings.assignment(for:)) ?? .selected {
-    case .selected:
-      // The eraser end never draws: with the pen selected it still erases.
-      gestureTool = button == .eraserTip && tool == .pen ? .partialEraser : tool
-    case .pen: gestureTool = .pen
-    case .partialEraser: gestureTool = .partialEraser
-    case .strokeEraser: gestureTool = .strokeEraser
-    case .none: gestureTool = nil
-    }
-    guard let gestureTool else {
+    // A resting palm, or a button assigned to nothing, is ignored until its release, whatever
+    // the tool: it must not draw, select, follow a link or change the current page.
+    guard !settings.rejects(isPointer: !isTablet, penIsNear: tabletDevice != nil),
+      let mapped = assignedTool(for: button, settings: settings)
+    else {
       ignoringGesture = true
       return
     }
     ignoringGesture = false
+    gestureTool = mapped
+    // A button that switches to another tool ends the spline being placed, which shares the
+    // stroke in progress.
+    if mapped != .spline, !splineControls.isEmpty { finishSpline() }
+    onPress()
+    window?.makeFirstResponder(self)
+    let location = convert(event.locationInWindow, from: nil)
+    if gestureTool == .hand || event.modifierFlags.contains(.command) {
+      if let link = links.last(where: { $0.rect.contains(location) }) { onLink(link.target) }
+      if gestureTool == .hand { return }
+      // A ⌘-click that missed every link draws like any other click.
+      if links.contains(where: { $0.rect.contains(location) }) { return }
+    }
+    if gestureTool == .selectText {
+      selectionStart = location
+      onSelectText(nil)
+      return
+    }
     // The mode is fixed for the whole gesture, so lifting the pen mid-way cannot switch it.
     erasing = gestureTool.eraserMode
     if let mode = erasing {
       onEraseStart()
-      let location = convert(event.locationInWindow, from: nil)
       eraserPosition = (location.x, location.y)
       erase(mode: mode, to: eraserPosition)
       return
     }
-    stroke = Stroke()
+    if gestureTool == .laser {
+      pointLaser(at: location)
+      return
+    }
+    if gestureTool == .verticalSpace {
+      let y = Double(location.y)
+      spaceDrag = (y, y)
+      needsDisplay = true
+      return
+    }
+    if gestureTool.selects {
+      if let grip = grip(at: location, extending: event.modifierFlags.contains(.shift)) {
+        selectionDrag = (grip, location, location, event.modifierFlags.contains(.shift))
+        // A press on a selected stroke that never moves is a tap, which selects as usual.
+        if case .body = grip { selectionPath = [location] }
+        return
+      }
+      selectionPath = [location]
+      return
+    }
+    if gestureTool == .setSquare || gestureTool == .compass {
+      strokeStart = event.timestamp
+      beginInstrument(at: location, event: event)
+      return
+    }
+    if case .shape = gestureTool {
+      strokeStart = event.timestamp
+      shapeAnchor = shapePoint(event)
+      return
+    }
+    if gestureTool == .spline {
+      if splineControls.isEmpty { strokeStart = event.timestamp }
+      splineControls.append(shapePoint(event))
+      if event.clickCount >= 2 {
+        finishSpline()
+      } else {
+        stroke = ShapeBuilder.spline(through: splineControls, pen: pen)
+        needsDisplay = true
+      }
+      return
+    }
+    // A button assigned to the pen draws with the pen's style, whatever tool is selected.
+    stroke = Stroke(pen: gestureTool == tool ? pen : penToolStyle)
     strokeStart = event.timestamp
     trackpadPressure = nil
     add(event)
   }
 
+  /// What a press at a point grabs on the selection: a handle, or a selected stroke to move.
+  /// Shift keeps adding to the selection instead.
+  private func grip(at location: CGPoint, extending: Bool) -> Grip? {
+    guard !extending, let box = HitTesting.bounds(of: selection, in: layers) else { return nil }
+    let zoom = viewZoom
+    if let handle = SelectionGeometry(box: box).handle(
+      at: location, tolerance: 7 / zoom, zoom: zoom)
+    {
+      return .handle(handle)
+    }
+    if let hit = HitTesting.stroke(
+      atX: location.x, y: location.y, tolerance: tapReach, in: layers), selection.contains(hit)
+    {
+      return .body
+    }
+    return nil
+  }
+
+  /// The edit the drag in progress would make, `nil` before it moves or for a collapsed box.
+  private func pendingEdit() -> SelectionEdit? {
+    guard let drag = selectionDrag, let box = HitTesting.bounds(of: selection, in: layers) else {
+      return nil
+    }
+    switch drag.grip {
+    case .body:
+      let dx = drag.current.x - drag.start.x
+      let dy = drag.current.y - drag.start.y
+      return dx == 0 && dy == 0 ? nil : .move(dx: dx, dy: dy)
+    case .handle(let handle):
+      return SelectionGeometry(box: box).edit(
+        dragging: handle, from: drag.start, to: drag.current, snapsAngle: drag.snaps)
+    }
+  }
+
+  /// Ends the drag of the selection: a move or transform commits, a press that barely moved
+  /// falls back to a tap.
+  private func finishSelectionDrag(extending: Bool) {
+    guard let drag = selectionDrag else { return }
+    let moved = hypot(drag.current.x - drag.start.x, drag.current.y - drag.start.y) > tapSlop
+    let edit = pendingEdit()
+    selectionDrag = nil
+    needsDisplay = true
+    if case .body = drag.grip, !moved {
+      finishSelection(extending: extending)
+      return
+    }
+    selectionPath = nil
+    if let edit { onTransform(edit) }
+  }
+
+  /// Turns the finished selection gesture into the strokes it picks: a tap hits the topmost
+  /// stroke, a drag selects inside the rectangle or the outline, and an empty result clears
+  /// the selection.
+  private func finishSelection(extending: Bool) {
+    guard let path = selectionPath, let start = path.first, let end = path.last else { return }
+    selectionPath = nil
+    needsDisplay = true
+    let isTap = path.allSatisfy { hypot($0.x - start.x, $0.y - start.y) <= tapSlop }
+    var picked: Set<StrokeReference> = []
+    if isTap {
+      if let hit = HitTesting.stroke(
+        atX: start.x, y: start.y, tolerance: tapReach, in: layers)
+      {
+        picked = [hit]
+      }
+    } else if gestureTool == .selectRectangle {
+      let box = StrokeBounds(
+        minX: min(start.x, end.x), minY: min(start.y, end.y), maxX: max(start.x, end.x),
+        maxY: max(start.y, end.y))
+      picked = HitTesting.strokes(in: box, of: layers)
+    } else if gestureTool == .selectLasso {
+      picked = HitTesting.strokes(inLasso: path.map { (x: $0.x, y: $0.y) }, of: layers)
+    }
+    onSelect(picked, extending)
+  }
+
+  /// Shades the space being opened, between the press height and the pointer.
+  private func drawSpaceDrag(in context: CGContext) {
+    guard let drag = spaceDrag, drag.current > drag.start else { return }
+    context.saveGState()
+    context.setFillColor(NSColor.controlAccentColor.withAlphaComponent(0.12).cgColor)
+    context.fill(
+      CGRect(x: 0, y: drag.start, width: pageSize.width, height: drag.current - drag.start))
+    context.setStrokeColor(NSColor.controlAccentColor.cgColor)
+    context.setLineWidth(1)
+    context.setLineDash(phase: 0, lengths: [4, 3])
+    context.move(to: CGPoint(x: 0, y: drag.start))
+    context.addLine(to: CGPoint(x: pageSize.width, y: drag.start))
+    context.strokePath()
+    context.restoreGState()
+  }
+
+  /// Outlines the selected strokes and draws the selection gesture in progress.
+  private func drawSelection(in context: CGContext) {
+    context.saveGState()
+    context.setLineCap(.round)
+    context.setLineJoin(.round)
+    context.setStrokeColor(NSColor.controlAccentColor.withAlphaComponent(0.35).cgColor)
+    for layer in layers where layer.isVisible {
+      for index in layer.strokes.indices
+      where selection.contains(StrokeReference(layerID: layer.id, index: index)) {
+        let stroke = layer.strokes[index]
+        guard let first = stroke.points.first else { continue }
+        context.setLineWidth(stroke.pen.width + 6)
+        context.move(to: CGPoint(x: first.x, y: first.y))
+        for point in stroke.points.dropFirst() {
+          context.addLine(to: CGPoint(x: point.x, y: point.y))
+        }
+        if stroke.points.count == 1 { context.addLine(to: CGPoint(x: first.x, y: first.y)) }
+        context.strokePath()
+      }
+    }
+    context.setStrokeColor(NSColor.controlAccentColor.cgColor)
+    context.setLineWidth(1)
+    context.setLineDash(phase: 0, lengths: [4, 3])
+    if let box = HitTesting.bounds(of: selection, in: layers) {
+      let geometry = SelectionGeometry(box: box)
+      let edit = pendingEdit()
+      if let edit {
+        drawPreview(of: edit, geometry: geometry, in: context)
+      } else {
+        context.stroke(CGRect(x: box.minX, y: box.minY, width: box.width, height: box.height))
+        drawHandles(of: geometry, in: context)
+      }
+    }
+    if let path = selectionPath, let first = path.first, let last = path.last {
+      if gestureTool == .selectRectangle {
+        context.setFillColor(NSColor.controlAccentColor.withAlphaComponent(0.1).cgColor)
+        let rect = CGRect(
+          x: min(first.x, last.x), y: min(first.y, last.y), width: abs(last.x - first.x),
+          height: abs(last.y - first.y))
+        context.fill(rect)
+        context.stroke(rect)
+      } else if gestureTool == .selectLasso {
+        context.addLines(between: path)
+        context.strokePath()
+      }
+    }
+    context.restoreGState()
+  }
+
+  /// Draws the selected strokes where a drag would leave them, with the box that holds them.
+  private func drawPreview(
+    of edit: SelectionEdit, geometry: SelectionGeometry, in context: CGContext
+  ) {
+    let transform = geometry.transform(for: edit)
+    let moved = layers.filter(\.isVisible).flatMap { layer in
+      layer.strokes.indices.filter {
+        selection.contains(StrokeReference(layerID: layer.id, index: $0))
+      }.map { layer.strokes[$0].transformed(by: transform) }
+    }
+    context.saveGState()
+    context.setAlpha(0.6)
+    StrokeRenderer.draw(moved, in: context, dirtyRect: bounds)
+    context.restoreGState()
+    let box = geometry.box
+    let corners = [
+      (box.minX, box.minY), (box.maxX, box.minY), (box.maxX, box.maxY), (box.minX, box.maxY),
+    ].map { transform.apply(x: $0.0, y: $0.1) }
+    context.addLines(between: corners.map { CGPoint(x: $0.x, y: $0.y) })
+    context.closePath()
+    context.strokePath()
+  }
+
+  /// Draws the eight resize handles and the rotation handle on its stem.
+  private func drawHandles(of geometry: SelectionGeometry, in context: CGContext) {
+    let zoom = viewZoom
+    let size = 8 / zoom
+    context.saveGState()
+    context.setLineDash(phase: 0, lengths: [])
+    context.setLineWidth(1 / zoom)
+    let top = geometry.position(of: .top)
+    let rotate = geometry.position(of: .rotate, zoom: zoom)
+    context.move(to: top)
+    context.addLine(to: rotate)
+    context.strokePath()
+    context.setFillColor(NSColor.white.cgColor)
+    for handle in SelectionHandle.allCases {
+      let point = geometry.position(of: handle, zoom: zoom)
+      let rect = CGRect(x: point.x - size / 2, y: point.y - size / 2, width: size, height: size)
+      if handle == .rotate {
+        context.fillEllipse(in: rect)
+        context.strokeEllipse(in: rect)
+      } else {
+        context.fill(rect)
+        context.stroke(rect)
+      }
+    }
+    context.restoreGState()
+  }
+
+  /// The event's position and time as a point with full pressure, for shape tools.
+  private func shapePoint(_ event: NSEvent, snapped: Bool = true) -> StrokePoint {
+    let location = convert(event.locationInWindow, from: nil)
+    let point = StrokePoint(x: location.x, y: location.y, time: event.timestamp - strokeStart)
+    return snapped && snapsToGrid
+      ? Snapping.snapToGrid(point, spacing: Snapping.defaultGridSpacing) : point
+  }
+
+  /// Commits the spline being placed, if it has two distinct points.
+  private func finishSpline() {
+    if let finished = ShapeBuilder.spline(through: splineControls, pen: pen) {
+      commit(finished)
+    }
+    splineControls = []
+    stroke = nil
+    needsDisplay = true
+  }
+
+  /// Adds a finished stroke to the page; until the owner's update lands it stays drawn here
+  /// so the ink never blinks.
+  private func commit(_ finished: Stroke) {
+    strokes.append(finished)
+    onStroke(finished)
+  }
+
   private func move(_ event: NSEvent) {
     guard event.buttonNumber == activeButton, !ignoringGesture else { return }
+    if let start = selectionStart {
+      onSelectText((start, convert(event.locationInWindow, from: nil)))
+      return
+    }
     if let mode = erasing {
       onEraseStart()
       let location = convert(event.locationInWindow, from: nil)
       erase(mode: mode, to: (location.x, location.y))
       return
     }
+    if gestureTool == .laser {
+      pointLaser(at: convert(event.locationInWindow, from: nil))
+      return
+    }
+    if instrument != nil {
+      dragInstrument(event)
+      return
+    }
+    if spaceDrag != nil {
+      spaceDrag?.current = Double(convert(event.locationInWindow, from: nil).y)
+      needsDisplay = true
+      return
+    }
+    if selectionDrag != nil {
+      selectionDrag?.current = convert(event.locationInWindow, from: nil)
+      selectionDrag?.snaps = event.modifierFlags.contains(.shift)
+      needsDisplay = true
+      return
+    }
+    if selectionPath != nil {
+      selectionPath?.append(convert(event.locationInWindow, from: nil))
+      needsDisplay = true
+      return
+    }
+    if let anchor = shapeAnchor, case .shape(let kind) = gestureTool {
+      var end = shapePoint(event)
+      // Angle snapping applies to the drag's direction; with the grid on too, the grid wins
+      // as both cannot hold at once.
+      if snapsAngles, !snapsToGrid { end = Snapping.snapAngle(end, around: anchor) }
+      stroke = ShapeBuilder.stroke(kind, from: anchor, to: end, pen: pen)
+      needsDisplay = true
+      return
+    }
+    if gestureTool == .spline { return }
     add(event)
   }
 
   override func draw(_ dirtyRect: NSRect) {
     guard let context = NSGraphicsContext.current?.cgContext else { return }
-    StrokeRenderer.draw(strokes, pen: pen, in: context, dirtyRect: dirtyRect)
-    if let stroke {
-      StrokeRenderer.draw([stroke], pen: pen, in: context, dirtyRect: dirtyRect)
+    // The frame grows with the zoom while the bounds stay the page, so their ratio is the zoom.
+    let zoom = pageSize.width > 0 ? frame.width / pageSize.width : 1
+    let size = PageSize(width: pageSize.width, height: pageSize.height)
+    if let pdfPage {
+      // The PDF brings its own ruling; only the paper color shows through its transparency.
+      BackgroundRenderer.draw(.plain, size: size, in: context, zoom: zoom, dirtyRect: dirtyRect)
+      PDFBackground.draw(pdfPage, size: size, in: context, dirtyRect: dirtyRect)
+    } else {
+      BackgroundRenderer.draw(background, size: size, in: context, zoom: zoom, dirtyRect: dirtyRect)
     }
+    if snapsToGrid { drawGrid(in: context, dirtyRect: dirtyRect) }
+    HighlightRenderer.draw(highlights, in: context)
+    if !textSelection.isEmpty {
+      context.setFillColor(NSColor.selectedTextBackgroundColor.withAlphaComponent(0.4).cgColor)
+      context.fill(textSelection)
+    }
+    // Each stroke carries its own style, so every layer is drawn with its strokes' pens.
+    StrokeRenderer.draw(strokesBelow, in: context, dirtyRect: dirtyRect)
+    StrokeRenderer.draw(strokes, in: context, dirtyRect: dirtyRect)
+    StrokeRenderer.draw(strokesAbove, in: context, dirtyRect: dirtyRect)
+    if !matches.isEmpty {
+      context.setFillColor(NSColor.systemYellow.withAlphaComponent(0.4).cgColor)
+      for rect in matches where rect.intersects(dirtyRect) { context.fill(rect) }
+    }
+    if let stroke {
+      StrokeRenderer.draw([stroke], in: context, dirtyRect: dirtyRect)
+    }
+    drawSelection(in: context)
+    drawSpaceDrag(in: context)
+    drawInstruments(in: context)
+    laser.draw(at: ProcessInfo.processInfo.systemUptime, in: context)
   }
 
   private func end(_ event: NSEvent) {
@@ -255,20 +906,54 @@ final class StrokeInputView: NSView {
       ignoringGesture = false
       return
     }
+    if selectionStart != nil {
+      selectionStart = nil
+      return
+    }
     if erasing != nil {
       erasing = nil
       onEraseEnd()
       return
     }
+    if gestureTool == .laser { return }
+    if let drag = spaceDrag {
+      spaceDrag = nil
+      needsDisplay = true
+      // Dragging up or barely moving opens nothing, so a stray click changes nothing.
+      let amount = drag.current - drag.start
+      if amount >= tapSlop { onInsertSpace(drag.start, amount) }
+      return
+    }
+    if selectionDrag != nil {
+      finishSelectionDrag(extending: event.modifierFlags.contains(.shift))
+      return
+    }
+    if selectionPath != nil {
+      finishSelection(extending: event.modifierFlags.contains(.shift))
+      return
+    }
+    if gestureTool == .spline { return }
+    if instrument != nil {
+      endInstrument()
+      return
+    }
+    if shapeAnchor != nil {
+      shapeAnchor = nil
+      if let finished = stroke { commit(finished) }
+      stroke = nil
+      needsDisplay = true
+      return
+    }
     // The release event is not added: a pen reports zero pressure as it lifts, which would
     // end every stroke on a hairline.
-    if let finished = stroke, !finished.isEmpty {
-      // The finished stroke joins `strokes` through the owner; until that update lands it
-      // stays drawn here so the ink never blinks.
-      strokes.append(finished)
-      onStroke(finished)
+    if var finished = stroke, !finished.isEmpty {
+      if gestureTool == .recognizer, let clean = ShapeRecognizer.recognize(finished) {
+        finished = clean.stroke
+      }
+      commit(finished)
     }
     stroke = nil
+    needsDisplay = true
   }
 
   override func pressureChange(with event: NSEvent) {
@@ -318,6 +1003,181 @@ final class StrokeInputView: NSView {
       return
     }
     tabletDevice = event.pointingDeviceType == .eraser ? .eraser : .pen
+  }
+
+  /// Draws the snapping grid under the ink.
+  private func drawGrid(in context: CGContext, dirtyRect: NSRect) {
+    let spacing = Snapping.defaultGridSpacing
+    context.saveGState()
+    context.setStrokeColor(NSColor.systemBlue.withAlphaComponent(0.25).cgColor)
+    context.setLineWidth(0.5)
+    var x = (dirtyRect.minX / spacing).rounded(.down) * spacing
+    while x <= dirtyRect.maxX {
+      context.move(to: CGPoint(x: x, y: dirtyRect.minY))
+      context.addLine(to: CGPoint(x: x, y: dirtyRect.maxY))
+      x += spacing
+    }
+    var y = (dirtyRect.minY / spacing).rounded(.down) * spacing
+    while y <= dirtyRect.maxY {
+      context.move(to: CGPoint(x: dirtyRect.minX, y: y))
+      context.addLine(to: CGPoint(x: dirtyRect.maxX, y: y))
+      y += spacing
+    }
+    context.strokePath()
+    context.restoreGState()
+  }
+
+  /// Draws the set square and the compass over the ink; neither is ever saved.
+  private func drawInstruments(in context: CGContext) {
+    context.saveGState()
+    if tool == .setSquare, let square = setSquare {
+      let corners = square.vertices
+      context.move(to: CGPoint(x: corners[0].x, y: corners[0].y))
+      context.addLine(to: CGPoint(x: corners[1].x, y: corners[1].y))
+      context.addLine(to: CGPoint(x: corners[2].x, y: corners[2].y))
+      context.closePath()
+      context.setFillColor(NSColor.systemTeal.withAlphaComponent(0.18).cgColor)
+      context.setStrokeColor(NSColor.systemTeal.cgColor)
+      context.setLineWidth(1)
+      context.drawPath(using: .fillStroke)
+    }
+    if tool == .compass, let compass {
+      context.setStrokeColor(NSColor.systemOrange.cgColor)
+      context.setLineWidth(1)
+      context.setLineDash(phase: 0, lengths: [4, 4])
+      context.strokeEllipse(
+        in: CGRect(
+          x: compass.center.x - compass.radius, y: compass.center.y - compass.radius,
+          width: compass.radius * 2, height: compass.radius * 2))
+      context.setLineDash(phase: 0, lengths: [])
+      let needle = compass.center
+      context.move(to: CGPoint(x: needle.x - 5, y: needle.y))
+      context.addLine(to: CGPoint(x: needle.x + 5, y: needle.y))
+      context.move(to: CGPoint(x: needle.x, y: needle.y - 5))
+      context.addLine(to: CGPoint(x: needle.x, y: needle.y + 5))
+      context.strokePath()
+    }
+    context.restoreGState()
+  }
+
+  /// Decides what a press does with the set square or the compass: move it, draw along it,
+  /// or (compass only) set a new one.
+  private func beginInstrument(at location: CGPoint, event: NSEvent) {
+    let spot: (x: Double, y: Double) = (Double(location.x), Double(location.y))
+    if tool == .setSquare, let square = setSquare {
+      if let edge = square.nearestEdge(to: spot, tolerance: grabDistance) {
+        instrument = .drawingAlong(edge)
+        shapeAnchor = shapePoint(event, snapped: false)
+      } else if square.contains(spot) {
+        instrument = .movingSquare(last: location)
+      }
+    } else if tool == .compass {
+      if let current = compass, current.isOnCircle(spot, tolerance: grabDistance) {
+        let angle = current.angle(of: spot)
+        instrument = .drawingArc(start: angle, current: angle)
+      } else if let current = compass,
+        hypot(location.x - current.center.x, location.y - current.center.y) <= grabDistance
+      {
+        instrument = .movingCompass(last: location)
+      } else {
+        compass = Compass(center: spot, radius: 0)
+        instrument = .settingCompass
+      }
+    }
+    needsDisplay = true
+  }
+
+  private func dragInstrument(_ event: NSEvent) {
+    let location = convert(event.locationInWindow, from: nil)
+    switch instrument {
+    case .movingSquare(let last):
+      setSquare = setSquare?.moved(byX: location.x - last.x, y: location.y - last.y)
+      instrument = .movingSquare(last: location)
+    case .drawingAlong(let edge):
+      if let anchor = shapeAnchor {
+        stroke = SetSquare.stroke(
+          along: edge, from: anchor, to: shapePoint(event, snapped: false),
+          pen: pen)
+      }
+    case .settingCompass:
+      if var current = compass {
+        current.radius = hypot(location.x - current.center.x, location.y - current.center.y)
+        compass = current
+      }
+    case .movingCompass(let last):
+      if var current = compass {
+        current.center = (
+          current.center.x + location.x - last.x, current.center.y + location.y - last.y
+        )
+        compass = current
+      }
+      instrument = .movingCompass(last: location)
+    case .drawingArc(let start, let previous):
+      guard let current = compass else { return }
+      let angle = Compass.unwrapped(
+        current.angle(of: (location.x, location.y)), after: previous)
+      instrument = .drawingArc(start: start, current: angle)
+      stroke = current.arc(
+        from: start, to: angle, duration: event.timestamp - strokeStart, pen: pen)
+    case nil:
+      return
+    }
+    needsDisplay = true
+  }
+
+  private func endInstrument() {
+    if let finished = stroke { commit(finished) }
+    stroke = nil
+    shapeAnchor = nil
+    instrument = nil
+    needsDisplay = true
+  }
+
+  /// Turns the set square by the trackpad's rotation gesture, in 15° steps when angle
+  /// snapping is on.
+  override func rotate(with event: NSEvent) {
+    guard tool == .setSquare, let square = setSquare else {
+      super.rotate(with: event)
+      return
+    }
+    // AppKit's rotation is counterclockwise in degrees; the page's y axis points down.
+    // The unsnapped angle accumulates apart, so small gesture steps are not swallowed by
+    // rounding.
+    squareRawAngle -= Double(event.rotation) * .pi / 180
+    setSquare = square.rotated(to: squareRawAngle, snapped: snapsAngles)
+    needsDisplay = true
+  }
+
+  /// Moves the laser dot and starts the timer that fades its trail.
+  private func pointLaser(at location: CGPoint) {
+    let now = ProcessInfo.processInfo.systemUptime
+    let before = laserBounds()
+    laser.move(to: .init(x: location.x, y: location.y, time: now))
+    setNeedsDisplay(before.union(laserBounds()))
+    guard laserTimer == nil else { return }
+    laserTimer = Timer.scheduledTimer(withTimeInterval: 1.0 / 60, repeats: true) {
+      [weak self] _ in
+      MainActor.assumeIsolated {
+        guard let self else { return }
+        let area = self.laserBounds()
+        self.laser.forget(before: ProcessInfo.processInfo.systemUptime)
+        self.setNeedsDisplay(area)
+        if self.laser.trail.isEmpty {
+          self.laserTimer?.invalidate()
+          self.laserTimer = nil
+        }
+      }
+    }
+  }
+
+  /// The region the laser's trail and dot cover.
+  private func laserBounds() -> CGRect {
+    guard let first = laser.trail.first else { return .zero }
+    var box = CGRect(x: first.x, y: first.y, width: 0, height: 0)
+    for sample in laser.trail {
+      box = box.union(CGRect(x: sample.x, y: sample.y, width: 0, height: 0))
+    }
+    return box.insetBy(dx: -laser.radius - 2, dy: -laser.radius - 2)
   }
 
   /// Moves the eraser tip to a new position, erasing what it sweeps over.
@@ -375,7 +1235,8 @@ final class StrokeInputView: NSView {
     for point in tail {
       box = box.union(CGRect(x: point.x, y: point.y, width: 0, height: 0))
     }
-    setNeedsDisplay(box.insetBy(dx: -pen.width - 2, dy: -pen.width - 2))
+    let reach = (stroke?.pen.width ?? 0) + 2
+    setNeedsDisplay(box.insetBy(dx: -reach, dy: -reach))
   }
 
   /// Whether the event comes from a tablet pen rather than a mouse or a trackpad.
