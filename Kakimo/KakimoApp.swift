@@ -17,6 +17,8 @@ struct KakimoApp: App {
     host.loadInstalled()
     return host
   }()
+  @FocusedValue(\.toolbarActions) private var toolbarActions
+  @Bindable private var toolbarLayout = ToolbarLayoutStore.shared
 
   var body: some Scene {
     // SwiftUI backs each document with an `NSDocument`, which brings the Open Recent menu,
@@ -105,6 +107,10 @@ struct KakimoApp: App {
           .disabled(!(navigationActions?.hasPDF ?? false))
       }
       CommandGroup(after: .toolbar) {
+        Button("Customize Toolbar…") { toolbarActions?.customize() }
+          .disabled(toolbarActions == nil)
+        Toggle("Show Floating Toolbox", isOn: $toolbarLayout.layout.showsToolbox)
+        Divider()
         Button("Zoom In") { zoomActions?.zoomIn() }
           .keyboardShortcut("+", modifiers: .command)
           .disabled(zoomActions == nil)

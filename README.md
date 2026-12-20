@@ -2,7 +2,7 @@
 
 > A native Mac app to handwrite and annotate PDFs with a stylus, with the full toolset of Xournal++ and a modern macOS interface.
 
-**Status: early development.** The drawing engine (milestone M1), the document model (M2) and PDF annotation (M3) are done: documents have pages, layers, paper backgrounds and templates, save as `.kakimo` packages with autosave, versions and crash recovery, and annotate PDFs with outline, links, search, text selection, highlights, and PDF, PNG and SVG export. From M4, stroke styles, shapes, geometry tools, selection with transforms and the vertical space tool work too; M5 adds text boxes, images, links on objects and LaTeX formulas, and M7 input settings (stylus and mouse button mapping, palm rejection); see the [roadmap](docs/roadmap.md).
+**Status: early development.** The drawing engine (milestone M1), the document model (M2) and PDF annotation (M3) are done: documents have pages, layers, paper backgrounds and templates, save as `.kakimo` packages with autosave, versions and crash recovery, and annotate PDFs with outline, links, search, text selection, highlights, and PDF, PNG and SVG export. From M4, stroke styles, shapes, geometry tools, selection with transforms and the vertical space tool work too; M5 adds text boxes, images, links on objects and LaTeX formulas, and M7 input settings (stylus and mouse button mapping, palm rejection) and customizable toolbars; see the [roadmap](docs/roadmap.md).
 
 ## Why
 
@@ -33,10 +33,11 @@ What works now:
 - **Links**: a text box takes a link in the Style popover, and a selected picture through Edit > Link… (⌘K); ⌘-click (or the Hand tool) opens it. Links are saved with the page and become clickable links in File > Export as PDF.
 - **PDF**: File > Open on a PDF makes a document with one page per PDF page, drawn as the paper under your ink; the PDF is stored inside the `.kakimo` package, and long PDFs scroll without building every page. The toolbar's sidebar button shows the PDF's outline, and Find in PDF (⌘F) searches its text and highlights every match; both jump to the page. Links in the PDF are followed with the Hand tool or a ⌘-click, and Go > Back (⌘[) returns to the page you jumped from. The Select Text tool picks PDF text to copy (⇧⌘C) or highlight (⇧⌘H); highlights are saved with the page. File > Export as PDF flattens the annotations into a PDF, and Export as PNG or SVG writes one image per page, or one per layer: SVG strokes are vector paths.
 - **Files**: documents open and save as `.kakimo` packages, with File > Open Recent, autosave in place, Revert To > Browse All Versions, and recovery of unsaved work after a crash or force quit.
+- **Customizable toolbar**: View > Customize Toolbar… opens a sheet to hide, show and reorder the toolbar's controls, and View > Show Floating Toolbox floats a glass palette of the main tools over the document; drag its handle to move it. The layout and the toolbox's place are remembered between launches.
 - **Input settings**: in Settings, give each stylus barrel button, the stylus eraser end and the mouse's right and middle buttons a tool (selected tool, pen, eraser, stroke eraser or nothing); the assignment applies whatever tool is selected. Palm rejection ignores the trackpad and mouse while a pen is near the tablet, so a resting palm does not draw, select or follow a link. Two-finger trackpad scrolling keeps scrolling the pages.
 - **Plugins**: JavaScript plugins add commands to the Plugins menu that read and edit the current page (strokes, text, pages), each command one undo step. Kakimo ships a sample plugin, Date Stamp (Insert Date, Frame Page); others go in the folder Plugins > Show Plugins Folder opens, then Plugins > Reload Plugins. The API is in [`docs/plugins.md`](docs/plugins.md).
 
-Planned, in order (see the [roadmap](docs/roadmap.md)): display modes and presentation, customizable toolbars and shortcuts.
+Planned, in order (see the [roadmap](docs/roadmap.md)): display modes and presentation, customizable shortcuts.
 
 ## Install
 
