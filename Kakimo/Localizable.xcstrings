@@ -3244,6 +3244,236 @@
           }
         }
       }
+    },
+    "Very Fine": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Très fin"
+          }
+        }
+      }
+    },
+    "Very Thick": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Très épais"
+          }
+        }
+      }
+    },
+    "Ink": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Encre"
+          }
+        }
+      }
+    },
+    "Line Style": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Style de trait"
+          }
+        }
+      }
+    },
+    "No Fill": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sans remplissage"
+          }
+        }
+      }
+    },
+    "%lld %%": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld %%"
+          }
+        }
+      }
+    },
+    "Drawing": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dessin"
+          }
+        }
+      }
+    },
+    "Line width follows pressure": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L’épaisseur suit la pression"
+          }
+        }
+      }
+    },
+    "Minimum Pressure": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pression minimale"
+          }
+        }
+      }
+    },
+    "Pressure Multiplier": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Multiplicateur de pression"
+          }
+        }
+      }
+    },
+    "Stabilizer": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stabilisateur"
+          }
+        }
+      }
+    },
+    "Averaging": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Moyenne"
+          }
+        }
+      }
+    },
+    "Arithmetic": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Arithmétique"
+          }
+        }
+      }
+    },
+    "Weighted toward the newest points": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Favorise les derniers points"
+          }
+        }
+      }
+    },
+    "Points averaged: %lld": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Points moyennés : %lld"
+          }
+        }
+      }
+    },
+    "Dead Zone": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zone morte"
+          }
+        }
+      }
+    },
+    "Ignores points closer than this to the last one, which removes hand tremor": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ignore les points plus proches que cette distance du précédent, ce qui retire les tremblements"
+          }
+        }
+      }
+    },
+    "Accidental Strokes": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Traits accidentels"
+          }
+        }
+      }
+    },
+    "Ignore short, quick strokes": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ignorer les traits courts et rapides"
+          }
+        }
+      }
+    },
+    "Longest Ignored Stroke": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Longueur maximale ignorée"
+          }
+        }
+      }
+    },
+    "Longest Ignored Time": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Durée maximale ignorée"
+          }
+        }
+      }
+    },
+    "Pointer": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pointeur"
+          }
+        }
+      }
+    },
+    "Dot or Circle": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Point ou cercle"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

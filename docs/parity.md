@@ -61,7 +61,7 @@ Counts are at the end.
 | Arrange: Bring to Front / Forward / Backward / Send to Back | Edit ▸ Arrange Selection | Arrange menu, Keynote shortcuts, context menu | ✅ | `App/ArrangeCommands.swift`, `Kit/Page.reorderSelection` |
 | Move selection to layer above/below | Edit ▸ Move Selection Layer Up/Down | Arrange menu and context menu: Move to Layer Above/Below (nearest visible layer) | ✅ | `ArrangeCommands`, `Kit/Page.moveSelectionToLayer(up:)` |
 | Change colour of selection | Picking a colour in the toolbar recolours the selection | The toolbar's Colors control and Arrange ▸ Color | ✅ | `ArrangeCommands`, `Kit/Page.recolorSelection` |
-| Change size / line style / fill of selection | Toolbar size, line style and fill apply to the selection | Widths: the toolbar's Widths control and Arrange ▸ Stroke Width; line style and fill go with the tool styles of task 9.2 | ⏭ size ✅, line style and fill handed to 9.2 (in its roadmap "done when") | `ArrangeCommands` |
+| Change size / line style / fill of selection | Toolbar size, line style and fill apply to the selection | Widths: the toolbar's Widths control and Arrange ▸ Stroke Width; line style and fill go with the tool styles of task 9.2 | ✅ widths, line style and fill: Arrange menu, and the Style popover applies a chosen line style or fill to the selection | `ArrangeCommands`, `Kit/Page.setSelectionDash`, `setSelectionFill` |
 | Change font of selected text | Font button applies to selected text | The Style popover on a text box; for a selected box it belongs to the text task 9.4 | ⏭ handed to 9.4 (in its roadmap "done when") | — |
 | Double-click a selected text / LaTeX / link | Opens it for editing (text tool / LaTeX dialog / link dialog) | Same; links through Edit ▸ Link… (⌘K) | ✅ | `SIV.editObject(at:)` |
 | Right-click / context menu | No canvas menu (right button = mapped tool) | Control-click, or right-click while the right button is assigned to nothing (the default): Cut, Copy, Paste, Duplicate, Delete, Select All, Arrange (order and layer); the element under the pointer is selected first | ✅ | `SIV.showContextMenu(for:)`, `SIV.contextMenu` |
@@ -72,42 +72,42 @@ Counts are at the end.
 
 | Behaviour | Xournal++ | Mac adaptation | Kakimo status | Where |
 |---|---|---|---|---|
-| Pen tool selectable from menu and shortcut | Tools ▸ Pen, Ctrl+Shift+P | Tools menu + shortcut (e.g. single key P on the canvas, or ⌃⌘P) | 🟡 toolbar segmented control and floating toolbox only; no menu, no shortcut | `DV.toolbarControl(.tools)` |
-| Thickness presets | 5 sizes: very fine 0.42, fine 0.85, medium 1.41, thick 2.26, very thick 5.67 pt (menu Pen Options + toolbar) | Same presets in the Style popover + slider | 🟡 continuous slider 0.5–24 pt, default 1.41; no presets | `App/StyleControls.swift` |
-| Colour palette | Palette file (GIMP .gpl, editable in Settings), toolbar colour buttons, custom colour chooser | Same; system colour panel | 🟡 11 fixed swatches + `ColorPicker`; palette not editable | `Kit/ColorPalette.swift`, `StyleControls` |
-| Number keys pick palette colours | 1–9, 0 pick colours 1–10 | Same when the canvas has focus | ❌ | — |
+| Pen tool selectable from menu and shortcut | Tools ▸ Pen, Ctrl+Shift+P | Tools menu + shortcut (e.g. single key P on the canvas, or ⌃⌘P) | ✅ Tools ▸ Pen ⌃⌘P, toolbar and toolbox | `ToolCommands`, `Kit/KeyboardShortcuts` |
+| Thickness presets | 5 sizes: very fine 0.42, fine 0.85, medium 1.41, thick 2.26, very thick 5.67 pt (menu Pen Options + toolbar) | Same presets in the Style popover + slider | ✅ five presets (0.42–5.67 pt) as toolbar buttons and in the Style popover, plus the slider | `ToolSizes.pen`, `StyleControls.presets`, `QuickWidths` |
+| Colour palette | Palette file (GIMP .gpl, editable in Settings), toolbar colour buttons, custom colour chooser | Same; system colour panel | ⏭ 11 swatches + system colour panel ✅; an editable palette file is handed to 9.10 (Customisation) | `Kit/ColorPalette.swift` |
+| Number keys pick palette colours | 1–9, 0 pick colours 1–10 | Same when the canvas has focus | ✅ 1–9 and 0 pick the first ten swatches while a drawing tool is selected | `SIV.keyDown`, `DV.applyQuickColor` |
 | Opacity | Pen has no opacity (only fill opacity); highlighter is translucent | Slider | ✅ (Kakimo extra: 10–100 %) | `StyleControls` |
-| Pressure sensitivity | On/off setting, minimum pressure (0.05), pressure multiplier | Same in Settings ▸ Input | 🟡 always on; minimum width share fixed (0.25), no multiplier, no toggle | `Kit/Pen.radius(atPressure:)` |
+| Pressure sensitivity | On/off setting, minimum pressure (0.05), pressure multiplier | Same in Settings ▸ Input | ✅ Settings ▸ Drawing: on/off, minimum pressure, multiplier | `DrawingSettings.adjustedPressure`, `SIV.add` |
 | Pressure from trackpad Force Touch | n/a | Force Touch pressure | ✅ (Kakimo extra) 🖐 press harder on a Force Touch trackpad: line thickens | `SIV.pressureChange` |
-| Stroke stabilizer / smoothing | Settings: averaging method (none, arithmetic, velocity Gaussian), preprocessor (deadzone, inertia), buffer size, cusp detection, finalize stroke | Same in Settings | 🟡 fixed Catmull-Rom smoothing + pressure inertia; no settings | `Kit/StrokeRenderer.smoothedSamples` |
+| Stroke stabilizer / smoothing | Settings: averaging method (none, arithmetic, velocity Gaussian), preprocessor (deadzone, inertia), buffer size, cusp detection, finalize stroke | Same in Settings | ✅ none, arithmetic or weighted averaging over 2–20 points, plus a dead zone; cusp detection, inertia and finalize-stroke are not kept (the renderer already smooths with Catmull-Rom) | `DrawingSettings.smoothed`, `keeps`, `SIV.add` |
 | Line styles | Standard, dashed, dash-dot, dotted | Same | ✅ | `Kit/Pen.Dash` |
 | Fill | Toggle + fill opacity (closed area of the stroke) | Same | ✅ fill slider (0 = off) | `Kit/StrokeRenderer.fillArea` |
 | Tap without moving draws a dot | Yes | Same | 🖐 click once with the pen: a dot should appear | `SIV.end` |
-| Ignore short accidental strokes (stroke filter) | Setting: time/length limits, "try to select object first" on tap | Same | ❌ | — |
-| Tool settings remembered per tool | Each tool keeps its own colour/size; saved across launches | Same | 🟡 per tool ✅ while the window is open; reset to defaults in every new window and at launch | `DV.pens` (`@State`) |
-| Pen cursor | Small dot in the pen colour (setting: dot, arrow, none; highlight cursor position) | Same | ❌ no custom cursor | — |
-| Default tool button | Resets to the configured default tool (Settings ▸ Tools) | Same | 🟡 resets to the black standard pen, not configurable | `DV.toolbarControl(.defaultTool)` |
+| Ignore short accidental strokes (stroke filter) | Setting: time/length limits, "try to select object first" on tap | Same | ✅ Settings ▸ Drawing: longest length and time ignored (off by default so a tap still draws a dot); "try to select object first" is not kept | `DrawingSettings.drops`, `SIV.end` |
+| Tool settings remembered per tool | Each tool keeps its own colour/size; saved across launches | Same | ✅ each tool's colour, width, dash and fill saved across windows and launches | `DrawingSettingsStore.styles`, `DV.pens` |
+| Pen cursor | Small dot in the pen colour (setting: dot, arrow, none; highlight cursor position) | Same | ✅ dot in the pen colour sized to the line, system arrow or none (Settings ▸ Drawing); cursor-position highlight is not kept | `SIV.toolCursor` |
+| Default tool button | Resets to the configured default tool (Settings ▸ Tools) | Same | ✅ resets to the default tool chosen in Settings ▸ Drawing, with its default style | `DV.resetToDefaultTool` |
 
 ## 4. Highlighter
 
 | Behaviour | Xournal++ | Mac adaptation | Kakimo status | Where |
 |---|---|---|---|---|
-| Tool, menu, shortcut | Tools ▸ Highlighter, Ctrl+Shift+H | Tools menu + shortcut | 🟡 toolbar/toolbox only | `DV.toolbarControl(.tools)` |
-| Sizes | 1, 2.83, 8.5, 19.84, 30 pt presets | Presets | 🟡 slider, default 10 pt | `Kit/Pen.highlighter` |
-| Look | Translucent, no pressure, overlapping parts of one stroke not darker | Same | 🟡 multiply blend, no pressure ✅; 🖐 draw a self-crossing highlighter stroke: crossing should not get darker | `Kit/StrokeRenderer.draw` |
-| Shapes with the highlighter | Drawing types (ruler, rectangle, recognizer…) apply to the highlighter too | Same | ❌ shape tools always use the pen style | `SIV DrawingTool.styleTool` |
-| Fill | Highlighter fill + fill opacity | Same | ❌ fill shown for the pen only | `StyleControls.isPen` |
+| Tool, menu, shortcut | Tools ▸ Highlighter, Ctrl+Shift+H | Tools menu + shortcut | ✅ Tools ▸ Highlighter ⌃⌘H | `ToolCommands` |
+| Sizes | 1, 2.83, 8.5, 19.84, 30 pt presets | Presets | ✅ five presets (1–30 pt) and a slider | `ToolSizes.highlighter` |
+| Look | Translucent, no pressure, overlapping parts of one stroke not darker | Same | ✅ multiply blend, no pressure; 🖐 draw a self-crossing highlighter stroke: crossing should not get darker | `Kit/StrokeRenderer.draw` |
+| Shapes with the highlighter | Drawing types (ruler, rectangle, recognizer…) apply to the highlighter too | Same | ✅ a Pen / Highlighter choice in the Style popover when a shape tool, the spline or the recognizer is selected | `DV.shapeInk`, `DV.styleKey` |
+| Fill | Highlighter fill + fill opacity | Same | ✅ fill slider for the pen and the highlighter | `StyleControls.hasFill` |
 
 ## 5. Erasers
 
 | Behaviour | Xournal++ | Mac adaptation | Kakimo status | Where |
 |---|---|---|---|---|
-| Eraser tool, shortcut | Tools ▸ Eraser, Ctrl+Shift+E | Tools menu + shortcut | 🟡 toolbar/toolbox only | `DV` |
+| Eraser tool, shortcut | Tools ▸ Eraser, Ctrl+Shift+E | Tools menu + shortcut | ✅ Tools ▸ Eraser ⌃⌘E, Stroke Eraser ⇧⌃⌘E | `ToolCommands` |
 | Standard eraser splits strokes | Yes | Same | ✅ | `Kit/Eraser.swift` (`.partial`) |
 | Delete-stroke eraser | Yes | Same | ✅ "Stroke Eraser" | `Kit/Eraser` (`.stroke`) |
 | Whiteout eraser | Eraser type that paints with the paper colour | Same | ✅ as a "Whiteout" drawing tool (paper colour, or white on PDF) | `Kit/Pen.whiteout`, `PageBackground.whiteoutColor` |
-| Eraser sizes | 1, 2.83, 8.5, 12, 18 pt presets | Presets in Style popover | ❌ fixed radius 6 pt, Style button disabled for erasers | `SIV.eraserRadius` |
-| Eraser cursor | Circle of the eraser size | Same | ❌ | — |
+| Eraser sizes | 1, 2.83, 8.5, 12, 18 pt presets | Presets in Style popover | ✅ five presets (1–18 pt diameter) and a slider in the Style popover and the toolbar, per eraser, saved | `ToolSizes.eraser`, `SIV.eraserDiameter` |
+| Eraser cursor | Circle of the eraser size | Same | ✅ circle of the eraser's size (or arrow/none per Settings) | `SIV.toolCursor` |
 | Acts on active layer only | Yes | Same | ✅ | `SIV.erase(mode:to:)` |
 | Does not erase text, images, LaTeX | Yes (strokes only) | Same | ✅ | `SIV.erase` |
 | One undo step per gesture | Yes | Same | ✅ | `Kit/Page.beginErasure/endErasure` |
@@ -372,7 +372,7 @@ Counts are at the end.
 | Editable keyboard shortcuts | Via GTK accels (limited) | Settings ▸ Shortcuts | 🟡 23 commands editable with conflict detection; no tool shortcuts exist to edit | `Kit/KeyboardShortcuts.swift` |
 | Plugins | Lua: menu entries, toolbar buttons, shortcuts, API to document/tools; Plugin Manager enable/disable | JavaScript plugins menu | 🟡 JS plugins add menu commands; no toolbar buttons, no per-plugin shortcuts, no enable/disable manager | `Kit/Plugins/PluginHost.swift`, `App/PluginCommands.swift` |
 | Languages | Many | English, French | ✅ (scope) | `Localizable.xcstrings` |
-| Settings saved | Yes | UserDefaults | ✅ input, shortcuts, toolbar, display; ❌ tool styles, snapping toggles, layout, zoom not saved | `*Store.swift` |
+| Settings saved | Yes | UserDefaults | ✅ input, drawing, tool styles, shortcuts, toolbar, display; ❌ snapping toggles, layout, zoom not saved | `*Store.swift` |
 
 ## 23. Menus (complete Xournal++ list → Kakimo)
 
@@ -445,9 +445,9 @@ Counts are at the end.
 
 | Status | Count |
 |---|---|
-| ✅ same | 131 |
-| 🟡 partial / different | 83 |
-| ❌ missing | 71 |
+| ✅ same | 149 |
+| 🟡 partial / different | 72 |
+| ❌ missing | 64 |
 | ⏭ out of scope or handed to another task | 7 |
 | 🖐 hand test needed | 3 rows whose status is 🖐 only, plus 11 🖐 checks attached to other rows |
 

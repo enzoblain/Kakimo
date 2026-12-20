@@ -22,9 +22,9 @@ struct DocumentView: View {
   /// Whether the thumbnails sidebar is shown.
   @State private var showsThumbnails = false
   /// The style of each drawing tool, kept apart so switching tools keeps their settings.
-  @State private var pens: [DrawingTool: Pen] = [
-    .pen: .standard, .highlighter: .highlighter, .whiteout: .whiteout,
-  ]
+  @State private var pens = DrawingTool.savedStyles(DrawingSettingsStore.shared.styles)
+  /// Whether the shape tools and the recognizer draw as the pen or as the highlighter.
+  @State private var shapeInk: DrawingTool = .pen
   /// The font, size, alignment and color of text boxes.
   @State private var textStyle = TextBox(x: 0, y: 0)
   /// Changes when editing starts on a box, so the style popover shows that box's values.
@@ -282,6 +282,9 @@ struct DocumentView: View {
         }
       }
       .onAppear { if navigator == nil { navigator = PDFNavigator(document: document) } }
+      .onChange(of: pens) {
+        DrawingSettingsStore.shared.styles = DrawingTool.stylesToSave(pens)
+      }
       .onChange(of: query) {
         hits = navigator?.search(query) ?? []
         selectedHit = nil
@@ -395,15 +398,19 @@ struct DocumentView: View {
         Toggle("Snap to 15° Angles", isOn: $snapsAngles)
       }
     case .style:
+      let page = document.pages[current]
       Button("Style", systemImage: "paintpalette") { showsStyle.toggle() }
-        .disabled(!tool.drawsStrokes && tool != .text)
+        .disabled(!tool.drawsStrokes && tool != .text && tool.eraserMode == nil)
         .help("Color, opacity, width, dashes and fill; font, size and alignment for text")
         .popover(isPresented: $showsStyle) {
           if tool == .text {
             TextStyleControls(style: $textStyle).id(styleVersion)
           } else {
             StyleControls(
-              pen: Binding(get: { activePen }, set: { pens[tool.styleTool] = $0 }), tool: tool)
+              pen: Binding(get: { activePen }, set: { pens[styleKey] = $0 }), tool: styleKey,
+              usesShapeInk: tool.isShapeLike ? $shapeInk : nil,
+              applyDash: { page.setSelectionDash($0) },
+              applyFill: { page.setSelectionFill($0) })
           }
         }
     case .colors:
@@ -411,6 +418,7 @@ struct DocumentView: View {
     case .widths:
       QuickWidths(
         widths: QuickStyle.widths(for: quickStyleTool), selected: quickStyleWidth,
+        titles: ToolSizes.titles,
         choose: applyQuickWidth)
     case .defaultTool:
       Button("Default Tool", systemImage: "arrow.uturn.backward.circle") { resetToDefaultTool() }
@@ -485,14 +493,32 @@ struct DocumentView: View {
 
   /// Selects the default pen with its default style.
   private func resetToDefaultTool() {
-    tool = .pen
-    pens[.pen] = .standard
+    switch DrawingSettingsStore.shared.settings.defaultTool {
+    case .pen:
+      tool = .pen
+      pens[.pen] = .standard
+    case .highlighter:
+      tool = .highlighter
+      pens[.highlighter] = .highlighter
+    case .partialEraser:
+      tool = .partialEraser
+      pens[.partialEraser] = DrawingTool.eraserStyle
+    case .strokeEraser:
+      tool = .strokeEraser
+      pens[.strokeEraser] = DrawingTool.eraserStyle
+    }
+  }
+
+  /// The key under which the selected tool's style is kept: shape tools take the ink chosen
+  /// for them, the other tools their own.
+  private var styleKey: DrawingTool {
+    tool.isShapeLike ? shapeInk : tool.styleTool
   }
 
   /// The tool the toolbar's colors and widths style: the selected one when it has a style,
   /// otherwise the pen.
   private var quickStyleTool: DrawingTool {
-    tool.drawsStrokes ? tool.styleTool : .pen
+    tool.hasSize ? styleKey : .pen
   }
 
   /// The color the toolbar's palette shows as chosen, `nil` when the selected tool has none.
@@ -504,7 +530,7 @@ struct DocumentView: View {
 
   /// The width the toolbar shows as chosen, `nil` when the selected tool has none.
   private var quickStyleWidth: Double? {
-    tool.drawsStrokes ? activePen.width : nil
+    tool.hasSize ? activePen.width : nil
   }
 
   /// Gives the selected tool and the selection a color from the toolbar's palette, keeping
@@ -514,10 +540,10 @@ struct DocumentView: View {
       textStyle.color = [
         color[0], color[1], color[2], textStyle.color.count > 3 ? textStyle.color[3] : 1,
       ]
-    } else if tool.drawsStrokes, tool.styleTool != .whiteout {
+    } else if tool.drawsStrokes, styleKey != .whiteout {
       var pen = activePen
       pen.color = [color[0], color[1], color[2], pen.opacity]
-      pens[tool.styleTool] = pen
+      pens[styleKey] = pen
     }
     let page = document.pages[current]
     if page.hasSelection { page.recolorSelection(color) }
@@ -525,10 +551,10 @@ struct DocumentView: View {
 
   /// Gives the selected tool and the selected strokes a width from the toolbar.
   private func applyQuickWidth(_ width: Double) {
-    if tool.drawsStrokes {
+    if tool.hasSize {
       var pen = activePen
       pen.width = width
-      pens[tool.styleTool] = pen
+      pens[styleKey] = pen
     }
     let page = document.pages[current]
     if !page.selection.isEmpty { page.setSelectionWidth(width) }
@@ -655,7 +681,9 @@ struct DocumentView: View {
       reorder: { page.reorderSelection($0) },
       moveToLayer: { page.moveSelectionToLayer(up: $0) },
       recolor: { page.recolorSelection($0) },
-      setWidth: { page.setSelectionWidth($0) })
+      setWidth: { page.setSelectionWidth($0) },
+      setDash: { page.setSelectionDash($0) },
+      setFill: { page.setSelectionFill($0) })
   }
 
   /// The File menu's export and print commands.
@@ -728,6 +756,13 @@ struct DocumentView: View {
       strokesBelow: page.visibleStrokesBelow, strokesAbove: page.visibleStrokesAbove,
       layers: page.layers, selection: page.selection, selectedObjects: page.selectedObjects,
       tool: tool, pen: activePen, penToolStyle: pens[.pen] ?? .standard,
+      eraserDiameter: (tool.eraserMode == nil ? pens[.partialEraser] : activePen)?.width
+        ?? ToolSizes.defaultEraser,
+      onPaletteColor: { index in
+        if ColorPalette.swatches.indices.contains(index) {
+          applyQuickColor(ColorPalette.swatches[index].color)
+        }
+      },
       snapsToGrid: snapsToGrid, snapsAngles: snapsAngles,
       // Any press makes this the current page, whatever the tool, so the page and layer
       // commands act on the page last worked on.
@@ -911,7 +946,7 @@ struct DocumentView: View {
   }
 
   /// The style of the selected tool's strokes.
-  private var activePen: Pen { pens[tool.styleTool] ?? .standard }
+  private var activePen: Pen { pens[styleKey] ?? .standard }
 
   private func recordSample(_ sample: InputSample) {
     // Only the debug overlay reads samples: release builds skip the per-event view update.
@@ -957,6 +992,10 @@ struct PageView: View {
   var pen: Pen = .standard
   /// The pen tool's style, for a button assigned to the pen while another tool is selected.
   var penToolStyle: Pen = .standard
+  /// The diameter of the selected eraser's tip, in points.
+  var eraserDiameter = ToolSizes.defaultEraser
+  /// Called with the index of a palette color when its number key is pressed.
+  var onPaletteColor: (Int) -> Void = { _ in }
   /// Whether shape endpoints snap to the grid.
   var snapsToGrid = false
   /// Whether shape directions and the set square snap to 15° steps.
@@ -1050,7 +1089,8 @@ struct PageView: View {
           strokes: strokes,
           strokesBelow: strokesBelow, strokesAbove: strokesAbove,
           layers: layers, selection: selection, selectedObjects: selectedObjects,
-          tool: tool, pen: pen, penToolStyle: penToolStyle, snapsToGrid: snapsToGrid,
+          tool: tool, pen: pen, penToolStyle: penToolStyle, eraserDiameter: eraserDiameter,
+          onPaletteColor: onPaletteColor, snapsToGrid: snapsToGrid,
           snapsAngles: snapsAngles, onPress: onPress, isCurrentPage: isCurrentPage,
           highlights: highlights, textBoxes: textBoxes, textStyle: textStyle,
           onTextCommit: onTextCommit, onTextPreview: onTextPreview,

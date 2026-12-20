@@ -9,6 +9,9 @@ struct SettingsView: View {
       InputSettingsView()
         .frame(width: 460, height: 520)
         .tabItem { Label("Input", systemImage: "pencil.tip") }
+      DrawingSettingsView()
+        .frame(width: 460, height: 520)
+        .tabItem { Label("Drawing", systemImage: "pencil.and.scribble") }
       ShortcutSettingsView()
         .frame(width: 460, height: 520)
         .tabItem { Label("Shortcuts", systemImage: "command") }
@@ -60,6 +63,71 @@ struct InputSettingsView: View {
         Text(assignment == .selected ? selectedTitle : assignment.title).tag(assignment)
       }
     }
+  }
+}
+
+/// The Drawing pane: pressure, stabilizer, accidental strokes, cursor and default tool.
+struct DrawingSettingsView: View {
+  @Bindable private var store = DrawingSettingsStore.shared
+
+  var body: some View {
+    Form {
+      Section("Pressure") {
+        Toggle("Line width follows pressure", isOn: $store.settings.pressureSensitivity)
+        LabeledContent("Minimum Pressure") {
+          Slider(value: $store.settings.minimumPressure, in: 0...0.5)
+            .frame(width: 160)
+        }
+        LabeledContent("Pressure Multiplier") {
+          Slider(value: $store.settings.pressureMultiplier, in: 0.25...3)
+            .frame(width: 160)
+        }
+      }
+      Section("Stabilizer") {
+        Picker("Averaging", selection: $store.settings.smoothing) {
+          Text("None").tag(DrawingSettings.Smoothing.none)
+          Text("Arithmetic").tag(DrawingSettings.Smoothing.average)
+          Text("Weighted toward the newest points").tag(DrawingSettings.Smoothing.gaussian)
+        }
+        Stepper(
+          "Points averaged: \(store.settings.smoothingBuffer)",
+          value: $store.settings.smoothingBuffer, in: 2...20
+        )
+        .disabled(store.settings.smoothing == .none)
+        LabeledContent("Dead Zone") {
+          Slider(value: $store.settings.deadzone, in: 0...6)
+            .frame(width: 160)
+        }
+        .help("Ignores points closer than this to the last one, which removes hand tremor")
+      }
+      Section("Accidental Strokes") {
+        Toggle("Ignore short, quick strokes", isOn: $store.settings.filtersShortStrokes)
+        LabeledContent("Longest Ignored Stroke") {
+          Slider(value: $store.settings.filterLength, in: 0...12)
+            .frame(width: 160)
+        }
+        .disabled(!store.settings.filtersShortStrokes)
+        LabeledContent("Longest Ignored Time") {
+          Slider(value: $store.settings.filterDuration, in: 0...0.5)
+            .frame(width: 160)
+        }
+        .disabled(!store.settings.filtersShortStrokes)
+      }
+      Section("Tools") {
+        Picker("Pointer", selection: $store.settings.cursor) {
+          Text("Dot or Circle").tag(DrawingSettings.CursorStyle.dot)
+          Text("Arrow").tag(DrawingSettings.CursorStyle.arrow)
+          Text("Hidden").tag(DrawingSettings.CursorStyle.hidden)
+        }
+        Picker("Default Tool", selection: $store.settings.defaultTool) {
+          Text("Pen").tag(DrawingSettings.DefaultTool.pen)
+          Text("Highlighter").tag(DrawingSettings.DefaultTool.highlighter)
+          Text("Eraser").tag(DrawingSettings.DefaultTool.partialEraser)
+          Text("Stroke Eraser").tag(DrawingSettings.DefaultTool.strokeEraser)
+        }
+      }
+    }
+    .formStyle(.grouped)
   }
 }
 

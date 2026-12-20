@@ -99,6 +99,41 @@ extension DrawingTool {
   }
 }
 
+extension DrawingTool {
+  /// Whether the tool draws a shape, whose ink (pen or highlighter) is chosen apart.
+  var isShapeLike: Bool { styleTool == .pen && self != .pen }
+
+  /// Whether the tool has a size: the drawing tools' width and the erasers' diameter.
+  var hasSize: Bool { drawsStrokes || eraserMode != nil }
+
+  /// The style of an eraser: only its width, the tip's diameter, is used.
+  static let eraserStyle = Pen(width: ToolSizes.defaultEraser)
+
+  /// The tools that keep a style, by the name it is saved under.
+  private static let savedNames: [(name: String, tool: DrawingTool)] = [
+    ("pen", .pen), ("highlighter", .highlighter), ("whiteout", .whiteout),
+    ("partialEraser", .partialEraser), ("strokeEraser", .strokeEraser),
+  ]
+
+  /// The styles tools start with: the saved ones, the defaults for the others.
+  static func savedStyles(_ saved: [String: Pen]) -> [DrawingTool: Pen] {
+    var styles: [DrawingTool: Pen] = [
+      .pen: .standard, .highlighter: .highlighter, .whiteout: .whiteout,
+      .partialEraser: eraserStyle, .strokeEraser: eraserStyle,
+    ]
+    for (name, tool) in savedNames {
+      if let pen = saved[name] { styles[tool] = pen }
+    }
+    return styles
+  }
+
+  /// The styles to save, by name.
+  static func stylesToSave(_ styles: [DrawingTool: Pen]) -> [String: Pen] {
+    Dictionary(
+      uniqueKeysWithValues: savedNames.compactMap { name, tool in styles[tool].map { (name, $0) } })
+  }
+}
+
 /// One input sample as it reaches the drawing view, for the debug overlay.
 struct InputSample: Equatable {
   /// The device that produced the sample.
@@ -139,6 +174,10 @@ struct StrokeInput: NSViewRepresentable {
   var pen: Pen = .standard
   /// The pen tool's style, for a button assigned to the pen while another tool is selected.
   var penToolStyle: Pen = .standard
+  /// The diameter of the selected eraser's tip, in points.
+  var eraserDiameter = ToolSizes.defaultEraser
+  /// Called with the index of a palette color when its number key is pressed.
+  var onPaletteColor: (Int) -> Void = { _ in }
   /// Whether shape endpoints snap to the grid, which is then drawn.
   var snapsToGrid = false
   /// Whether shape directions snap to multiples of 15° and the set square turns in 15° steps.
@@ -250,6 +289,8 @@ struct StrokeInput: NSViewRepresentable {
     view.tool = tool
     view.pen = pen
     view.penToolStyle = penToolStyle
+    view.eraserDiameter = eraserDiameter
+    view.onPaletteColor = onPaletteColor
     view.snapsToGrid = snapsToGrid
     view.snapsAngles = snapsAngles
     view.onPress = onPress
@@ -564,10 +605,18 @@ final class StrokeInputView: NSView, NSUserInterfaceValidations {
     }
   }
   /// The style given to each new stroke.
-  var pen: Pen = .standard
+  var pen: Pen = .standard {
+    didSet { if pen != oldValue { window?.invalidateCursorRects(for: self) } }
+  }
   /// The pen tool's style, for strokes drawn by a button assigned to the pen while another
   /// tool is selected.
   var penToolStyle: Pen = .standard
+  /// The diameter of the selected eraser's tip, in points.
+  var eraserDiameter = ToolSizes.defaultEraser {
+    didSet { if eraserDiameter != oldValue { window?.invalidateCursorRects(for: self) } }
+  }
+  /// Called with the index of a palette color when its number key is pressed.
+  var onPaletteColor: (Int) -> Void = { _ in }
   /// Whether shape endpoints snap to the grid.
   var snapsToGrid = false {
     didSet { if snapsToGrid != oldValue { needsDisplay = true } }
@@ -604,8 +653,10 @@ final class StrokeInputView: NSView, NSUserInterfaceValidations {
   /// Redraws the fading trail until it is gone.
   private var laserTimer: Timer?
 
-  /// The eraser tip radius, in points; the size setting arrives with the toolbar.
-  private let eraserRadius = 6.0
+  /// The eraser tip radius, in points.
+  private var eraserRadius: Double { eraserDiameter / 2 }
+  /// The stroke's points as the device reported them, which smoothing averages from.
+  private var rawPoints: [StrokePoint] = []
   /// The button that started the gesture in progress, `nil` between gestures.
   private var activeButton: Int?
   /// Whether the gesture in progress is dropped: a resting palm or an unassigned button.
@@ -911,6 +962,7 @@ final class StrokeInputView: NSView, NSUserInterfaceValidations {
     stroke = Stroke(pen: gestureTool == tool ? pen : penToolStyle)
     strokeStart = event.timestamp
     trackpadPressure = nil
+    rawPoints = []
     add(event)
   }
 
@@ -1085,6 +1137,7 @@ final class StrokeInputView: NSView, NSUserInterfaceValidations {
 
   override func resetCursorRects() {
     if tool == .hand { addCursorRect(visibleRect, cursor: .openHand) }
+    if let cursor = toolCursor { addCursorRect(visibleRect, cursor: cursor) }
     guard tool.selects, let box = selectionBounds else { return }
     // Inside the box the selection moves; each handle shows what dragging it does.
     addCursorRect(
@@ -1097,6 +1150,56 @@ final class StrokeInputView: NSView, NSUserInterfaceValidations {
         NSRect(x: point.x - reach, y: point.y - reach, width: reach * 2, height: reach * 2),
         cursor: Self.cursor(for: handle))
     }
+  }
+
+  /// The cursor of the selected drawing tool, `nil` to keep the system arrow: a dot in the pen's
+  /// color, or a circle the size of the eraser's tip, as the drawing settings choose.
+  private var toolCursor: NSCursor? {
+    let style = DrawingSettingsStore.shared.settings.cursor
+    guard style != .arrow, tool.drawsStrokes || tool.eraserMode != nil else { return nil }
+    if style == .hidden { return Self.hiddenCursor }
+    let zoom = viewZoom
+    if tool.eraserMode != nil {
+      return Self.cursor(ringDiameter: max(eraserDiameter * zoom, 6))
+    }
+    let color = NSColor(
+      srgbRed: pen.color[0], green: pen.color[1], blue: pen.color[2], alpha: max(pen.color[3], 0.6))
+    return Self.cursor(dotDiameter: min(max(pen.width * zoom, 5), 32), color: color)
+  }
+
+  private static let hiddenCursor = NSCursor(
+    image: NSImage(size: NSSize(width: 1, height: 1)), hotSpot: .zero)
+
+  /// A filled dot with a thin white edge, so it shows on dark ink and on paper.
+  private static func cursor(dotDiameter: Double, color: NSColor) -> NSCursor {
+    let size = dotDiameter + 4
+    let image = NSImage(size: NSSize(width: size, height: size), flipped: false) { rect in
+      let dot = rect.insetBy(dx: 2, dy: 2)
+      NSColor.white.withAlphaComponent(0.9).setStroke()
+      color.setFill()
+      let path = NSBezierPath(ovalIn: dot)
+      path.lineWidth = 1.5
+      path.fill()
+      path.stroke()
+      return true
+    }
+    return NSCursor(image: image, hotSpot: NSPoint(x: size / 2, y: size / 2))
+  }
+
+  /// A hollow circle drawn dark inside white, so it shows on any page.
+  private static func cursor(ringDiameter: Double) -> NSCursor {
+    let size = min(ringDiameter, 128) + 4
+    let image = NSImage(size: NSSize(width: size, height: size), flipped: false) { rect in
+      let ring = rect.insetBy(dx: 2, dy: 2)
+      for (color, width) in [(NSColor.white, 3.0), (NSColor.black, 1.2)] {
+        color.setStroke()
+        let path = NSBezierPath(ovalIn: ring)
+        path.lineWidth = width
+        path.stroke()
+      }
+      return true
+    }
+    return NSCursor(image: image, hotSpot: NSPoint(x: size / 2, y: size / 2))
   }
 
   /// The cursor over a selection handle.
@@ -1152,7 +1255,12 @@ final class StrokeInputView: NSView, NSUserInterfaceValidations {
     let arrows: [UInt16: (x: Double, y: Double)] = [
       123: (-1, 0), 124: (1, 0), 125: (0, 1), 126: (0, -1),
     ]
-    if plain, deleteKeys.contains(event.keyCode), hasSelection {
+    let digits = Array("1234567890")
+    if plain, event.modifierFlags.intersection(.shift).isEmpty, tool.drawsStrokes,
+      let key = event.charactersIgnoringModifiers?.first, let index = digits.firstIndex(of: key)
+    {
+      onPaletteColor(index)
+    } else if plain, deleteKeys.contains(event.keyCode), hasSelection {
       onDelete()
     } else if let direction = arrows[event.keyCode], hasSelection,
       event.modifierFlags.intersection([.command, .control]).isEmpty
@@ -1618,7 +1726,9 @@ final class StrokeInputView: NSView, NSUserInterfaceValidations {
     }
     // The release event is not added: a pen reports zero pressure as it lifts, which would
     // end every stroke on a hairline.
-    if var finished = stroke, !finished.isEmpty {
+    if var finished = stroke, !finished.isEmpty,
+      !DrawingSettingsStore.shared.settings.drops(finished)
+    {
       if gestureTool == .recognizer, let clean = ShapeRecognizer.recognize(finished) {
         finished = clean.stroke
       }
@@ -1906,14 +2016,20 @@ final class StrokeInputView: NSView, NSUserInterfaceValidations {
       // through pressure events, not on the drag events themselves.
       pressure = trackpadPressure ?? 1
     }
-    let point = StrokePoint(
+    let settings = DrawingSettingsStore.shared.settings
+    var point = StrokePoint(
       x: location.x,
       y: location.y,
-      pressure: pressure,
+      pressure: settings.adjustedPressure(pressure),
       tiltX: isTablet ? event.tilt.x : 0,
       tiltY: isTablet ? event.tilt.y : 0,
       time: event.timestamp - strokeStart
     )
+    // A point inside the dead zone is noise; the first one always starts the stroke.
+    guard settings.keeps(point, after: rawPoints.last) else { return }
+    rawPoints.append(point)
+    if rawPoints.count > 64 { rawPoints.removeFirst(rawPoints.count - 64) }
+    point = settings.smoothed(rawPoints) ?? point
     stroke?.append(point)
     invalidateTail()
     onSample(

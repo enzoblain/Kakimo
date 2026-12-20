@@ -117,7 +117,7 @@ Every task makes Kakimo behave like Xournal++ for its rows of [`docs/parity.md`]
 | # | Task | Depends on | Branch | Files | Done when | Status |
 |---|------|------------|--------|-------|-----------|--------|
 | 9.1 | Selection: picking, editing, keyboard, handles, context menu (hard) | 5.5 | `feat/parity-selection` | selection, input view | Rows of §1–2 in `docs/parity.md` are ✅ | ✅ |
-| 9.2 | Pen, highlighter and erasers: sizes, presets, pressure, smoothing, cursors | 9.1 | `feat/parity-pen` | tools, settings | Rows of §3–5 are ✅, and the §2 row "Change size / line style / fill of selection" (line style and fill, handed over by 9.1) | 🔄 |
+| 9.2 | Pen, highlighter and erasers: sizes, presets, pressure, smoothing, cursors | 9.1 | `feat/parity-pen` | tools, settings | Rows of §3–5 are ✅, and the §2 row "Change size / line style / fill of selection" (line style and fill, handed over by 9.1) | ✅ |
 | 9.3 | Shapes, recognizer, geometry and vertical space (hard) | 9.2 | `feat/parity-shapes` | shapes, geometry | Rows of §6–8 are ✅ | ⬜ |
 | 9.4 | Text, LaTeX, images, links | 9.3 | `feat/parity-objects` | text, LaTeX, images | Rows of §9–12 are ✅, and the §2 rows "Rotation of images/text" and "Change font of selected text" (handed over by 9.1) | ⬜ |
 | 9.5 | Hand, laser, undo, navigation and current page | 9.4 | `feat/parity-navigation` | navigation, document view | Rows of §13, §14 and §19 are ✅ | ⬜ |
@@ -125,7 +125,7 @@ Every task makes Kakimo behave like Xournal++ for its rows of [`docs/parity.md`]
 | 9.7 | PDF tools | 9.6 | `feat/parity-pdf` | PDF | Rows of §17 are ✅ | ⬜ |
 | 9.8 | View: zoom, layouts, presentation, modes | 9.7 | `feat/parity-view` | document view | Rows of §18 are ✅ | ⬜ |
 | 9.9 | Files and export options | 9.8 | `feat/parity-files` | export, document | Rows of §20 are ✅ | ⬜ |
-| 9.10 | Input, customisation and saved settings | 9.9 | `feat/parity-input` | input, settings | Rows of §21–22 are ✅, and the §2 row "Line width on resize" (the Preserve line width setting, handed over by 9.1) | ⬜ |
+| 9.10 | Input, customisation and saved settings | 9.9 | `feat/parity-input` | input, settings | Rows of §21–22 are ✅, the editable colour palette (handed over by 9.2), and the §2 row "Line width on resize" (the Preserve line width setting, handed over by 9.1) | ⬜ |
 | 9.11 | Menus, shortcuts, status bar, sidebar, cursors, accessibility (hard) | 9.10 | `feat/parity-menus` | menus, shortcuts | Rows of §23–26 are ✅ | ⬜ |
 
 ## Later
