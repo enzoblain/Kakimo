@@ -51,6 +51,22 @@ enum DocumentExport {
     var fileExtension: String { self == .png ? "png" : "svg" }
   }
 
+  /// Asks for a PDF, then appends its pages to the end of the document.
+  static func appendPDF(to document: KakimoKit.Document) {
+    let panel = NSOpenPanel()
+    panel.allowedContentTypes = [.pdf]
+    panel.allowsMultipleSelection = false
+    panel.prompt = String(localized: "Append")
+    panel.message = String(localized: "Choose the PDF whose pages go at the end of the document.")
+    guard panel.runModal() == .OK, let url = panel.url else { return }
+    do {
+      try document.appendPDF(try Data(contentsOf: url))
+    } catch {
+      showFailure(
+        String(localized: "Kakimo could not append the PDF: \(error.localizedDescription)"))
+    }
+  }
+
   /// Asks for a folder, then writes one image per page, or one per layer of each page when the
   /// user ticks "Layer by layer".
   static func saveImages(of document: KakimoKit.Document, format: ImageFormat) {

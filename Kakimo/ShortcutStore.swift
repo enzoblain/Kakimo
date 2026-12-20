@@ -124,6 +124,8 @@ extension ShortcutCommand {
     case .duplicate: "Duplicate"
     case .copyText: "Copy Selected Text"
     case .highlightText: "Highlight Selected Text"
+    case .underlineText: "Underline Selected Text"
+    case .strikethroughText: "Strike Through Selected Text"
     case .bringToFront: "Bring to Front"
     case .bringForward: "Bring Forward"
     case .sendBackward: "Send Backward"

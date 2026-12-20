@@ -140,7 +140,9 @@ struct PDFToolsTests {
     let undo = UndoManager()
     undo.groupsByEvent = false
     let page = Page(undoManager: undo)
-    let rects = [CGRect(x: 10, y: 20, width: 100, height: 12), CGRect(x: 10, y: 40, width: 80, height: 12)]
+    let rects = [
+      CGRect(x: 10, y: 20, width: 100, height: 12), CGRect(x: 10, y: 40, width: 80, height: 12),
+    ]
     let highlights = TextMarkup.highlight.strokes(for: rects, pen: .highlighter)
     #expect(highlights.count == 2)
     #expect(highlights.allSatisfy { $0.pen.kind == .highlighter && $0.pen.width == 12 })

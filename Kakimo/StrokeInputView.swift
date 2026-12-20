@@ -2,6 +2,15 @@ import AppKit
 import KakimoKit
 import SwiftUI
 
+/// What a click or drag with the Select Text tool picks.
+enum TextPick {
+  /// A drag from one point to another; with `rectangle`, the text inside the rectangle they
+  /// span (⌥-drag) instead of the text read from one point to the other.
+  case drag(CGPoint, CGPoint, rectangle: Bool)
+  /// The word or the line under a point (double or triple click).
+  case unit(CGPoint, PDFText.Unit)
+}
+
 /// The kind of device a stroke is being drawn with, as far as AppKit can tell.
 enum InputDevice: Equatable {
   /// A mouse or a trackpad: AppKit does not tell them apart in mouse events.
@@ -205,9 +214,9 @@ struct StrokeInput: NSViewRepresentable {
   var onTextEditStart: (TextBox) -> Void = { _ in }
   /// The areas of the selected text, drawn over the paper.
   var textSelection: [CGRect] = []
-  /// Called as a text selection drag moves, with where it began and where it is; `nil` ends a
+  /// Called as a text selection drag moves or a click picks a word or a line; `nil` ends a
   /// selection that a plain click cleared.
-  var onSelectText: ((CGPoint, CGPoint)?) -> Void = { _ in }
+  var onSelectText: (TextPick?) -> Void = { _ in }
   /// The PDF page's links, followed by a click with the hand tool or a ⌘-click.
   var links: [PDFLink] = []
   /// The areas of the search results to highlight, in page coordinates.
@@ -563,10 +572,14 @@ final class StrokeInputView: NSView, NSUserInterfaceValidations {
       if textSelection != oldValue { needsDisplay = true }
     }
   }
-  /// Called as a text selection drag moves; `nil` when a click cleared the selection.
-  var onSelectText: ((CGPoint, CGPoint)?) -> Void = { _ in }
+  /// Called as a text selection drag moves or a click picks a word or a line; `nil` when a
+  /// click cleared the selection.
+  var onSelectText: (TextPick?) -> Void = { _ in }
   /// Where the text selection drag in progress began.
   private var selectionStart: CGPoint?
+  /// Whether the press that began the selection was a double or triple click, which picks a
+  /// word or a line and leaves nothing to drag.
+  private var selectionIsClick = false
   /// The PDF page drawn as the paper in place of the pattern.
   var pdfPage: CGPDFPage? {
     didSet {
@@ -827,7 +840,9 @@ final class StrokeInputView: NSView, NSUserInterfaceValidations {
   }
 
   /// Whether a stroke or an object is selected.
-  var hasSelection: Bool { !selection.isEmpty || !selectedObjects.isEmpty }
+  var hasSelection: Bool {
+    !selection.isEmpty || !selectedObjects.isEmpty || !textSelection.isEmpty
+  }
 
   /// Whether the page shows anything Select All would pick.
   private var hasContent: Bool {
@@ -937,6 +952,10 @@ final class StrokeInputView: NSView, NSUserInterfaceValidations {
     if gestureTool == .selectText {
       selectionStart = location
       onSelectText(nil)
+      selectionIsClick = event.clickCount >= 2
+      if selectionIsClick {
+        onSelectText(.unit(location, event.clickCount >= 3 ? .line : .word))
+      }
       return
     }
     // The mode is fixed for the whole gesture, so lifting the pen mid-way cannot switch it.
@@ -1796,7 +1815,12 @@ final class StrokeInputView: NSView, NSUserInterfaceValidations {
       return
     }
     if let start = selectionStart {
-      onSelectText((start, convert(event.locationInWindow, from: nil)))
+      if !selectionIsClick {
+        onSelectText(
+          .drag(
+            start, convert(event.locationInWindow, from: nil),
+            rectangle: event.modifierFlags.contains(.option)))
+      }
       return
     }
     if let mode = erasing {
