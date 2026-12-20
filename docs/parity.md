@@ -311,10 +311,10 @@ Counts are at the end.
 | Full screen | F11 | ⌃⌘F, green button | ✅ (system) | system |
 | Show/hide toolbar / sidebar / menubar | F9 / F12 / F10 | View ▸ Hide Toolbar, sidebar toggles | ✅ toolbar (system), thumbnails toggle ⌥⌘2, outline toggle; menubar n/a | `KakimoApp`, `DV` |
 | Dark mode of the app | Theme variant setting | System appearance | ✅ | system |
-| Night mode / recolour pages | "Recolor drawing area" with dark/light colours | Toggle | 🟡 colour inversion (⌥⌘N), sidebar previews inverted too; no custom colours | `DV` NightMode |
+| Night mode / recolour pages | "Recolor drawing area" with dark/light colours | Toggle | ✅ colour inversion (⌥⌘N), sidebar previews inverted too. ⏭ custom dark/light colours: a setting, handed to 9.10 | `DV` NightMode |
 | Real-scale calibration | DPI calibration with ruler (Settings) | Settings ▸ Display | ✅ + ruler at Actual Size | `App/DisplaySettings.swift` |
 | Current-page border colour, background between pages, page shadow | Settings | — | ✅ shadow; colours not configurable (fine) | `DV.PageView` |
-| Scroll beyond page edges | "Unlimited scrolling" / extra space settings | — | ❌ | — |
+| Scroll beyond page edges | "Unlimited scrolling" / extra space settings | — | ⏭ a setting, handed to 9.10 | — |
 
 ## 19. Navigation
 
@@ -446,9 +446,9 @@ Counts are at the end.
 | Status | Count |
 |---|---|
 | ✅ same | 229 |
-| 🟡 partial / different | 30 |
-| ❌ missing | 18 |
-| ⏭ out of scope or handed to another task | 16 |
+| 🟡 partial / different | 29 |
+| ❌ missing | 17 |
+| ⏭ out of scope or handed to another task | 18 |
 | 🖐 hand test needed | 2 rows whose status is 🖐 only, plus the 🖐 checks attached to other rows |
 
 ## The 15 most important gaps (priority order)
