@@ -282,9 +282,6 @@ struct DocumentView: View {
         }
       }
       .onAppear { if navigator == nil { navigator = PDFNavigator(document: document) } }
-      .onChange(of: pens) {
-        DrawingSettingsStore.shared.styles = DrawingTool.stylesToSave(pens)
-      }
       .onChange(of: query) {
         hits = navigator?.search(query) ?? []
         selectedHit = nil
@@ -339,7 +336,14 @@ struct DocumentView: View {
       }
       .onAppear { document.undoManager = undoManager }
       .onChange(of: undoManager) { document.undoManager = undoManager }
-      .background(Color(nsColor: .underPageBackgroundColor))
+      // Saving the tool styles rides on the background: one more modifier on the window's
+      // chain makes it too long for the compiler to type-check.
+      .background {
+        Color(nsColor: .underPageBackgroundColor)
+          .onChange(of: pens) {
+            DrawingSettingsStore.shared.styles = DrawingTool.stylesToSave(pens)
+          }
+      }
       #if DEBUG
         .overlay(alignment: .topTrailing) {
           if showsInputOverlay {
