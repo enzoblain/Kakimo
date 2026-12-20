@@ -117,6 +117,27 @@ struct SelectionTransformTests {
     #expect(!page.reorderSelection(.backward))
   }
 
+  @Test func moveSelectionToTheLayerAboveOrBelow() {
+    let (page, manager) = makePage()
+    let original = page.strokes
+    let bottom = page.layers[0].id
+    var top = bottom
+    undoable(manager) { top = page.addLayer().id }
+    page.select([StrokeReference(layerID: bottom, index: 0)])
+    undoable(manager) { page.moveSelectionToLayer(up: true) }
+    #expect(page.layers[0].strokes == [original[1], original[2]])
+    #expect(page.layers[1].strokes == [original[0]])
+    #expect(page.selection == [StrokeReference(layerID: top, index: 0)])
+    #expect(!page.moveSelectionToLayer(up: true))
+    undoable(manager) { page.moveSelectionToLayer(up: false) }
+    #expect(page.layers[0].strokes == [original[1], original[2], original[0]])
+    #expect(page.layers[1].strokes.isEmpty)
+    #expect(page.selection == [StrokeReference(layerID: bottom, index: 2)])
+    manager.undo()
+    manager.undo()
+    #expect(page.layers[0].strokes == original)
+  }
+
   @Test func recolorKeepsOpacityAndUndoes() {
     let (page, manager) = makePage()
     var tinted = stroke(0, 60)
