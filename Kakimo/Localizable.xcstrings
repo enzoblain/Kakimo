@@ -2274,6 +2274,16 @@
         }
       }
     },
+    "Selected Eraser": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gomme sélectionnée"
+          }
+        }
+      }
+    },
     "Selected Tool": {
       "localizations": {
         "fr": {

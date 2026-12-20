@@ -35,7 +35,8 @@ struct InputSettingsView: View {
       Section("Stylus") {
         picker("Button 1", for: .stylusButton1)
         picker("Button 2", for: .stylusButton2)
-        picker("Eraser End", for: .eraserTip)
+        // The eraser end never draws: "selected" means the eraser chosen in the toolbar.
+        picker("Eraser End", for: .eraserTip, selectedTitle: "Selected Eraser")
       }
       Section("Mouse") {
         picker("Right Button", for: .mouseRight)
@@ -45,7 +46,10 @@ struct InputSettingsView: View {
     .formStyle(.grouped)
   }
 
-  private func picker(_ title: LocalizedStringKey, for button: InputButton) -> some View {
+  private func picker(
+    _ title: LocalizedStringKey, for button: InputButton,
+    selectedTitle: LocalizedStringKey = "Selected Tool"
+  ) -> some View {
     Picker(
       title,
       selection: Binding(
@@ -53,7 +57,7 @@ struct InputSettingsView: View {
         set: { store.settings.setAssignment($0, for: button) })
     ) {
       ForEach(ToolAssignment.allCases, id: \.self) { assignment in
-        Text(assignment.title).tag(assignment)
+        Text(assignment == .selected ? selectedTitle : assignment.title).tag(assignment)
       }
     }
   }
