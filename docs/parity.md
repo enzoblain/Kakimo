@@ -5,7 +5,7 @@ Kakimo: `~/Projects/Kakimo` working tree at `61635cf` (read only, another agent 
 
 Scope: only what `Projet.md` puts in "Dans". Out of scope and skipped: audio (Play Object, record), `.xopp/.xoj`, touch drawing, music staves, image editing.
 
-Status legend: ✅ same behaviour · 🟡 partial or different (how) · ❌ missing · 🖐 needs a hand test (what to do, what to expect).
+Status legend: ✅ same behaviour · 🟡 partial or different (how) · ❌ missing · 🖐 needs a hand test (what to do, what to expect) · ⏭ out of scope or handed to another task (why, in the row).
 Paths: `App/` = `Kakimo/`, `Kit/` = `KakimoKit/Sources/KakimoKit/`. `SIV` = `Kakimo/StrokeInputView.swift`, `DV` = `Kakimo/DocumentView.swift`.
 
 Counts are at the end.
@@ -16,55 +16,55 @@ Counts are at the end.
 
 | Behaviour | Xournal++ | Mac adaptation | Kakimo status | Where |
 |---|---|---|---|---|
-| Selection tools available | Select Rectangle (Ctrl+Shift+R), Select Region/lasso (Ctrl+Shift+G), Select Multi-Layer Rectangle, Select Multi-Layer Region, Select Object (Ctrl+Shift+O) | Same tools in a Tools menu and toolbar | 🟡 Select Object, Rectangle, Lasso in the toolbar "Selection" menu only; no menu items, no shortcuts; no separate single/multi-layer variants (all of Kakimo's are multi-layer) | `DV.toolbarControl(.selection)`, `SIV DrawingTool.selectObject/selectRectangle/selectLasso` |
-| Tap an object to select it | Select Object: nearest element within 5 pt of the click (`ACTION_RADIUS = 5`, distance to centerline minus half width; 0 inside an image/text/LaTeX box) | Same | 🟡 Strokes only, 4 pt beyond half the pen width, topmost hit wins (Xournal++ picks the *nearest*). Text boxes and formulas cannot be selected at all; images only through a separate image selection | `SIV.finishSelection`, `Kit/HitTesting.stroke(atX:y:tolerance:in:)` |
+| Selection tools available | Select Rectangle (Ctrl+Shift+R), Select Region/lasso (Ctrl+Shift+G), Select Multi-Layer Rectangle, Select Multi-Layer Region, Select Object (Ctrl+Shift+O) | Same tools in a Tools menu and toolbar; one set of tools, all multi-layer (the scope note asks for selection across layers) | ✅ Select Object ⌃⌘O, Rectangle ⌃⌘R, Lasso ⌃⌘G in the Tools menu and the toolbar's Selection menu | `ToolCatalog`, `Kit/KeyboardShortcuts` |
+| Tap an object to select it | Select Object: nearest element within 5 pt of the click (`ACTION_RADIUS = 5`, distance to centerline minus half width; 0 inside an image/text/LaTeX box) | The **topmost** element within a few screen points wins, as in Keynote and Notes (owner's choice in #66) | ✅ strokes, text boxes, pictures and formulas, reach constant on screen | `Kit/HitTesting.hit`, `SIV.finishSelection` |
 | Tap with the rectangle or lasso tool | A drag shorter than 10 px counts as a tap and selects the object under it | Same | ✅ (3 pt slop) | `SIV.finishSelection` (`isTap`) |
-| Click inside an unfilled shape (rectangle/ellipse outline) | Not selected: only the outline within 5 pt counts | Mac users expect a click inside a *filled* shape to pick it | ✅ same as Xournal++ (centerline only); 🟡 fill area never hit even when the shape is filled | `Kit/HitTesting.distance(from:to:)` |
-| Rectangle selection rule | Element selected only if **all its points** are inside the rectangle (images/text: 4 corners inside); a rectangle touching the page edge extends to infinity | Same | 🟡 Kakimo selects every stroke that merely **touches** the rectangle; no page-edge extension | `Kit/HitTesting.strokes(in:of:)` |
-| Lasso selection rule | All points inside the outline; outline touching the page edge extends past it | Same | 🟡 all points inside ✅; no page-edge extension | `Kit/HitTesting.strokes(inLasso:of:)` |
-| Element types a selection can hold | Strokes, text, images, LaTeX, links, all together | Same | ❌ strokes only; images have their own one-at-a-time selection; text and LaTeX never | `Kit/Page.selection: Set<StrokeReference>`, `SIV.beginImageDrag` |
-| Layers searched (standard tools) | Active layer only | Same | 🟡 every visible layer at once (scope note says "sélection sur plusieurs calques", so acceptable, but the single-layer variant is missing) | `Kit/HitTesting.select(from:)` |
-| Multi-layer tools | Search from the top layer down, keep the **first layer** that has hits and make it the active layer | Same | 🟡 picks across several layers simultaneously, active layer unchanged | `Kit/HitTesting` |
+| Click inside an unfilled shape (rectangle/ellipse outline) | Not selected: only the outline within 5 pt counts | Mac users expect a click inside a shape to pick it | ✅ inside of closed and filled shapes picks them; ink inside an empty shape is picked first | `Kit/HitTesting.isClosed`, `hit` |
+| Rectangle selection rule | Element selected only if **all its points** are inside the rectangle (images/text: 4 corners inside); a rectangle touching the page edge extends to infinity | Selects what the rectangle **touches**, as Finder and Keynote do (owner's choice in #66); page-edge extension kept | ✅ | `Kit/HitTesting.strokes(in:of:)`, `SIV.finishSelection` (`beyondPage`) |
+| Lasso selection rule | All points inside the outline; outline touching the page edge extends past it | Same | ✅ | `Kit/HitTesting.strokes(inLasso:of:)`, `SIV.finishSelection` |
+| Element types a selection can hold | Strokes, text, images, LaTeX, links, all together | Same | ✅ strokes, text boxes, pictures and formulas together (links live on text boxes and pictures) | `Kit/Page.selection`, `Page.selectedObjects` |
+| Layers searched (standard tools) | Active layer only | Every visible layer (scope note: "sélection sur plusieurs calques") | ✅ | `Kit/HitTesting.select(from:)` |
+| Multi-layer tools | Search from the top layer down, keep the **first layer** that has hits and make it the active layer | Kakimo's tools pick on every visible layer at once and leave the active layer alone, so ink on several layers moves together | ✅ | `Kit/HitTesting` |
 | Hidden layers | Never selected | Same | ✅ | `Kit/Page.select(_:extending:)` |
-| Shift-click / Shift-drag adds to selection | Shift adds to the current selection (same page only) | Shift adds, ⌘ toggles (Finder/Keynote) | 🟡 Shift adds ✅; no ⌘-click to toggle one object out; Shift on a selected stroke never removes it | `SIV.begin` → `onSelect(_, extending:)`, `Kit/Page.select` |
+| Shift-click / Shift-drag adds to selection | Shift adds to the current selection (same page only) | Shift adds, ⌘ toggles (Finder/Keynote) | ✅ Shift adds; ⌘-click adds or removes one element (a ⌘-click on a link still opens it) | `SIV.toggleSelection`, `Kit/Page.select` |
 | Empty click clears selection | Yes | Same | ✅ | `SIV.finishSelection` (empty `picked`) |
-| Escape clears selection | Yes (`XournalView::onKeyPressEvent`) | Same | ❌ no key handling for Escape on the canvas | `SIV.keyDown` |
-| Only one selection in the document | One `EditSelection` for the whole document | Same | 🟡 each `Page` keeps its own selection; two pages can show handles at once 🖐 (select on page 1, then on page 2: page 1 should deselect) | `Kit/Page.selection` |
-| Switching to a drawing tool | Selection is finalized/cleared | Same | 🟡 selection stays drawn until the page changes (any stroke drawn clears it because `layers` changes) 🖐 select, pick Pen: handles should disappear | `SIV.tool didSet`, `Kit/Page.layers didSet` |
-| Select All | Ctrl+A selects every element of the active layer of the current page | ⌘A in Edit menu | ❌ `selectAll(_:)` not implemented, menu item disabled | `SIV` (no `selectAll`) |
+| Escape clears selection | Yes (`XournalView::onKeyPressEvent`) | Same | ✅ | `SIV.cancelOperation` |
+| Only one selection in the document | One `EditSelection` for the whole document | Same | ✅ selecting on a page clears every other page's selection | `DV.clearSelections(except:)` |
+| Switching to a drawing tool | Selection is finalized/cleared | Same | ✅ | `DV` tool change |
+| Select All | Ctrl+A selects every element of the active layer of the current page | ⌘A in Edit menu and context menu; every visible layer, as the selection tools | ✅ | `SIV.selectAll`, `Kit/Page.selectAll` |
 | Selection colour | Settings colour, dashed box | System accent colour | ✅ accent colour, dashed box, translucent halo on strokes | `SIV.drawSelection` |
 
 ## 2. Selection (editing)
 
 | Behaviour | Xournal++ | Mac adaptation | Kakimo status | Where |
 |---|---|---|---|---|
-| Move by dragging **anywhere inside the bounding box** | Yes (`CURSOR_SELECTION_MOVE` inside the box) | Same | ❌ a drag only moves if it starts **on a selected stroke** (within 4 pt); a drag inside the box on blank paper starts a new selection and loses the current one — matches the owner's "can't click a shape" report | `SIV.grip(at:extending:)` |
-| Move snaps to the grid | Nearest box corner snaps to grid when grid snapping is on; Alt inverts | Option inverts | ❌ no snapping on move | `SIV.pendingEdit`, `SelectionGeometry.edit` |
-| Drag selection onto another page | Selection follows the pointer and is moved to that page | Same | ❌ stays on its page (clipped) | `SIV` |
-| Edge panning while dragging | Scrolls when the pointer nears the window edge (speed setting) | Same (autoscroll) | ❌ | — |
+| Move by dragging **anywhere inside the bounding box** | Yes (`CURSOR_SELECTION_MOVE` inside the box) | Same, open-hand cursor inside the box | ✅ | `SIV.grip(at:extending:)`, `SIV.resetCursorRects` |
+| Move snaps to the grid | Nearest box corner snaps to grid when grid snapping is on; Alt inverts | The box's top-left corner snaps; Option inverts | ✅ | `SelectionGeometry.move(dx:dy:gridSpacing:)`, `SIV.pendingEdit` |
+| Drag selection onto another page | Selection follows the pointer and is moved to that page | Out of scope for M9: each page is its own view, so a drag cannot leave it; Cut and Paste (or the context menu) move a selection to another page | ⏭ out of scope (reason in the adaptation column) | — |
+| Edge panning while dragging | Scrolls when the pointer nears the window edge (speed setting) | Goes with dragging onto another page | ⏭ out of scope (same reason) | — |
 | Live preview while dragging | Selection redrawn at its new place | Same | ✅ semi-transparent preview with box | `SIV.drawPreview` |
-| 8 resize handles | 4 corners + 4 sides | Same, with resize cursors | ✅ handles drawn; ❌ no cursor change over them | `SelectionGeometry.handle(at:)`, `SIV.drawHandles` |
-| Corner resize keeps aspect ratio | Corners scale uniformly (single factor `f`); sides stretch one axis | Shift to unlock/lock (Mac apps lock with Shift) | ❌ corners scale freely on both axes; Shift does nothing for resize | `App/SelectionGeometry.edit(dragging:)` |
-| Mirroring by dragging past the opposite edge | Allowed (negative scale) | Same | ❌ scale clamped at 0.05 | `SelectionGeometry.minimumScale` |
-| Resize snaps to the grid | Moving edge snaps | Same | ❌ | — |
-| Line width on resize | Scaled with the selection unless "Preserve line width" setting | Same + setting | 🟡 width never scales (always "preserve"), no setting | `Kit/StrokeTransform.transformed(by:)` |
-| Rotation handle | Round handle to the **right** of the box; drag rotates around centre; cursor turns | Same | ✅ handle above the box on a stem; 🟡 placement differs | `SelectionGeometry.position(.rotate)` |
-| Rotation snapping | Angle snaps to 15° multiples within tolerance (0.30) when Rotation Snapping is on (Edit menu toggle) | Shift forces 15° steps | 🟡 snaps only while Shift is held; the toolbar "Snap to 15° Angles" toggle is ignored for selections | `SIV.move` (`snaps`), `SelectionGeometry.edit(snapsAngle:)` |
-| Rotation of images/text | Elements rotate with the selection (strokes; images/text via transformation) | Same | ❌ (not selectable) | — |
-| Delete key deletes the selection | Delete key / Edit ▸ Delete / red ✕ button at the box's top-left | ⌫ and ⌦, Edit ▸ Delete | ❌ **Delete only removes a selected picture; selected strokes are never deleted** (no `delete(_:)`, no `Page.deleteSelection`) | `SIV.keyDown`, `Kit/Page+Transform.swift` |
-| Delete button on the selection | ✕ handle left of the box | Not Mac-like; use ⌫ + context menu | ❌ | — |
-| Arrow keys nudge | 3 px; Alt = 1 px; Shift = 10 px; one undo step each; keeps selection in view | Same; Option = small, Shift = large | ❌ | `SIV.keyDown` |
-| Cut | Ctrl+X | ⌘X | ❌ `cut(_:)` not implemented, menu disabled | `SIV` |
-| Copy | Ctrl+C, internal + system clipboard (also as image/text for other apps) | ⌘C | 🟡 strokes only, Kakimo type `app.kakimo.strokes`; no PNG/PDF flavour for other apps; pictures cannot be copied | `SIV.copy`, `App/StrokePasteboard.swift` |
-| Paste | Ctrl+V pastes Xournal++ elements, text (as text box) or image; result is a live selection on the current page | ⌘V | 🟡 strokes (offset 12 pt from the original place) or a picture; plain text is not pasted as a text box; pasted strokes stay selected ✅ | `DV.paste(into:)`, `Kit/Page.paste` |
-| Duplicate | None in menu (copy+paste) | ⌘D Edit ▸ Duplicate | ✅ (Mac addition) | `DV.selectionActions.duplicate`, `Kit/Page.duplicateSelection` |
-| Arrange: Bring to Front / Forward / Backward / Send to Back | Edit ▸ Arrange Selection | Arrange menu, Keynote shortcuts | ✅ | `App/ArrangeCommands.swift`, `Kit/Page.reorderSelection` |
-| Move selection to layer above/below | Edit ▸ Move Selection Layer Up/Down | Arrange menu | ❌ | — |
-| Change colour of selection | Picking a colour in the toolbar recolours the selection | Same (style popover acts on selection) | 🟡 Arrange ▸ Color with 11 fixed swatches; the Style popover/palette does not touch the selection | `ArrangeCommands`, `Kit/Page.recolorSelection` |
-| Change size / line style / fill of selection | Toolbar size, line style and fill apply to the selection | Same | 🟡 Arrange ▸ Stroke Width (6 fixed widths); dash, fill, opacity not applicable | `ArrangeCommands` |
-| Change font of selected text | Font button applies to selected text | Same | ❌ | — |
-| Double-click a selected text / LaTeX / link | Opens it for editing (text tool / LaTeX dialog / link dialog) | Same | ❌ | — |
-| Right-click / context menu | No canvas menu (right button = mapped tool) | Context menu with Cut, Copy, Paste, Duplicate, Delete, Arrange, Color | ❌ right button is a mappable tool button (default "Do Nothing") | `SIV.rightMouseDown` |
+| 8 resize handles | 4 corners + 4 sides | Same, with resize cursors | ✅ handles with the system's frame-resize cursors, crosshair on the rotation handle | `SelectionGeometry.handle(at:)`, `SIV.resetCursorRects` |
+| Corner resize keeps aspect ratio | Corners scale uniformly (single factor `f`); sides stretch one axis | Shift frees the corners | ✅ | `SelectionGeometry.edit(keepsAspectRatio:)` |
+| Mirroring by dragging past the opposite edge | Allowed (negative scale) | Not kept: text boxes, pictures and formulas are upright rectangles that cannot be mirrored, so a mixed selection would only flip its ink; the scale stops at 5 % instead | ⏭ out of scope (reason in the adaptation column) | `SelectionGeometry.minimumScale` |
+| Resize snaps to the grid | Moving edge snaps | Same; Option inverts | ✅ | `SelectionGeometry.edit(gridSpacing:)` |
+| Line width on resize | Scaled with the selection unless "Preserve line width" setting | Widths are kept, as with Xournal++'s "Preserve line width"; the setting itself belongs to the saved settings of task 9.10 | ⏭ handed to 9.10 (in its roadmap "done when") | `Kit/StrokeTransform.transformed(by:)` |
+| Rotation handle | Round handle to the **right** of the box; drag rotates around centre; cursor turns | Above the box on a stem, as in Keynote | ✅ | `SelectionGeometry.position(.rotate)` |
+| Rotation snapping | Angle snaps to 15° multiples within tolerance (0.30) when Rotation Snapping is on (Edit menu toggle) | The "Snap to 15° Angles" toggle, or Shift while dragging | ✅ | `SIV.pendingEdit`, `SelectionGeometry.edit(snapsAngle:)` |
+| Rotation of images/text | Elements rotate with the selection (strokes; images/text via transformation) | Text boxes, pictures and formulas turn around the centre with the ink but stay upright: a rotated frame needs a file-format change, part of the objects task 9.4 | ⏭ handed to 9.4 (in its roadmap "done when") | `Kit/Page+Transform.transformSelection` |
+| Delete key deletes the selection | Delete key / Edit ▸ Delete / red ✕ button at the box's top-left | ⌫ and ⌦, Edit ▸ Delete, context menu | ✅ | `SIV.keyDown`, `Kit/Page.deleteSelection` |
+| Delete button on the selection | ✕ handle left of the box | Not Mac-like; ⌫ and the context menu's Delete instead | ✅ (adaptation) | `SIV.contextMenu` |
+| Arrow keys nudge | 3 px; Alt = 1 px; Shift = 10 px; one undo step each; keeps selection in view | Same; Option = small, Shift = large | ✅ | `SIV.keyDown`, `SelectionGeometry.nudge` |
+| Cut | Ctrl+X | ⌘X, context menu | ✅ | `SIV.cut`, `Kit/Page.cutSelection` |
+| Copy | Ctrl+C, internal + system clipboard (also as image/text for other apps) | ⌘C, context menu; other apps get the ink as a PNG | ✅ (the PNG holds the ink only, not text boxes or pictures) | `SIV.copy`, `StrokePasteboard.png(of:)` |
+| Paste | Ctrl+V pastes Xournal++ elements, text (as text box) or image; result is a live selection on the current page | ⌘V, context menu | ✅ elements in place (or offset next to the original), a picture or plain text (as a selected text box) in the page's centre | `DV.paste(into:)`, `Kit/Page.paste` |
+| Duplicate | None in menu (copy+paste) | ⌘D Edit ▸ Duplicate, context menu | ✅ (Mac addition) | `DV.selectionActions.duplicate`, `Kit/Page.duplicateSelection` |
+| Arrange: Bring to Front / Forward / Backward / Send to Back | Edit ▸ Arrange Selection | Arrange menu, Keynote shortcuts, context menu | ✅ | `App/ArrangeCommands.swift`, `Kit/Page.reorderSelection` |
+| Move selection to layer above/below | Edit ▸ Move Selection Layer Up/Down | Arrange menu and context menu: Move to Layer Above/Below (nearest visible layer) | ✅ | `ArrangeCommands`, `Kit/Page.moveSelectionToLayer(up:)` |
+| Change colour of selection | Picking a colour in the toolbar recolours the selection | The toolbar's Colors control and Arrange ▸ Color | ✅ | `ArrangeCommands`, `Kit/Page.recolorSelection` |
+| Change size / line style / fill of selection | Toolbar size, line style and fill apply to the selection | Widths: the toolbar's Widths control and Arrange ▸ Stroke Width; line style and fill go with the tool styles of task 9.2 | ⏭ size ✅, line style and fill handed to 9.2 (in its roadmap "done when") | `ArrangeCommands` |
+| Change font of selected text | Font button applies to selected text | The Style popover on a text box; for a selected box it belongs to the text task 9.4 | ⏭ handed to 9.4 (in its roadmap "done when") | — |
+| Double-click a selected text / LaTeX / link | Opens it for editing (text tool / LaTeX dialog / link dialog) | Same; links through Edit ▸ Link… (⌘K) | ✅ | `SIV.editObject(at:)` |
+| Right-click / context menu | No canvas menu (right button = mapped tool) | Control-click, or right-click while the right button is assigned to nothing (the default): Cut, Copy, Paste, Duplicate, Delete, Select All, Arrange (order and layer); the element under the pointer is selected first | ✅ | `SIV.showContextMenu(for:)`, `SIV.contextMenu` |
 | Undo of each selection edit | One step per move/resize/rotate/recolor | ⌘Z | ✅ | `Kit/Page+Transform.editSelection` |
 | Selection kept after an edit | Yes | Same | ✅ (cleared after undo, since references are positional) | `Kit/Page+Transform.editSelection` |
 
@@ -445,21 +445,22 @@ Counts are at the end.
 
 | Status | Count |
 |---|---|
-| ✅ same | 104 |
-| 🟡 partial / different | 98 |
-| ❌ missing | 90 |
-| 🖐 hand test needed | 3 rows whose status is 🖐 only, plus 13 🖐 checks attached to other rows |
+| ✅ same | 131 |
+| 🟡 partial / different | 83 |
+| ❌ missing | 71 |
+| ⏭ out of scope or handed to another task | 7 |
+| 🖐 hand test needed | 3 rows whose status is 🖐 only, plus 11 🖐 checks attached to other rows |
 
 ## The 15 most important gaps (priority order)
 
-1. **Delete selected strokes** (⌫/⌦, Edit ▸ Delete, Cut ⌘X): impossible today; Delete only removes a picture. Add `Page.deleteSelection()` and `delete(_:)`/`cut(_:)` responders. (`SIV.keyDown`, `Kit/Page+Transform`)
-2. **Move by dragging anywhere inside the selection box**, not only on the ink; today a drag on blank paper inside the box starts a new selection. (`SIV.grip`)
-3. **Selection holds every object type** (text boxes, images, LaTeX formulas together with strokes): move, resize, delete, copy, z-order. Text and formulas cannot be moved at all today. (`Kit/Page.selection`, `HitTesting`)
+1. ✅ *(done by #66 and task 9.1)* **Delete selected strokes** (⌫/⌦, Edit ▸ Delete, Cut ⌘X): impossible today; Delete only removes a picture. Add `Page.deleteSelection()` and `delete(_:)`/`cut(_:)` responders. (`SIV.keyDown`, `Kit/Page+Transform`)
+2. ✅ *(done)* **Move by dragging anywhere inside the selection box**, not only on the ink; today a drag on blank paper inside the box starts a new selection. (`SIV.grip`)
+3. ✅ *(done by #66)* **Selection holds every object type** (text boxes, images, LaTeX formulas together with strokes): move, resize, delete, copy, z-order. Text and formulas cannot be moved at all today. (`Kit/Page.selection`, `HitTesting`)
 4. **Tools menu with keyboard shortcuts** for every tool and drawing type (and number keys for palette colours); today tools are reachable only with the mouse in the toolbar.
 5. **Hand tool that scrolls the view** (and middle button / Space-hold = hand); today Hand only follows links.
 6. **Current page follows scrolling**, plus Go menu: next/previous/first/last page, Go to Page, Forward, PgUp/PgDn/Home/End keys, and a "Page x of y" indicator.
-7. **Selection keyboard**: Escape deselects, arrows nudge (⌥ small, ⇧ large), ⌘A Select All on the active layer.
-8. **Resize semantics**: corners keep the aspect ratio (Shift to free), optional line-width scaling, grid snapping on move/resize, rotation snapping honouring the toggle, mirroring, resize/rotate cursors.
+7. ✅ *(done by #66 and task 9.1)* **Selection keyboard**: Escape deselects, arrows nudge (⌥ small, ⇧ large), ⌘A Select All on the active layer.
+8. ✅ *(done by task 9.1; line-width scaling handed to 9.10, mirroring out of scope)* **Resize semantics**: corners keep the aspect ratio (Shift to free), optional line-width scaling, grid snapping on move/resize, rotation snapping honouring the toggle, mirroring, resize/rotate cursors.
 9. **Layer commands**: delete, add below, duplicate, move up/down (drag), show/hide all, next/previous layer, Background pseudo-layer, Layer menu items with shortcuts.
 10. **Page insertion where the user is**: New Page After/Before the current page (today always at the end), thumbnail context menu, auto-append an empty page at the end.
 11. **Shape modifiers**: Shift = square/circle/15°, ⌥ = from centre, shapes with the highlighter; spline tangent drag, Escape/Backspace; recognizer triangles/arrows/multi-stroke polygons.

@@ -280,6 +280,47 @@ extension Page {
     return true
   }
 
+  /// Moves each selected stroke to the nearest visible layer above or below its own, on top of
+  /// that layer's strokes, as Xournal++'s Move Selection Layer Up and Down do. Strokes with no
+  /// such layer stay where they are. One undo step; the strokes stay selected.
+  ///
+  /// - Parameter up: Whether to move to the layer above, otherwise below.
+  /// - Returns: Whether any stroke moved.
+  @discardableResult
+  public func moveSelectionToLayer(up: Bool) -> Bool {
+    var new = layers
+    var moved: [(target: Int, stroke: Stroke)] = []
+    var removed: [Int: Set<Int>] = [:]
+    for (layerIndex, layer) in layers.enumerated() {
+      let steps =
+        up
+        ? Array(layers.indices.suffix(from: layerIndex + 1))
+        : Array(layers.indices.prefix(upTo: layerIndex).reversed())
+      guard let target = steps.first(where: { layers[$0].isVisible }) else { continue }
+      for index in layer.strokes.indices
+      where selection.contains(StrokeReference(layerID: layer.id, index: index)) {
+        moved.append((target, layer.strokes[index]))
+        removed[layerIndex, default: []].insert(index)
+      }
+    }
+    guard !moved.isEmpty else { return false }
+    for (layerIndex, indices) in removed {
+      new[layerIndex].strokes = new[layerIndex].strokes.enumerated()
+        .filter { !indices.contains($0.offset) }.map(\.element)
+    }
+    var newSelection = selection.filter { reference in
+      !removed.contains { layers[$0.key].id == reference.layerID }
+    }
+    for entry in moved {
+      new[entry.target].strokes.append(entry.stroke)
+      newSelection.insert(
+        StrokeReference(layerID: new[entry.target].id, index: new[entry.target].strokes.count - 1))
+    }
+    replace(with: new, actionName: "Move to Layer")
+    selection = newSelection
+    return true
+  }
+
   private func transformSelection(_ transform: StrokeTransform, name: String) -> Bool {
     editSelection(name: name) {
       $0 = $0.transformed(by: transform)

@@ -548,13 +548,21 @@ struct DocumentView: View {
   }
 
   /// Pastes the clipboard onto the page: in place, or a little off the original when the
-  /// original is still there; a picture from another app goes in the page's center.
+  /// original is still there; a picture from another app goes in the page's center, and plain
+  /// text becomes a selected text box there, as in Xournal++.
   private func paste(into page: Page) {
     if let clipboard = StrokePasteboard.read() {
       clearSelections(except: page)
       document.paste(clipboard, on: page)
     } else if let data = ImageSource.image(on: .general) {
       place(data, on: page)
+    } else if let text = NSPasteboard.general.string(forType: .string), !text.isEmpty {
+      let box = TextBox(
+        text: text, x: max((page.size.width - TextBox.defaultWidth) / 2, 0),
+        y: page.size.height / 2)
+      clearSelections()
+      page.add(box)
+      page.select([], objects: [.textBox(box.id)])
     }
   }
 
@@ -645,6 +653,7 @@ struct DocumentView: View {
       hasStrokeSelection: !page.selection.isEmpty,
       duplicate: { page.duplicateSelection(offset: Self.pasteOffset) },
       reorder: { page.reorderSelection($0) },
+      moveToLayer: { page.moveSelectionToLayer(up: $0) },
       recolor: { page.recolorSelection($0) },
       setWidth: { page.setSelectionWidth($0) })
   }
@@ -759,6 +768,9 @@ struct DocumentView: View {
       },
       onDelete: { page.deleteSelection() },
       onCut: { cutSelection(of: page) },
+      onDuplicate: { page.duplicateSelection(offset: Self.pasteOffset) },
+      onReorder: { page.reorderSelection($0) },
+      onMoveToLayer: { page.moveSelectionToLayer(up: $0) },
       onSelectAll: {
         clearSelections(except: page)
         page.selectAll()
@@ -1001,6 +1013,12 @@ struct PageView: View {
   var onDelete: () -> Void = {}
   /// Called when Edit > Cut cuts the selection.
   var onCut: () -> Void = {}
+  /// Called when the context menu duplicates the selection.
+  var onDuplicate: () -> Void = {}
+  /// Called when the context menu changes the drawing order of the selection.
+  var onReorder: (ZOrderMove) -> Void = { _ in }
+  /// Called when the context menu moves the selection to the layer above (`true`) or below.
+  var onMoveToLayer: (Bool) -> Void = { _ in }
   /// Called when Edit > Select All selects everything on the page.
   var onSelectAll: () -> Void = {}
   /// Called with the position of a click with the image tool.
@@ -1040,7 +1058,9 @@ struct PageView: View {
           onSelectText: onSelectText, links: links, matches: matches,
           onLink: onLink, onSample: onSample, onStroke: onStroke, onErase: onErase,
           onEraseStart: onEraseStart, onEraseEnd: onEraseEnd, onSelect: onSelect,
-          onDelete: onDelete, onCut: onCut, onSelectAll: onSelectAll, onImageTool: onImageTool,
+          onDelete: onDelete, onCut: onCut, onDuplicate: onDuplicate,
+          onReorder: onReorder, onMoveToLayer: onMoveToLayer, onSelectAll: onSelectAll,
+          onImageTool: onImageTool,
           onInsertSpace: onInsertSpace, onTransform: onTransform, onCopy: onCopy,
           onPaste: onPaste, images: images, imageSource: imageSource,
           onChangeImage: onChangeImage, onDropImage: onDropImage,

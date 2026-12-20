@@ -9,6 +9,8 @@ struct SelectionActions {
   var hasStrokeSelection: Bool
   var duplicate: () -> Void
   var reorder: (ZOrderMove) -> Void
+  /// Moves the selected strokes to the nearest visible layer above (`true`) or below.
+  var moveToLayer: (Bool) -> Void
   var recolor: ([Double]) -> Void
   var setWidth: (Double) -> Void
 }
@@ -46,6 +48,9 @@ struct ArrangeCommands: View {
         .shortcut(.sendBackward)
       Button("Send to Back") { actions?.reorder(.toBack) }
         .shortcut(.sendToBack)
+      Divider()
+      Button("Move to Layer Above") { actions?.moveToLayer(true) }
+      Button("Move to Layer Below") { actions?.moveToLayer(false) }
       Divider()
       Menu("Color") {
         ForEach(ColorPalette.swatches, id: \.name) { swatch in
