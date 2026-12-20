@@ -27,16 +27,6 @@ extension UTType {
 final class KakimoDocument: ReferenceFileDocument {
   static let readableContentTypes: [UTType] = [.kakimo]
 
-  /// Why a save could not take the document's contents.
-  enum SaveError: LocalizedError {
-    /// An edit made in the same main-thread turn is not in the copy to save yet.
-    case editInProgress
-
-    var errorDescription: String? {
-      "The document could not be saved while an edit was in progress. Try saving again."
-    }
-  }
-
   /// What the document holds, as seen from any thread.
   private enum State: Sendable {
     /// A new document, set up from a template when its model is built.
@@ -117,9 +107,10 @@ final class KakimoDocument: ReferenceFileDocument {
   /// Takes the contents to save, on whatever thread SwiftUI asks: in practice a background
   /// queue for autosaves.
   ///
-  /// - Throws: ``SaveError/editInProgress`` if an edit made in the same main-thread turn has
-  ///   not reached the copy yet. Rather than wait for the main thread, the save fails;
-  ///   AppKit keeps the document edited and the next autosave writes it.
+  /// - Throws: `CocoaError.userCancelled` if an edit made in the same main-thread turn has not
+  ///   reached the copy yet. Rather than wait for the main thread, the save is cancelled:
+  ///   AppKit shows no alert for a cancellation, keeps the document edited, and the next
+  ///   autosave writes it.
   func snapshot(contentType: UTType) throws -> DocumentContents {
     if Thread.isMainThread,
       let contents = MainActor.assumeIsolated({ builtModel.map(DocumentContents.init) })
@@ -130,7 +121,7 @@ final class KakimoDocument: ReferenceFileDocument {
     case .new: return DocumentContents()
     case .read(let contents): return contents
     case .built(let contents, isCurrent: true): return contents
-    case .built(_, isCurrent: false): throw SaveError.editInProgress
+    case .built(_, isCurrent: false): throw CocoaError(.userCancelled)
     }
   }
 

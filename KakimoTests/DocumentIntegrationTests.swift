@@ -8,7 +8,11 @@ import UniformTypeIdentifiers
 
 /// Opens, saves and autosaves documents through the `NSDocument` SwiftUI builds for
 /// ``KakimoDocument``, inside the running app, the way AppKit does when a user works.
+///
+/// Serialized: one test blocks the main thread on purpose, which would stall the others.
+/// The time limit names a test that deadlocks instead of leaving CI hanging.
 @MainActor
+@Suite(.serialized, .timeLimit(.minutes(1)))
 struct DocumentIntegrationTests {
   private let typeName = UTType.kakimo.identifier
 
