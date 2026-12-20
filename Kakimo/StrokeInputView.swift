@@ -876,6 +876,7 @@ final class StrokeInputView: NSView, NSUserInterfaceValidations {
     case .pen: .pen
     case .partialEraser: .partialEraser
     case .strokeEraser: .strokeEraser
+    case .hand: .hand
     case .none: nil
     }
   }
@@ -2262,6 +2263,9 @@ final class StrokeInputView: NSView, NSUserInterfaceValidations {
   /// Moves the laser dot and starts the timer that fades its trail.
   private func pointLaser(at location: CGPoint) {
     let now = ProcessInfo.processInfo.systemUptime
+    // The look is read when a new trail starts, so changing a setting never alters a trail
+    // that is fading.
+    if laser.trail.isEmpty { laser = DrawingSettingsStore.shared.laser.makePointer() }
     let before = laserBounds()
     laser.move(to: .init(x: location.x, y: location.y, time: now))
     setNeedsDisplay(before.union(laserBounds()))

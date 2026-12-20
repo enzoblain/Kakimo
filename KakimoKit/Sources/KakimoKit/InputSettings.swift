@@ -40,6 +40,8 @@ public enum ToolAssignment: String, CaseIterable, Codable, Sendable {
   case partialEraser
   /// The stroke eraser, which removes whole strokes.
   case strokeEraser
+  /// The hand, which drags the view.
+  case hand
   /// Nothing: the button is ignored.
   case none
 }
@@ -66,7 +68,8 @@ public struct InputSettings: Codable, Equatable, Sendable {
     switch button {
     case .eraserTip: .selected
     case .stylusButton1: .partialEraser
-    case .stylusButton2, .mouseRight, .mouseMiddle: .none
+    case .mouseMiddle: .hand
+    case .stylusButton2, .mouseRight: .none
     }
   }
 

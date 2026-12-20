@@ -56,6 +56,8 @@ struct DocumentView: View {
   @State private var layout: PageLayout = .single
   /// The scroll offset and visible size, tracked for anchored zooming.
   @State private var viewport = Viewport()
+  /// Until when scrolling does not change the current page: a jump just chose it.
+  @State private var ignoresScrollUntil = Date.distantPast
   /// Whether pages are shown inverted.
   @AppStorage(DisplayDefaults.nightMode) private var nightMode = false
   /// The calibrated screen points per physical inch, 0 when not calibrated.
@@ -246,6 +248,7 @@ struct DocumentView: View {
     // Also on the scroll view, inside the sidebars' insets: the toolbox floats in the visible
     // document area and never covers the thumbnails or the outline.
     .overlay { toolboxOverlay }
+    .overlay(alignment: .bottomTrailing) { pageIndicator }
     .safeAreaInset(edge: .leading, spacing: 0) {
       if showsThumbnails {
         HStack(spacing: 0) {
@@ -297,7 +300,48 @@ struct DocumentView: View {
         Viewport($0)
       } action: { _, new in
         viewport = new
+        followScroll()
       }
+  }
+
+  /// Makes the page under the middle of the window the current one, so the thumbnails, the
+  /// Page menu and the layers panel act on the page being read.
+  private func followScroll() {
+    // A jump scrolls to the top of its page, which may leave the middle on the next one.
+    guard !presenting, Date.now >= ignoresScrollUntil else { return }
+    let rows = layout.rows(pageCount: document.pages.count)
+    let sizes = document.pages.map(\.size)
+    let rowHeights = rows.map { row in (row.map { sizes[$0].height }.max() ?? 0) * zoom }
+    let contentHeight = rowHeights.reduce(Double(margin) * Double(rows.count + 1), +)
+    let widths: [Double] = rows.map { row in
+      row.reduce(0.0) { $0 + sizes[$1].width * zoom } + Double(margin) * Double(row.count - 1)
+    }
+    let widest = widths.max() ?? 0
+    // A short document is centered in the window, so its offset says nothing about the page.
+    guard layout.scrollsHorizontally || contentHeight > viewport.size.height else { return }
+    let probe = CGPoint(
+      x: viewport.offset.x + viewport.size.width / 2,
+      y: viewport.offset.y + viewport.size.height / 2)
+    guard
+      let page = PageNavigation.page(
+        at: probe, rows: rows, sizes: sizes, zoom: zoom, margin: Double(margin),
+        canvasWidth: max(Double(viewport.size.width), widest + 2 * Double(margin)),
+        horizontal: layout.scrollsHorizontally),
+      page != current
+    else { return }
+    clearSelections()
+    currentIndex = page
+  }
+
+  /// The page number and count, over the canvas.
+  private var pageIndicator: some View {
+    Text("Page \(current + 1) of \(document.pages.count)")
+      .font(.caption.monospacedDigit())
+      .padding(.horizontal, 10).padding(.vertical, 4)
+      .background(.regularMaterial, in: Capsule())
+      .padding(8)
+      .allowsHitTesting(false)
+      .accessibilityLabel("Page \(current + 1) of \(document.pages.count)")
   }
 
   /// The canvas with the commands the menus act on in this window.
@@ -829,6 +873,11 @@ struct DocumentView: View {
   private var navigationActions: NavigationActions {
     NavigationActions(
       back: goBack, canGoBack: history.canGoBack(among: document.pages.map(\.id)),
+      forward: goForward, canGoForward: history.canGoForward(among: document.pages.map(\.id)),
+      nextAnnotatedPage: { showAnnotatedPage(forward: true) },
+      previousAnnotatedPage: { showAnnotatedPage(forward: false) },
+      canGoNextAnnotated: annotatedPage(forward: true) != nil,
+      canGoPreviousAnnotated: annotatedPage(forward: false) != nil,
       // Stepping a page is not a jump: Back returns from links and Go to Page, not each step.
       previousPage: { show(current - 1) }, nextPage: { show(current + 1) },
       firstPage: { go(to: 0) }, lastPage: { go(to: document.pages.count - 1) },
@@ -935,6 +984,7 @@ struct DocumentView: View {
     guard document.pages.indices.contains(index) else { return }
     if index != current { clearSelections() }
     currentIndex = index
+    ignoresScrollUntil = Date.now.addingTimeInterval(0.6)
     // Scroll targets are the lazy stack's children: the pages in the horizontal strip, the rows
     // otherwise, so a page that was never built can still be reached.
     let id = document.pages[index].id
@@ -982,7 +1032,30 @@ struct DocumentView: View {
 
   /// Returns to the page the last jump came from, wherever it is now; deleted pages are skipped.
   private func goBack() {
-    if let index = history.goBack(among: document.pages.map(\.id)) { show(index) }
+    if let index = history.goBack(among: document.pages.map(\.id), from: document.pages[current].id)
+    {
+      show(index)
+    }
+  }
+
+  /// Returns to the page Back came from.
+  private func goForward() {
+    if let index = history.goForward(
+      among: document.pages.map(\.id), from: document.pages[current].id)
+    {
+      show(index)
+    }
+  }
+
+  /// The nearest page with something on it before or after the current one.
+  private func annotatedPage(forward: Bool) -> Int? {
+    PageNavigation.annotatedPage(
+      from: current, annotated: document.pages.map(\.hasSelectableContent), forward: forward)
+  }
+
+  /// Steps to the nearest annotated page; stepping is not a jump, so Back does not record it.
+  private func showAnnotatedPage(forward: Bool) {
+    if let index = annotatedPage(forward: forward) { show(index) }
   }
 
   /// Follows a clicked link: to a page of the document, or to a URL in the default app.
@@ -1325,6 +1398,12 @@ extension FocusedValues {
 struct NavigationActions {
   var back: () -> Void
   var canGoBack: Bool
+  var forward: () -> Void
+  var canGoForward: Bool
+  var nextAnnotatedPage: () -> Void
+  var previousAnnotatedPage: () -> Void
+  var canGoNextAnnotated: Bool
+  var canGoPreviousAnnotated: Bool
   var previousPage: () -> Void
   var nextPage: () -> Void
   var firstPage: () -> Void

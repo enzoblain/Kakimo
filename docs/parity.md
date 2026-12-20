@@ -222,9 +222,9 @@ Counts are at the end.
 
 | Behaviour | Xournal++ | Mac adaptation | Kakimo status | Where |
 |---|---|---|---|---|
-| Hand tool drags the view | Tools ▸ Hand (Ctrl+Shift+A); middle mouse = hand by default | Space-bar hold = hand (Mac drawing apps) | ❌ **Kakimo's Hand only follows links; it does not scroll** | `SIV.begin` (`.hand`) |
-| Middle button scrolls | Default mapping | Same | ❌ default "Do Nothing"; "Hand" not offered as an assignment | `Kit/InputSettings.defaultAssignment` |
-| Laser pointer pen / highlighter variants | Two tools, own colour and 5 sizes, fade-out delay setting (500 ms) | Same | 🟡 one laser, red, fixed size, 0.6 s fade, no settings | `Kit/LaserPointer.swift` |
+| Hand tool drags the view | Tools ▸ Hand (Ctrl+Shift+A); middle mouse = hand by default | Space-bar hold = hand (Mac drawing apps) | ✅ Dragging with the Hand tool pans the view; a click that does not move follows the link under it. Space is not taken: it scrolls a screen, as everywhere on the Mac | `SIV.begin` (`.hand`) |
+| Middle button scrolls | Default mapping | Same | ✅ the mouse's middle button is the Hand by default; "Hand" can be assigned to any button in Settings > Input | `Kit/InputSettings.defaultAssignment` |
+| Laser pointer pen / highlighter variants | Two tools, own colour and 5 sizes, fade-out delay setting (500 ms) | Same | ✅ one Laser Pointer tool with a pen or highlighter variant, its own color per variant, five sizes and a fade-out time (default 0.5 s), in Settings > Drawing | `Kit/LaserSettings.swift` |
 
 ## 14. Undo / redo
 
@@ -233,7 +233,7 @@ Counts are at the end.
 | Undo / Redo shortcuts | Ctrl+Z, Ctrl+Shift+Z / Ctrl+Y | ⌘Z, ⇧⌘Z | ✅ (NSDocument undo manager) | `Kit/Document.undoManager` |
 | Granularity: stroke, erase gesture, transform, text edit, page op, layer op | One step each | Same; action names in the menu ("Undo Move") | ✅ named steps | `Kit/Page.record`, `Kit/Document.record` |
 | Unlimited | Yes | Same | ✅ | — |
-| Undo selects the restored objects | Restores; selection kept for some actions | — | 🟡 selection cleared after undo | `Kit/Page.layers didSet` |
+| Undo selects the restored objects | Restores; selection kept for some actions | — | ✅ text boxes, pictures and formulas stay selected through undo; selected strokes are deselected, since they are named by position and an undo can shift it | `Kit/Page.layers didSet` |
 
 ## 15. Pages
 
@@ -320,14 +320,14 @@ Counts are at the end.
 
 | Behaviour | Xournal++ | Mac adaptation | Kakimo status | Where |
 |---|---|---|---|---|
-| Current page follows scrolling | Page under the viewport centre becomes current (spinner, sidebar highlight) | Same | ❌ **current page only changes on a click/press**, so thumbnails, Page menu and layers panel act on a page that may be off screen | `DV.currentIndex` |
-| Next / previous page | Ctrl+PgDn / Ctrl+PgUp, PgDn/PgUp keys | Go ▸ Next/Previous Page, ⌥↓/⌥↑ or PgDn/PgUp | ❌ (no menu; key scrolling 🖐 press PgDn with focus on the canvas) | — |
-| First / last page | Ctrl+Home / Ctrl+End, Home/End keys | Go menu, Home/End | ❌ | — |
-| Go to page | Ctrl+G dialog | Go ▸ Go to Page… (⌥⌘G) | ❌ | — |
-| Next / previous annotated page | Ctrl+Shift+PgDn/PgUp | Go menu | ❌ | — |
-| Jump back / forward | Alt+Left / Alt+Right | ⌘[ / ⌘] | 🟡 Back ⌘[ ✅; Forward ❌ | `Kit/PageHistory`, `KakimoApp` Go menu |
+| Current page follows scrolling | Page under the viewport centre becomes current (spinner, sidebar highlight) | Same | ✅ the page under the middle of the window becomes current while scrolling (not for a document shorter than the window); 🖐 scroll a long document, the "Page x of y" badge and the thumbnail highlight follow | `DV.followScroll`, `Kit/PageNavigation.page` |
+| Next / previous page | Ctrl+PgDn / Ctrl+PgUp, PgDn/PgUp keys | Go ▸ Next/Previous Page, ⌥↓/⌥↑ or PgDn/PgUp | ✅ Go ▸ Next/Previous Page (⌃⌘↓/↑); PgDn/PgUp scroll by screen through the scroll view, 🖐 press PgDn with focus on the canvas | `KakimoApp` Go menu |
+| First / last page | Ctrl+Home / Ctrl+End, Home/End keys | Go menu, Home/End | ✅ Go ▸ First/Last Page (⇧⌃⌘↑/↓) | `KakimoApp` Go menu |
+| Go to page | Ctrl+G dialog | Go ▸ Go to Page… (⌥⌘G) | ✅ | `DV.askForPage` |
+| Next / previous annotated page | Ctrl+Shift+PgDn/PgUp | Go menu | ✅ Go ▸ Next/Previous Annotated Page (⌥⌃⌘↓/↑): the nearest page with strokes, text, pictures or formulas | `Kit/PageNavigation.annotatedPage` |
+| Jump back / forward | Alt+Left / Alt+Right | ⌘[ / ⌘] | ✅ Back ⌘[ and Forward ⌘] | `Kit/PageHistory`, `KakimoApp` Go menu |
 | Arrow keys scroll, Shift+arrows by page, Space/Shift+Space by screen | Yes (also h/j/k/l) | Same | 🖐 click the canvas then press ↓, Space: should scroll (no key handling in `SIV.keyDown`) | `SIV.keyDown` |
-| Page number shown | Toolbar page spinner "x / y" | Status in toolbar or window subtitle | 🟡 number under each page; no "Page x of y" indicator | `DV.pageView` overlay |
+| Page number shown | Toolbar page spinner "x / y" | Status in toolbar or window subtitle | ✅ number under each page and a "Page x of y" badge over the canvas | `DV.pageIndicator` |
 
 ## 20. Files
 
@@ -445,9 +445,9 @@ Counts are at the end.
 
 | Status | Count |
 |---|---|
-| ✅ same | 175 |
-| 🟡 partial / different | 57 |
-| ❌ missing | 53 |
+| ✅ same | 186 |
+| 🟡 partial / different | 53 |
+| ❌ missing | 46 |
 | ⏭ out of scope or handed to another task | 7 |
 | 🖐 hand test needed | 3 rows whose status is 🖐 only, plus 18 🖐 checks attached to other rows |
 

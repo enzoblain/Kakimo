@@ -175,6 +175,8 @@ public final class PDFNavigator {
 /// were moved, and skips one that was deleted.
 public struct PageHistory<PageID: Hashable & Sendable>: Equatable, Sendable {
   private var stack: [PageID] = []
+  /// The pages Back came from, so Forward can return to them until another jump is made.
+  private var forwardStack: [PageID] = []
 
   /// Creates an empty history.
   public init() {}
@@ -195,16 +197,46 @@ public struct PageHistory<PageID: Hashable & Sendable>: Equatable, Sendable {
   public mutating func record(leaving page: PageID, for destination: PageID) {
     guard page != destination, stack.last != page else { return }
     stack.append(page)
+    forwardStack.removeAll()
+  }
+
+  /// Whether there is a page to go forward to.
+  ///
+  /// - Parameter pages: The identities of the document's pages, in order.
+  /// - Returns: `true` if a page Back returned from is still in the document.
+  public func canGoForward(among pages: [PageID]) -> Bool {
+    forwardStack.contains { pages.contains($0) }
+  }
+
+  /// Takes the page Back returned from, remembering `current` so Back can return to it.
+  ///
+  /// - Parameters:
+  ///   - pages: The identities of the document's pages, in order.
+  ///   - current: The page being left.
+  /// - Returns: The position in `pages` of the page to go to, or `nil` if there is none.
+  public mutating func goForward(among pages: [PageID], from current: PageID) -> Int? {
+    while let page = forwardStack.popLast() {
+      if let index = pages.firstIndex(of: page) {
+        stack.append(current)
+        return index
+      }
+    }
+    return nil
   }
 
   /// Takes the page to return to, forgetting the deleted pages left after it.
   ///
-  /// - Parameter pages: The identities of the document's pages, in order.
+  /// - Parameters:
+  ///   - pages: The identities of the document's pages, in order.
+  ///   - current: The page being left, kept for Forward; `nil` to keep nothing.
   /// - Returns: The position in `pages` of the most recently left page that still exists, or
   ///   `nil` if there is none.
-  public mutating func goBack(among pages: [PageID]) -> Int? {
+  public mutating func goBack(among pages: [PageID], from current: PageID? = nil) -> Int? {
     while let page = stack.popLast() {
-      if let index = pages.firstIndex(of: page) { return index }
+      if let index = pages.firstIndex(of: page) {
+        if let current { forwardStack.append(current) }
+        return index
+      }
     }
     return nil
   }

@@ -106,6 +106,12 @@ public enum ShortcutCommand: String, CaseIterable, Codable, Sendable {
   case sendToBack
   /// Go menu: Back.
   case back
+  /// Go menu: Forward.
+  case forward
+  /// Go menu: Next Annotated Page.
+  case nextAnnotatedPage
+  /// Go menu: Previous Annotated Page.
+  case previousAnnotatedPage
   /// Edit menu: Find in PDF.
   case find
   /// View menu: Zoom In.
@@ -203,6 +209,9 @@ public enum ShortcutCommand: String, CaseIterable, Codable, Sendable {
     case .sendBackward: KeyShortcut("b", [.command, .shift, .option])
     case .sendToBack: KeyShortcut("b", [.command, .shift])
     case .back: KeyShortcut("[", .command)
+    case .forward: KeyShortcut("]", .command)
+    case .nextAnnotatedPage: KeyShortcut("downArrow", [.command, .control, .option])
+    case .previousAnnotatedPage: KeyShortcut("upArrow", [.command, .control, .option])
     case .find: KeyShortcut("f", .command)
     case .zoomIn: KeyShortcut("+", .command)
     case .zoomOut: KeyShortcut("-", .command)

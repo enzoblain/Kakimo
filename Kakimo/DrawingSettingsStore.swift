@@ -12,6 +12,7 @@ final class DrawingSettingsStore {
 
   private static let settingsKey = "drawingSettings"
   private static let stylesKey = "toolStyles"
+  private static let laserKey = "laserSettings"
 
   /// The current preferences; every change is saved.
   var settings: DrawingSettings {
@@ -32,6 +33,15 @@ final class DrawingSettingsStore {
     }
   }
 
+  /// The laser pointer's variant, color, size and fade; every change is saved.
+  var laser: LaserSettings {
+    didSet {
+      if let data = try? JSONEncoder().encode(laser) {
+        defaults.set(data, forKey: Self.laserKey)
+      }
+    }
+  }
+
   private let defaults: UserDefaults
 
   init(defaults: UserDefaults = .standard) {
@@ -40,6 +50,9 @@ final class DrawingSettingsStore {
     settings =
       defaults.data(forKey: Self.settingsKey)
       .flatMap { try? JSONDecoder().decode(DrawingSettings.self, from: $0) } ?? DrawingSettings()
+    laser =
+      defaults.data(forKey: Self.laserKey)
+      .flatMap { try? JSONDecoder().decode(LaserSettings.self, from: $0) } ?? LaserSettings()
     styles =
       defaults.data(forKey: Self.stylesKey)
       .flatMap { try? JSONDecoder().decode([String: Pen].self, from: $0) } ?? [:]
