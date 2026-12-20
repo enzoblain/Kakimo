@@ -47,6 +47,10 @@ public final class Page: Identifiable {
   /// menu; with `nil`, edits apply but cannot be undone.
   @ObservationIgnored public var undoManager: UndoManager?
 
+  /// The text boxes as they were when the open text edit first changed them, `nil` between
+  /// edits.
+  @ObservationIgnored private var textEditStart: [TextBox]?
+
   /// The layers as they were when the open erasure gesture started, `nil` between gestures.
   @ObservationIgnored private var erasureStart: [Layer]?
 
@@ -242,28 +246,65 @@ public final class Page: Identifiable {
     return true
   }
 
-  /// Shows a text box as it is typed, without recording an undo step, so a save made
-  /// mid-edit still holds the text. The edit ends with ``commitText(_:replacing:)``.
+  /// Shows a text box as it is typed, so a save made mid-edit holds the text.
+  ///
+  /// The first change of an edit registers one undo step for the whole edit, which marks the
+  /// document edited so autosave and closing save the text; later changes only update the
+  /// page. Undoing restores the boxes as they were before the edit, redoing as they were when
+  /// undone. The edit ends with ``commitText(_:replacing:)``.
   ///
   /// - Parameter box: The box as typed; added if the page does not have it yet. An empty new
   ///   box is not added.
   public func previewTextBox(_ box: TextBox) {
-    if let index = textBoxes.firstIndex(where: { $0.id == box.id }) {
-      textBoxes[index] = box
+    var new = textBoxes
+    if let index = new.firstIndex(where: { $0.id == box.id }) {
+      new[index] = box
     } else if !box.text.isEmpty {
-      textBoxes.append(box)
+      new.append(box)
+    }
+    guard new != textBoxes else { return }
+    if textEditStart == nil {
+      textEditStart = textBoxes
+      registerTextEditUndo(restoring: textBoxes)
+    }
+    textBoxes = new
+  }
+
+  /// Registers the undo of a text edit; it reads the boxes when it runs, so it covers every
+  /// change made after it was registered.
+  private func registerTextEditUndo(restoring old: [TextBox]) {
+    guard let undoManager else { return }
+    undoManager.registerUndo(withTarget: self) { page in
+      MainActor.assumeIsolated {
+        let current = page.textBoxes
+        page.textEditStart = nil
+        page.textBoxes = old
+        page.recordSetting(old: current, new: old, actionName: "Edit Text") { $0.textBoxes = $1 }
+      }
+    }
+    if !undoManager.isUndoing && !undoManager.isRedoing {
+      undoManager.setActionName("Edit Text")
     }
   }
 
-  /// Ends a text edit as one undo step, whatever ``previewTextBox(_:)`` showed meanwhile.
+  /// Ends a text edit. An edit that ``previewTextBox(_:)`` already registered keeps that one
+  /// undo step; one that changed nothing before, such as a style change alone, is recorded now.
   ///
   /// - Parameters:
   ///   - box: The box as edited; an empty one removes the box.
   ///   - original: The box as it was before the edit, `nil` for a box that was new.
   public func commitText(_ box: TextBox, replacing original: TextBox?) {
-    // Back to the state before the edit, unrecorded, so the step below spans the whole edit.
-    textBoxes.removeAll { $0.id == box.id }
-    if let original { textBoxes.append(original) }
+    if textEditStart != nil {
+      textEditStart = nil
+      if box.text.isEmpty {
+        textBoxes.removeAll { $0.id == box.id }
+      } else if let index = textBoxes.firstIndex(where: { $0.id == box.id }) {
+        textBoxes[index] = box
+      } else {
+        textBoxes.append(box)
+      }
+      return
+    }
     if box.text.isEmpty {
       removeTextBox(box.id)
     } else if !update(box) {

@@ -72,21 +72,42 @@ struct TextBoxTests {
 
 @MainActor
 struct TextEditTests {
-  @Test func previewIsSavedButTheEditIsOneUndoStep() throws {
+  @Test func typingIsSavedAndTheWholeEditIsOneUndoStep() throws {
     let undo = UndoManager()
     undo.groupsByEvent = false
     let page = Page(undoManager: undo)
     var box = TextBox(text: "H", x: 0, y: 0)
-    page.previewTextBox(box)
-    box.text = "Hello"
-    page.previewTextBox(box)
-    #expect(page.textBoxes.first?.text == "Hello")
-    #expect(!undo.canUndo)
     undo.beginUndoGrouping()
+    page.previewTextBox(box)
+    undo.endUndoGrouping()
+    // The first keystroke registers the edit, which is what marks the document edited.
+    #expect(undo.canUndo)
+    box.text = "Hello"
+    undo.beginUndoGrouping()
+    page.previewTextBox(box)
     page.commitText(box, replacing: nil)
     undo.endUndoGrouping()
-    #expect(page.textBoxes.count == 1)
+    #expect(page.textBoxes.map(\.text) == ["Hello"])
+    undo.undo()
     undo.undo()
     #expect(page.textBoxes.isEmpty)
+    #expect(!undo.canUndo)
+    undo.redo()
+    #expect(page.textBoxes.map(\.text) == ["Hello"])
+  }
+
+  @Test func aStyleChangeAloneIsRecordedOnCommit() {
+    let undo = UndoManager()
+    undo.groupsByEvent = false
+    let original = TextBox(text: "Hi", x: 0, y: 0)
+    let page = Page(layers: [], textBoxes: [original], undoManager: undo)
+    var box = original
+    box.isBold = true
+    undo.beginUndoGrouping()
+    page.commitText(box, replacing: original)
+    undo.endUndoGrouping()
+    #expect(page.textBoxes.first?.isBold == true)
+    undo.undo()
+    #expect(page.textBoxes == [original])
   }
 }

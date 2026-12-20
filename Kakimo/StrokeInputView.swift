@@ -352,6 +352,8 @@ final class StrokeInputView: NSView, NSUserInterfaceValidations {
   var onTextPreview: (TextBox) -> Void = { _ in }
   /// The text box being edited and the text view that edits it.
   private var editing: (box: TextBox, view: TextEditorView)?
+  /// Observes the window closing, to end the edit in progress.
+  private var closeObserver: (any NSObjectProtocol)?
   /// The edited box as it was before the edit, `nil` for a new box.
   private var editingOriginal: TextBox?
   /// A view that leaves its window ends the edit, so closing the document keeps the text.
@@ -971,7 +973,15 @@ final class StrokeInputView: NSView, NSUserInterfaceValidations {
   override func viewDidMoveToWindow() {
     super.viewDidMoveToWindow()
     removeProximityMonitors()
-    guard window != nil else { return }
+    if let closeObserver { NotificationCenter.default.removeObserver(closeObserver) }
+    closeObserver = nil
+    guard let window else { return }
+    // A window closing with an edit open commits it before the view is torn down.
+    closeObserver = NotificationCenter.default.addObserver(
+      forName: NSWindow.willCloseNotification, object: window, queue: .main
+    ) { [weak self] _ in
+      MainActor.assumeIsolated { self?.endTextEditing() }
+    }
     localProximityMonitor = NSEvent.addLocalMonitorForEvents(matching: .tabletProximity) {
       [weak self] event in
       self?.track(event)
@@ -1311,8 +1321,16 @@ final class TextEditorView: NSTextView {
   /// Called after the view lost the keyboard focus.
   var onResign: () -> Void = {}
 
+  /// The text system behind the view. The text view does not own it, so the editor keeps it.
+  private let storage = NSTextStorage()
+
   init(box: TextBox) {
-    super.init(frame: box.bounds, textContainer: nil)
+    let layout = NSLayoutManager()
+    storage.addLayoutManager(layout)
+    let container = NSTextContainer(
+      size: NSSize(width: box.width, height: .greatestFiniteMagnitude))
+    layout.addTextContainer(container)
+    super.init(frame: box.bounds, textContainer: container)
     drawsBackground = false
     isRichText = false
     allowsUndo = true
@@ -1326,6 +1344,10 @@ final class TextEditorView: NSTextView {
     layer?.borderColor = NSColor.controlAccentColor.cgColor
     string = box.text
     restyle(box)
+  }
+
+  override init(frame: NSRect, textContainer: NSTextContainer?) {
+    super.init(frame: frame, textContainer: textContainer)
   }
 
   required init?(coder: NSCoder) { nil }
