@@ -69,6 +69,8 @@ public struct KeyShortcut: Hashable, Codable, Sendable {
     KeyShortcut("f", [.command, .control]), KeyShortcut("w", [.command, .option]),
     KeyShortcut("m", [.command, .option]), KeyShortcut("h", [.command, .option]),
     KeyShortcut("`", .command), KeyShortcut("/", [.command, .shift]),
+    // Look Up and Lock Screen, which macOS handles before any app.
+    KeyShortcut("d", [.command, .control]), KeyShortcut("q", [.command, .control]),
   ]
 }
 
@@ -120,6 +122,68 @@ public enum ShortcutCommand: String, CaseIterable, Codable, Sendable {
   case nightMode
   /// View menu: Start or End Presentation.
   case presentation
+  /// Go menu: Previous Page.
+  case previousPage
+  /// Go menu: Next Page.
+  case nextPage
+  /// Go menu: First Page.
+  case firstPage
+  /// Go menu: Last Page.
+  case lastPage
+  /// Go menu: Go to Page.
+  case goToPage
+  /// Tools menu: Pen.
+  case toolPen
+  /// Tools menu: Eraser.
+  case toolEraser
+  /// Tools menu: Stroke Eraser.
+  case toolStrokeEraser
+  /// Tools menu: Highlighter.
+  case toolHighlighter
+  /// Tools menu: Whiteout.
+  case toolWhiteout
+  /// Tools menu: Text.
+  case toolText
+  /// Tools menu: Image.
+  case toolImage
+  /// Tools menu: Formula.
+  case toolFormula
+  /// Tools menu: Select Object.
+  case toolSelectObject
+  /// Tools menu: Select Rectangle.
+  case toolSelectRectangle
+  /// Tools menu: Select Lasso.
+  case toolSelectLasso
+  /// Tools menu: Select Text.
+  case toolSelectText
+  /// Tools menu: Vertical Space.
+  case toolVerticalSpace
+  /// Tools menu: Hand.
+  case toolHand
+  /// Tools menu: Laser Pointer.
+  case toolLaser
+  /// Tools menu: Shape Recognition.
+  case toolRecognizer
+  /// Tools menu: Rectangle.
+  case toolRectangle
+  /// Tools menu: Ellipse.
+  case toolEllipse
+  /// Tools menu: Arrow.
+  case toolArrow
+  /// Tools menu: Double Arrow.
+  case toolDoubleArrow
+  /// Tools menu: Axes.
+  case toolAxes
+  /// Tools menu: Line.
+  case toolLine
+  /// Tools menu: Spline.
+  case toolSpline
+  /// Tools menu: Set Square.
+  case toolSetSquare
+  /// Tools menu: Compass.
+  case toolCompass
+  /// Tools menu: Default Tool.
+  case defaultTool
 
   /// The shortcut the command has until the user changes it.
   public var defaultShortcut: KeyShortcut {
@@ -148,6 +212,41 @@ public enum ShortcutCommand: String, CaseIterable, Codable, Sendable {
     case .thumbnails: KeyShortcut("2", [.command, .option])
     case .nightMode: KeyShortcut("n", [.command, .option])
     case .presentation: KeyShortcut("p", [.command, .option])
+    // Preview's Go to Page; ⌃⌘ arrows because ⌥⌘ arrows move pages and ⌘ arrows move the
+    // insertion point in text.
+    case .previousPage: KeyShortcut("upArrow", [.command, .control])
+    case .nextPage: KeyShortcut("downArrow", [.command, .control])
+    case .firstPage: KeyShortcut("upArrow", [.command, .control, .shift])
+    case .lastPage: KeyShortcut("downArrow", [.command, .control, .shift])
+    case .goToPage: KeyShortcut("g", [.command, .option])
+    // Tools use ⌃⌘ and a letter, as close to Xournal++'s ⌃⇧ letters as macOS allows; the
+    // shapes keep Xournal++'s digits.
+    case .toolPen: KeyShortcut("p", [.command, .control])
+    case .toolEraser: KeyShortcut("e", [.command, .control])
+    case .toolStrokeEraser: KeyShortcut("e", [.command, .control, .shift])
+    case .toolHighlighter: KeyShortcut("h", [.command, .control])
+    case .toolWhiteout: KeyShortcut("w", [.command, .control])
+    case .toolText: KeyShortcut("t", [.command, .control])
+    case .toolImage: KeyShortcut("i", [.command, .control])
+    case .toolFormula: KeyShortcut("x", [.command, .control])
+    case .toolSelectObject: KeyShortcut("o", [.command, .control])
+    case .toolSelectRectangle: KeyShortcut("r", [.command, .control])
+    case .toolSelectLasso: KeyShortcut("g", [.command, .control])
+    case .toolSelectText: KeyShortcut("y", [.command, .control])
+    case .toolVerticalSpace: KeyShortcut("v", [.command, .control])
+    case .toolHand: KeyShortcut("a", [.command, .control])
+    case .toolLaser: KeyShortcut("p", [.command, .control, .shift])
+    case .toolRecognizer: KeyShortcut("1", .command)
+    case .toolRectangle: KeyShortcut("2", .command)
+    case .toolEllipse: KeyShortcut("3", .command)
+    case .toolArrow: KeyShortcut("4", .command)
+    case .toolDoubleArrow: KeyShortcut("5", .command)
+    case .toolAxes: KeyShortcut("6", .command)
+    case .toolLine: KeyShortcut("7", .command)
+    case .toolSpline: KeyShortcut("8", .command)
+    case .toolSetSquare: KeyShortcut("u", [.command, .control])
+    case .toolCompass: KeyShortcut("m", [.command, .control])
+    case .defaultTool: KeyShortcut("0", [.command, .control])
     }
   }
 }

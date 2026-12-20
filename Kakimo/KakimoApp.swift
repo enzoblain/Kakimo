@@ -12,6 +12,7 @@ struct KakimoApp: App {
   @FocusedValue(\.selectionActions) private var selectionActions
   @FocusedValue(\.textActions) private var textActions
   @FocusedValue(\.navigationActions) private var navigationActions
+  @FocusedValue(\.toolActions) private var toolActions
   @FocusedValue(\.exportActions) private var exportActions
   @FocusedValue(\.imageActions) private var imageActions
   @FocusedValue(\.pluginTarget) private var pluginTarget
@@ -99,7 +100,26 @@ struct KakimoApp: App {
         CommandMenu("Plugins") {
           PluginCommands(host: plugins, target: pluginTarget)
         }
+        CommandMenu("Tools") {
+          ToolCommands(actions: toolActions)
+        }
         CommandMenu("Go") {
+          Button("Previous Page") { navigationActions?.previousPage() }
+            .shortcut(.previousPage)
+            .disabled(!(navigationActions?.canGoPrevious ?? false))
+          Button("Next Page") { navigationActions?.nextPage() }
+            .shortcut(.nextPage)
+            .disabled(!(navigationActions?.canGoNext ?? false))
+          Button("First Page") { navigationActions?.firstPage() }
+            .shortcut(.firstPage)
+            .disabled(!(navigationActions?.canGoPrevious ?? false))
+          Button("Last Page") { navigationActions?.lastPage() }
+            .shortcut(.lastPage)
+            .disabled(!(navigationActions?.canGoNext ?? false))
+          Button("Go to Page…") { navigationActions?.goToPage() }
+            .shortcut(.goToPage)
+            .disabled(navigationActions == nil)
+          Divider()
           Button("Back") { navigationActions?.back() }
             .shortcut(.back)
             .disabled(!(navigationActions?.canGoBack ?? false))

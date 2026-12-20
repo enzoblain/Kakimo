@@ -13,8 +13,6 @@ struct DocumentView: View {
   let document: KakimoKit.Document
   /// The page the page commands act on: the last one drawn on or added.
   @State private var currentIndex = 0
-  /// The selected picture and the page it is on; selecting strokes or another page clears it.
-  @State private var selectedImage: (page: Page, id: PageImage.ID)?
   /// The formula the LaTeX sheet is open for, `nil` when it is closed.
   @State private var formulaRequest: FormulaRequest?
   /// The window's undo manager, which the Edit menu's Undo and Redo drive.
@@ -43,6 +41,9 @@ struct DocumentView: View {
   @State private var showsLayers = false
   /// The latest input sample, shown by the debug overlay.
   @State private var lastSample: InputSample?
+  /// Whether debug builds show the input overlay: off unless the hidden default
+  /// `showsInputOverlay` is set, with `defaults write io.github.enzoblain.Kakimo showsInputOverlay -bool YES`.
+  @AppStorage("showsInputOverlay") private var showsInputOverlay = false
   /// The zoom factor, 1 being 100 %.
   @State private var zoom: Double = 1
   /// The zoom when the current pinch began, `nil` outside a pinch.
@@ -304,6 +305,9 @@ struct DocumentView: View {
       .focusedSceneValue(\.pageActions, pageActions)
       .focusedSceneValue(\.layoutActions, LayoutActions(layout: layout, setLayout: { layout = $0 }))
       .focusedSceneValue(\.selectionActions, selectionActions)
+      .focusedSceneValue(
+        \.toolActions, ToolActions(tool: $tool, resetToDefault: resetToDefaultTool)
+      )
       .focusedSceneValue(\.textActions, textActions)
       .focusedSceneValue(\.exportActions, exportActions)
       .focusedSceneValue(\.imageActions, imageActions)
@@ -324,14 +328,23 @@ struct DocumentView: View {
           },
           onCancel: { formulaRequest = nil })
       }
-      .onChange(of: tool) { textSelection = nil }
+      .onChange(of: tool) {
+        textSelection = nil
+        // Another tool ends the selection, as in Xournal++: its handles would otherwise stay
+        // on screen with nothing to act on them.
+        if !tool.selects { clearSelections() }
+      }
       .onAppear { document.undoManager = undoManager }
       .onChange(of: undoManager) { document.undoManager = undoManager }
       .background(Color(nsColor: .underPageBackgroundColor))
       #if DEBUG
         .overlay(alignment: .topTrailing) {
-          InputDebugOverlay(sample: lastSample, strokeCount: document.pages[current].strokes.count)
-          .padding(margin)
+          if showsInputOverlay {
+            InputDebugOverlay(
+              sample: lastSample, strokeCount: document.pages[current].strokes.count
+            )
+            .padding(margin)
+          }
         }
       #endif
   }
@@ -355,76 +368,32 @@ struct DocumentView: View {
       Toggle("Thumbnails", systemImage: "rectangle.grid.1x2", isOn: $showsThumbnails)
         .help("Show or hide the page thumbnails")
     case .tools:
-      Picker("Tool", selection: $tool) {
-        Label("Pen", systemImage: "pencil.tip").tag(DrawingTool.pen)
-        Label("Eraser", systemImage: "eraser").tag(DrawingTool.partialEraser)
-        Label("Stroke Eraser", systemImage: "eraser.line.dashed").tag(DrawingTool.strokeEraser)
-        Label("Highlighter", systemImage: "highlighter").tag(DrawingTool.highlighter)
-        Label("Whiteout", systemImage: "square.fill").tag(DrawingTool.whiteout)
-        Label("Laser Pointer", systemImage: "dot.radiowaves.left.and.right")
-          .tag(DrawingTool.laser)
-        Label("Select Text", systemImage: "text.cursor").tag(DrawingTool.selectText)
-        Label("Text", systemImage: "textformat").tag(DrawingTool.text)
-        Label("Formula", systemImage: "function").tag(DrawingTool.latex)
-        Label("Hand", systemImage: "hand.point.up").tag(DrawingTool.hand)
+      ForEach(DrawingTool.mainTools, id: \.self) { item in
+        toolToggle(item)
       }
-      .pickerStyle(.segmented)
-      .help(
-        "Choose a drawing tool, an eraser, the laser pointer, text selection, text boxes or the hand, which follows links"
-      )
     case .shapes:
-      Menu("Shapes", systemImage: "square.on.circle") {
-        Picker("Shape", selection: $tool) {
-          Label("Line", systemImage: "line.diagonal").tag(DrawingTool.shape(.line))
-          Label("Rectangle", systemImage: "rectangle").tag(DrawingTool.shape(.rectangle))
-          Label("Ellipse", systemImage: "circle").tag(DrawingTool.shape(.ellipse))
-          Label("Arrow", systemImage: "arrow.right").tag(DrawingTool.shape(.arrow))
-          Label("Double Arrow", systemImage: "arrow.left.arrow.right")
-            .tag(DrawingTool.shape(.doubleArrow))
-          Label("Axes", systemImage: "chart.xyaxis.line").tag(DrawingTool.shape(.axes))
-          Label("Spline", systemImage: "point.topleft.down.to.point.bottomright.curvepath")
-            .tag(DrawingTool.spline)
-          Label("Shape Recognition", systemImage: "wand.and.sparkles")
-            .tag(DrawingTool.recognizer)
-        }
-        .pickerStyle(.inline)
-      }
-      .help(
-        "Draw a line, rectangle, ellipse, arrow, axes or spline; a spline ends on a double click")
+      toolMenu(
+        "Shapes", systemImage: "square.on.circle", tools: DrawingTool.shapeTools,
+        help:
+          "Draw a line, rectangle, ellipse, arrow, axes or spline; a spline ends on a double click"
+      )
     case .selection:
-      Menu("Selection", systemImage: "selection.pin.in.out") {
-        Picker("Selection", selection: $tool) {
-          Label("Select Object", systemImage: "cursorarrow.click").tag(DrawingTool.selectObject)
-          Label("Select Rectangle", systemImage: "rectangle.dashed")
-            .tag(DrawingTool.selectRectangle)
-          Label("Select Lasso", systemImage: "lasso").tag(DrawingTool.selectLasso)
-        }
-        .pickerStyle(.inline)
-      }
-      .help(
-        "Select strokes on any layer by tapping, dragging a rectangle or a lasso; drag the handles to resize or rotate them"
+      toolMenu(
+        "Selection", systemImage: "selection.pin.in.out", tools: DrawingTool.selectionTools,
+        help:
+          "Select strokes, shapes, text, pictures and formulas by clicking them, or with a rectangle or a lasso"
       )
     case .verticalSpace:
-      Toggle(
-        "Vertical Space", systemImage: "arrow.up.and.down.text.horizontal",
-        isOn: Binding(
-          get: { tool == .verticalSpace },
-          set: { tool = $0 ? .verticalSpace : .pen })
-      )
-      .help("Drag down from a height of the page to push everything below it down")
+      toolToggle(.verticalSpace)
     case .geometry:
-      Menu("Geometry", systemImage: "triangle") {
-        Picker("Instrument", selection: $tool) {
-          Label("Set Square", systemImage: "triangle").tag(DrawingTool.setSquare)
-          Label("Compass", systemImage: "circle.dotted").tag(DrawingTool.compass)
-        }
-        .pickerStyle(.inline)
+      toolMenu(
+        "Geometry", systemImage: "triangle", tools: DrawingTool.geometryTools,
+        help: "Set square and compass to draw straight lines and arcs; snap to a grid or 15° steps"
+      ) {
         Divider()
         Toggle("Snap to Grid", isOn: $snapsToGrid)
         Toggle("Snap to 15° Angles", isOn: $snapsAngles)
       }
-      .help(
-        "Set square and compass to draw straight lines and arcs; snap to a grid or 15° steps")
     case .style:
       Button("Style", systemImage: "paintpalette") { showsStyle.toggle() }
         .disabled(!tool.drawsStrokes && tool != .text)
@@ -437,12 +406,15 @@ struct DocumentView: View {
               pen: Binding(get: { activePen }, set: { pens[tool.styleTool] = $0 }), tool: tool)
           }
         }
+    case .colors:
+      QuickColors(selected: quickStyleColor, choose: applyQuickColor)
+    case .widths:
+      QuickWidths(
+        widths: QuickStyle.widths(for: quickStyleTool), selected: quickStyleWidth,
+        choose: applyQuickWidth)
     case .defaultTool:
-      Button("Default Tool", systemImage: "arrow.uturn.backward.circle") {
-        tool = .pen
-        pens[.pen] = .standard
-      }
-      .help("Back to the default pen: thin black ink")
+      Button("Default Tool", systemImage: "arrow.uturn.backward.circle") { resetToDefaultTool() }
+        .help(ToolHelp.text("Back to the default pen: thin black ink", command: .defaultTool))
     case .sidebar:
       if navigator != nil {
         Toggle("Outline and Search", systemImage: "sidebar.leading", isOn: $showsSidebar)
@@ -465,18 +437,139 @@ struct DocumentView: View {
     }
   }
 
-  /// Puts the page's selected strokes on the system clipboard.
-  private func copySelection(of page: Page) {
-    if let copied = page.copySelection() { StrokePasteboard.write(copied) }
+  /// A toolbar button that selects one tool, shown pressed while it is the selected tool.
+  private func toolToggle(_ item: DrawingTool) -> some View {
+    Toggle(isOn: Binding(get: { tool == item }, set: { if $0 { tool = item } })) {
+      Label(item.title, systemImage: item.systemImage)
+    }
+    .toggleStyle(.button)
+    .accessibilityLabel(Text(item.title))
+    .help(item.help)
   }
 
-  /// Pastes the strokes on the system clipboard onto the page, a little off the original.
+  /// A toolbar pull-down of related tools. While one of them is selected, the button shows that
+  /// tool's symbol in the accent color and VoiceOver reads it as selected, so exactly one tool
+  /// looks active in the whole toolbar.
+  private func toolMenu(
+    _ title: LocalizedStringKey, systemImage: String, tools: [DrawingTool],
+    help: LocalizedStringKey, @ViewBuilder extra: () -> some View = { EmptyView() }
+  ) -> some View {
+    let active = tools.first { $0 == tool }
+    return Menu {
+      ForEach(tools, id: \.self) { item in
+        Toggle(isOn: Binding(get: { tool == item }, set: { if $0 { tool = item } })) {
+          Label(item.title, systemImage: item.systemImage)
+        }
+        .help(item.help)
+      }
+      extra()
+    } label: {
+      Label {
+        Text(active?.title ?? title)
+      } icon: {
+        Image(systemName: active?.systemImage ?? systemImage)
+          .foregroundStyle(active == nil ? AnyShapeStyle(.primary) : AnyShapeStyle(.tint))
+          .symbolVariant(active == nil ? .none : .fill)
+      }
+    }
+    .background {
+      if active != nil {
+        Capsule().fill(.tint.opacity(0.2))
+      }
+    }
+    .accessibilityLabel(Text(title))
+    .accessibilityValue(active.map { Text($0.title) } ?? Text(verbatim: ""))
+    .accessibilityAddTraits(active == nil ? [] : .isSelected)
+    .help(Text(help))
+  }
+
+  /// Selects the default pen with its default style.
+  private func resetToDefaultTool() {
+    tool = .pen
+    pens[.pen] = .standard
+  }
+
+  /// The tool the toolbar's colors and widths style: the selected one when it has a style,
+  /// otherwise the pen.
+  private var quickStyleTool: DrawingTool {
+    tool.drawsStrokes ? tool.styleTool : .pen
+  }
+
+  /// The color the toolbar's palette shows as chosen, `nil` when the selected tool has none.
+  private var quickStyleColor: [Double]? {
+    if tool == .text { return textStyle.color }
+    guard tool.drawsStrokes else { return nil }
+    return activePen.color
+  }
+
+  /// The width the toolbar shows as chosen, `nil` when the selected tool has none.
+  private var quickStyleWidth: Double? {
+    tool.drawsStrokes ? activePen.width : nil
+  }
+
+  /// Gives the selected tool and the selection a color from the toolbar's palette, keeping
+  /// each one's opacity.
+  private func applyQuickColor(_ color: [Double]) {
+    if tool == .text {
+      textStyle.color = [
+        color[0], color[1], color[2], textStyle.color.count > 3 ? textStyle.color[3] : 1,
+      ]
+    } else if tool.drawsStrokes, tool.styleTool != .whiteout {
+      var pen = activePen
+      pen.color = [color[0], color[1], color[2], pen.opacity]
+      pens[tool.styleTool] = pen
+    }
+    let page = document.pages[current]
+    if page.hasSelection { page.recolorSelection(color) }
+  }
+
+  /// Gives the selected tool and the selected strokes a width from the toolbar.
+  private func applyQuickWidth(_ width: Double) {
+    if tool.drawsStrokes {
+      var pen = activePen
+      pen.width = width
+      pens[tool.styleTool] = pen
+    }
+    let page = document.pages[current]
+    if !page.selection.isEmpty { page.setSelectionWidth(width) }
+  }
+
+  /// Puts the page's selection on the system clipboard, with the files of its pictures and
+  /// formulas, so it pastes into another document too.
+  private func copySelection(of page: Page) {
+    if let copied = document.clipboard(of: page) { StrokePasteboard.write(copied) }
+  }
+
+  /// Puts the page's selection on the system clipboard and removes it, as one undo step.
+  private func cutSelection(of page: Page) {
+    guard let copied = document.clipboard(of: page) else { return }
+    StrokePasteboard.write(copied)
+    _ = page.cutSelection()
+  }
+
+  /// Pastes the clipboard onto the page: in place, or a little off the original when the
+  /// original is still there; a picture from another app goes in the page's center.
   private func paste(into page: Page) {
     if let clipboard = StrokePasteboard.read() {
-      page.paste(clipboard, dx: Self.pasteOffset, dy: Self.pasteOffset)
+      clearSelections(except: page)
+      document.paste(clipboard, on: page)
     } else if let data = ImageSource.image(on: .general) {
       place(data, on: page)
     }
+  }
+
+  /// Clears the selection of every page but one, so only one page shows a selection.
+  private func clearSelections(except kept: Page? = nil) {
+    for page in document.pages where page !== kept { page.clearSelection() }
+  }
+
+  /// The picture selected on its own on the current page, for Edit > Link….
+  private var selectedImage: (page: Page, id: PageImage.ID)? {
+    let page = document.pages[current]
+    guard page.selection.isEmpty, page.selectedObjects.count == 1,
+      case .image(let id) = page.selectedObjects.first
+    else { return nil }
+    return (page, id)
   }
 
   /// Puts a formula the sheet finished on its page, or updates the one it edited.
@@ -503,8 +596,8 @@ struct DocumentView: View {
       NSSound.beep()
       return
     }
-    page.clearSelection()
-    selectedImage = (page, placed.id)
+    clearSelections()
+    page.select([], objects: [.image(placed.id)])
   }
 
   /// The File menu's image commands, acting on the current page.
@@ -548,7 +641,7 @@ struct DocumentView: View {
   private var selectionActions: SelectionActions {
     let page = document.pages[current]
     return SelectionActions(
-      hasSelection: !page.selection.isEmpty,
+      hasSelection: page.hasSelection,
       duplicate: { page.duplicateSelection(offset: Self.pasteOffset) },
       reorder: { page.reorderSelection($0) },
       recolor: { page.recolorSelection($0) },
@@ -597,6 +690,10 @@ struct DocumentView: View {
   private var navigationActions: NavigationActions {
     NavigationActions(
       back: goBack, canGoBack: history.canGoBack(among: document.pages.map(\.id)),
+      previousPage: { go(to: current - 1) }, nextPage: { go(to: current + 1) },
+      firstPage: { go(to: 0) }, lastPage: { go(to: document.pages.count - 1) },
+      goToPage: askForPage,
+      canGoPrevious: current > 0, canGoNext: current < document.pages.count - 1,
       find: {
         showsSidebar = true
         sidebarMode = .search
@@ -618,7 +715,7 @@ struct DocumentView: View {
       // A hidden active layer shows nothing, so the eraser has nothing to touch in it.
       strokes: page.activeLayer.isVisible ? page.strokes : [],
       strokesBelow: page.visibleStrokesBelow, strokesAbove: page.visibleStrokesAbove,
-      layers: page.layers, selection: page.selection,
+      layers: page.layers, selection: page.selection, selectedObjects: page.selectedObjects,
       tool: tool, pen: activePen, penToolStyle: pens[.pen] ?? .standard,
       snapsToGrid: snapsToGrid, snapsAngles: snapsAngles,
       // Any press makes this the current page, whatever the tool, so the page and layer
@@ -634,13 +731,7 @@ struct DocumentView: View {
         styleVersion += 1
       },
       images: page.images, imageSource: document.image(named:),
-      selectedImage: selectedImage?.page === page ? selectedImage?.id : nil,
-      onSelectImage: { id in selectedImage = id.map { (page, $0) } },
       onChangeImage: { page.setImageRect($1, for: $0) },
-      onDeleteImage: {
-        page.removeImage($0)
-        selectedImage = nil
-      },
       onDropImage: { place($0, on: page, centeredAt: $1) },
       formulas: page.formulas, formulaSource: document.formulaPage(named:),
       onFormulaTap: { id, point in
@@ -660,7 +751,20 @@ struct DocumentView: View {
       onSample: recordSample,
       onStroke: { page.add($0) }, onEraseStart: { page.beginErasure() },
       onErase: { page.erase(leaving: $0) }, onEraseEnd: { page.endErasure() },
-      onSelect: { page.select($0, extending: $1) },
+      onSelect: { strokes, objects, extending in
+        clearSelections(except: page)
+        page.select(strokes, objects: objects, extending: extending)
+      },
+      onDelete: { page.deleteSelection() },
+      onCut: { cutSelection(of: page) },
+      onSelectAll: {
+        clearSelections(except: page)
+        page.selectAll()
+      },
+      onImageTool: { point in
+        guard let data = ImageSource.chooseFile() else { return }
+        place(data, on: page, centeredAt: point)
+      },
       onInsertSpace: { document.insertSpace(at: $0, amount: $1, onPage: index) },
       onTransform: { page.apply($0) },
       onCopy: { copySelection(of: page) }, onPaste: { paste(into: page) }
@@ -701,6 +805,27 @@ struct DocumentView: View {
     guard document.pages.indices.contains(index) else { return }
     history.record(leaving: document.pages[current].id, for: document.pages[index].id)
     show(index)
+  }
+
+  /// Asks for a page number and jumps to that page.
+  private func askForPage() {
+    let alert = NSAlert()
+    alert.messageText = String(localized: "Go to Page")
+    alert.informativeText = String(
+      format: String(localized: "Enter a page number from 1 to %lld."), document.pages.count)
+    let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 120, height: 24))
+    field.stringValue = "\(current + 1)"
+    alert.accessoryView = field
+    alert.addButton(withTitle: String(localized: "Go"))
+    alert.addButton(withTitle: String(localized: "Cancel"))
+    alert.window.initialFirstResponder = field
+    guard alert.runModal() == .alertFirstButtonReturn else { return }
+    let text = field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard let number = Int(text), document.pages.indices.contains(number - 1) else {
+      NSSound.beep()
+      return
+    }
+    go(to: number - 1)
   }
 
   /// Returns to the page the last jump came from, wherever it is now; deleted pages are skipped.
@@ -776,7 +901,7 @@ struct DocumentView: View {
   private func recordSample(_ sample: InputSample) {
     // Only the debug overlay reads samples: release builds skip the per-event view update.
     #if DEBUG
-      lastSample = sample
+      if showsInputOverlay { lastSample = sample }
     #endif
   }
 }
@@ -809,6 +934,8 @@ struct PageView: View {
   var layers: [Layer] = []
   /// The selected strokes.
   var selection: Set<StrokeReference> = []
+  /// The selected text boxes, pictures and formulas.
+  var selectedObjects: Set<PageObject> = []
   /// The selected tool.
   var tool: DrawingTool = .pen
   /// The style of the strokes drawn by the selected tool.
@@ -839,14 +966,8 @@ struct PageView: View {
   var images: [PageImage] = []
   /// Finds the decoded picture of an attachment name.
   var imageSource: (String) -> CGImage? = { _ in nil }
-  /// The selected picture.
-  var selectedImage: PageImage.ID?
-  /// Called with the picture a press selected, `nil` when it cleared the selection.
-  var onSelectImage: (PageImage.ID?) -> Void = { _ in }
   /// Called with a picture and the rectangle a drag moved or resized it to.
   var onChangeImage: (PageImage.ID, CGRect) -> Void = { _, _ in }
-  /// Called when the Delete key removes the selected picture.
-  var onDeleteImage: (PageImage.ID) -> Void = { _ in }
   /// Called with the bytes of a picture dropped on the page and the drop position.
   var onDropImage: (Data, CGPoint) -> Void = { _, _ in }
   /// The LaTeX formulas on the page.
@@ -870,8 +991,17 @@ struct PageView: View {
   var onErase: ([Stroke]) -> Void = { _ in }
   /// Called when the eraser gesture ends.
   var onEraseEnd: () -> Void = {}
-  /// Called with the strokes a selection gesture picked and whether to extend the selection.
-  var onSelect: (Set<StrokeReference>, Bool) -> Void = { _, _ in }
+  /// Called with the strokes and objects a selection gesture picked and whether to extend the
+  /// selection.
+  var onSelect: (Set<StrokeReference>, Set<PageObject>, Bool) -> Void = { _, _, _ in }
+  /// Called when Delete, Backspace or Edit > Delete removes the selection.
+  var onDelete: () -> Void = {}
+  /// Called when Edit > Cut cuts the selection.
+  var onCut: () -> Void = {}
+  /// Called when Edit > Select All selects everything on the page.
+  var onSelectAll: () -> Void = {}
+  /// Called with the position of a click with the image tool.
+  var onImageTool: (CGPoint) -> Void = { _ in }
   /// Called with the height where a space gesture started and the distance dragged down.
   var onInsertSpace: (Double, Double) -> Void = { _, _ in }
   /// Called with the edit a handle or body drag of the selection produced.
@@ -898,7 +1028,7 @@ struct PageView: View {
           pdfPage: pdfPage,
           strokes: strokes,
           strokesBelow: strokesBelow, strokesAbove: strokesAbove,
-          layers: layers, selection: selection,
+          layers: layers, selection: selection, selectedObjects: selectedObjects,
           tool: tool, pen: pen, penToolStyle: penToolStyle, snapsToGrid: snapsToGrid,
           snapsAngles: snapsAngles, onPress: onPress, isCurrentPage: isCurrentPage,
           highlights: highlights, textBoxes: textBoxes, textStyle: textStyle,
@@ -907,10 +1037,10 @@ struct PageView: View {
           onSelectText: onSelectText, links: links, matches: matches,
           onLink: onLink, onSample: onSample, onStroke: onStroke, onErase: onErase,
           onEraseStart: onEraseStart, onEraseEnd: onEraseEnd, onSelect: onSelect,
+          onDelete: onDelete, onCut: onCut, onSelectAll: onSelectAll, onImageTool: onImageTool,
           onInsertSpace: onInsertSpace, onTransform: onTransform, onCopy: onCopy,
           onPaste: onPaste, images: images, imageSource: imageSource,
-          selectedImage: selectedImage, onSelectImage: onSelectImage,
-          onChangeImage: onChangeImage, onDeleteImage: onDeleteImage, onDropImage: onDropImage,
+          onChangeImage: onChangeImage, onDropImage: onDropImage,
           formulas: formulas, formulaSource: formulaSource, onFormulaTap: onFormulaTap)
       }
       // Inverting the view only changes what is shown: the renderers and exports are untouched.
@@ -1024,6 +1154,13 @@ extension FocusedValues {
 struct NavigationActions {
   var back: () -> Void
   var canGoBack: Bool
+  var previousPage: () -> Void
+  var nextPage: () -> Void
+  var firstPage: () -> Void
+  var lastPage: () -> Void
+  var goToPage: () -> Void
+  var canGoPrevious: Bool
+  var canGoNext: Bool
   var find: () -> Void
   var hasPDF: Bool
 }

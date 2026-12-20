@@ -16,6 +16,10 @@ public enum ToolbarControl: String, CaseIterable, Codable, Sendable {
   case geometry
   /// The style popover button.
   case style
+  /// A few colors from the palette, applied to the selected tool and the selection.
+  case colors
+  /// Three widths, fine, medium and thick, applied to the selected tool and the selection.
+  case widths
   /// The button that goes back to the default pen.
   case defaultTool
   /// The outline and search sidebar toggle, shown only for documents with a PDF.
