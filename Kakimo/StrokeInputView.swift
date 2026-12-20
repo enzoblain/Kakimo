@@ -144,6 +144,12 @@ struct StrokeInput: NSViewRepresentable {
   /// Called with the height where a space gesture started and the distance dragged down, in
   /// points.
   var onInsertSpace: (Double, Double) -> Void = { _, _ in }
+  /// Called with the edit a handle or body drag of the selection produced.
+  var onTransform: (SelectionEdit) -> Void = { _ in }
+  /// Called when the Edit menu copies the selection.
+  var onCopy: () -> Void = {}
+  /// Called when the Edit menu pastes the clipboard.
+  var onPaste: () -> Void = {}
 
   func makeNSView(context: Context) -> StrokeInputView {
     let view = StrokeInputView()
@@ -156,6 +162,9 @@ struct StrokeInput: NSViewRepresentable {
     view.selection = selection
     view.onSelect = onSelect
     view.onInsertSpace = onInsertSpace
+    view.onTransform = onTransform
+    view.onCopy = onCopy
+    view.onPaste = onPaste
     view.tool = tool
     view.pen = pen
     view.snapsToGrid = snapsToGrid
@@ -179,6 +188,9 @@ struct StrokeInput: NSViewRepresentable {
     view.selection = selection
     view.onSelect = onSelect
     view.onInsertSpace = onInsertSpace
+    view.onTransform = onTransform
+    view.onCopy = onCopy
+    view.onPaste = onPaste
     view.tool = tool
     view.pen = pen
     view.snapsToGrid = snapsToGrid
@@ -196,7 +208,7 @@ struct StrokeInput: NSViewRepresentable {
 ///
 /// AppKit, not SwiftUI, because only `NSEvent` carries tablet pressure, tilt, proximity and
 /// the precise timestamps of each sample.
-final class StrokeInputView: NSView {
+final class StrokeInputView: NSView, NSUserInterfaceValidations {
   /// The finished strokes of the page. Replacing them redraws the whole view.
   var strokes: [Stroke] = [] {
     didSet {
@@ -225,6 +237,21 @@ final class StrokeInputView: NSView {
   var onSelect: (Set<StrokeReference>, Bool) -> Void = { _, _ in }
   /// The points of the selection gesture in progress, `nil` between gestures.
   private var selectionPath: [CGPoint]?
+  /// Called with the edit a handle or body drag of the selection produced.
+  var onTransform: (SelectionEdit) -> Void = { _ in }
+  /// Called when the Edit menu copies the selection.
+  var onCopy: () -> Void = {}
+  /// Called when the Edit menu pastes the clipboard.
+  var onPaste: () -> Void = {}
+  /// What a drag that began on the selection grabs: a handle, or the strokes themselves.
+  private enum Grip {
+    case handle(SelectionHandle)
+    case body
+  }
+  /// The drag of the selection in progress: what is held, where it began and where it is now.
+  private var selectionDrag: (grip: Grip, start: CGPoint, current: CGPoint, snaps: Bool)?
+  /// The zoom, 1 being 100 %: the frame grows with it while the bounds stay the page.
+  private var viewZoom: Double { pageSize.width > 0 ? frame.width / pageSize.width : 1 }
   /// Called with where a space gesture started and how far it was dragged down.
   var onInsertSpace: (Double, Double) -> Void = { _, _ in }
   /// The start and current heights of the space gesture, `nil` outside one.
@@ -358,12 +385,28 @@ final class StrokeInputView: NSView {
 
   override var isFlipped: Bool { true }
 
+  // The Edit menu's Copy and Paste reach the page last pressed through the responder chain.
+  override var acceptsFirstResponder: Bool { true }
+
+  @objc func copy(_ sender: Any?) { onCopy() }
+
+  @objc func paste(_ sender: Any?) { onPaste() }
+
+  func validateUserInterfaceItem(_ item: any NSValidatedUserInterfaceItem) -> Bool {
+    switch item.action {
+    case #selector(copy(_:)): !selection.isEmpty
+    case #selector(paste(_:)): StrokePasteboard.hasStrokes()
+    default: true
+    }
+  }
+
   // Strokes start on the first click, even when the window is in the background, as a pen
   // touching an inactive window is meant to write, not to activate it first.
   override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
   override func mouseDown(with event: NSEvent) {
     onPress()
+    window?.makeFirstResponder(self)
     // The mode is fixed for the whole gesture, so lifting the pen mid-way cannot switch it.
     // A pen flipped to its eraser end uses the selected eraser, or the partial one.
     erasing = tabletDevice == .eraser ? (tool.eraserMode ?? .partial) : tool.eraserMode
@@ -385,7 +428,14 @@ final class StrokeInputView: NSView {
       return
     }
     if tool.selects {
-      selectionPath = [convert(event.locationInWindow, from: nil)]
+      let location = convert(event.locationInWindow, from: nil)
+      if let grip = grip(at: location, extending: event.modifierFlags.contains(.shift)) {
+        selectionDrag = (grip, location, location, event.modifierFlags.contains(.shift))
+        // A press on a selected stroke that never moves is a tap, which selects as usual.
+        if case .body = grip { selectionPath = [location] }
+        return
+      }
+      selectionPath = [location]
       return
     }
     if tool == .setSquare || tool == .compass {
@@ -413,6 +463,56 @@ final class StrokeInputView: NSView {
     strokeStart = event.timestamp
     trackpadPressure = nil
     add(event)
+  }
+
+  /// What a press at a point grabs on the selection: a handle, or a selected stroke to move.
+  /// Shift keeps adding to the selection instead.
+  private func grip(at location: CGPoint, extending: Bool) -> Grip? {
+    guard !extending, let box = HitTesting.bounds(of: selection, in: layers) else { return nil }
+    let zoom = viewZoom
+    if let handle = SelectionGeometry(box: box).handle(
+      at: location, tolerance: 7 / zoom, zoom: zoom)
+    {
+      return .handle(handle)
+    }
+    if let hit = HitTesting.stroke(
+      atX: location.x, y: location.y, tolerance: tapReach, in: layers), selection.contains(hit)
+    {
+      return .body
+    }
+    return nil
+  }
+
+  /// The edit the drag in progress would make, `nil` before it moves or for a collapsed box.
+  private func pendingEdit() -> SelectionEdit? {
+    guard let drag = selectionDrag, let box = HitTesting.bounds(of: selection, in: layers) else {
+      return nil
+    }
+    switch drag.grip {
+    case .body:
+      let dx = drag.current.x - drag.start.x
+      let dy = drag.current.y - drag.start.y
+      return dx == 0 && dy == 0 ? nil : .move(dx: dx, dy: dy)
+    case .handle(let handle):
+      return SelectionGeometry(box: box).edit(
+        dragging: handle, from: drag.start, to: drag.current, snapsAngle: drag.snaps)
+    }
+  }
+
+  /// Ends the drag of the selection: a move or transform commits, a press that barely moved
+  /// falls back to a tap.
+  private func finishSelectionDrag(extending: Bool) {
+    guard let drag = selectionDrag else { return }
+    let moved = hypot(drag.current.x - drag.start.x, drag.current.y - drag.start.y) > tapSlop
+    let edit = pendingEdit()
+    selectionDrag = nil
+    needsDisplay = true
+    if case .body = drag.grip, !moved {
+      finishSelection(extending: extending)
+      return
+    }
+    selectionPath = nil
+    if let edit { onTransform(edit) }
   }
 
   /// Turns the finished selection gesture into the strokes it picks: a tap hits the topmost
@@ -481,9 +581,14 @@ final class StrokeInputView: NSView {
     context.setLineWidth(1)
     context.setLineDash(phase: 0, lengths: [4, 3])
     if let box = HitTesting.bounds(of: selection, in: layers) {
-      context.stroke(
-        CGRect(x: box.minX, y: box.minY, width: box.width, height: box.height).insetBy(
-          dx: -3, dy: -3))
+      let geometry = SelectionGeometry(box: box)
+      let edit = pendingEdit()
+      if let edit {
+        drawPreview(of: edit, geometry: geometry, in: context)
+      } else {
+        context.stroke(CGRect(x: box.minX, y: box.minY, width: box.width, height: box.height))
+        drawHandles(of: geometry, in: context)
+      }
     }
     if let path = selectionPath, let first = path.first, let last = path.last {
       if tool == .selectRectangle {
@@ -496,6 +601,56 @@ final class StrokeInputView: NSView {
       } else if tool == .selectLasso {
         context.addLines(between: path)
         context.strokePath()
+      }
+    }
+    context.restoreGState()
+  }
+
+  /// Draws the selected strokes where a drag would leave them, with the box that holds them.
+  private func drawPreview(
+    of edit: SelectionEdit, geometry: SelectionGeometry, in context: CGContext
+  ) {
+    let transform = geometry.transform(for: edit)
+    let moved = layers.filter(\.isVisible).flatMap { layer in
+      layer.strokes.indices.filter {
+        selection.contains(StrokeReference(layerID: layer.id, index: $0))
+      }.map { layer.strokes[$0].transformed(by: transform) }
+    }
+    context.saveGState()
+    context.setAlpha(0.6)
+    StrokeRenderer.draw(moved, in: context, dirtyRect: bounds)
+    context.restoreGState()
+    let box = geometry.box
+    let corners = [
+      (box.minX, box.minY), (box.maxX, box.minY), (box.maxX, box.maxY), (box.minX, box.maxY),
+    ].map { transform.apply(x: $0.0, y: $0.1) }
+    context.addLines(between: corners.map { CGPoint(x: $0.x, y: $0.y) })
+    context.closePath()
+    context.strokePath()
+  }
+
+  /// Draws the eight resize handles and the rotation handle on its stem.
+  private func drawHandles(of geometry: SelectionGeometry, in context: CGContext) {
+    let zoom = viewZoom
+    let size = 8 / zoom
+    context.saveGState()
+    context.setLineDash(phase: 0, lengths: [])
+    context.setLineWidth(1 / zoom)
+    let top = geometry.position(of: .top)
+    let rotate = geometry.position(of: .rotate, zoom: zoom)
+    context.move(to: top)
+    context.addLine(to: rotate)
+    context.strokePath()
+    context.setFillColor(NSColor.white.cgColor)
+    for handle in SelectionHandle.allCases {
+      let point = geometry.position(of: handle, zoom: zoom)
+      let rect = CGRect(x: point.x - size / 2, y: point.y - size / 2, width: size, height: size)
+      if handle == .rotate {
+        context.fillEllipse(in: rect)
+        context.strokeEllipse(in: rect)
+      } else {
+        context.fill(rect)
+        context.stroke(rect)
       }
     }
     context.restoreGState()
@@ -543,6 +698,12 @@ final class StrokeInputView: NSView {
     }
     if spaceDrag != nil {
       spaceDrag?.current = Double(convert(event.locationInWindow, from: nil).y)
+      needsDisplay = true
+      return
+    }
+    if selectionDrag != nil {
+      selectionDrag?.current = convert(event.locationInWindow, from: nil)
+      selectionDrag?.snaps = event.modifierFlags.contains(.shift)
       needsDisplay = true
       return
     }
@@ -598,6 +759,10 @@ final class StrokeInputView: NSView {
       // Dragging up or barely moving opens nothing, so a stray click changes nothing.
       let amount = drag.current - drag.start
       if amount >= tapSlop { onInsertSpace(drag.start, amount) }
+      return
+    }
+    if selectionDrag != nil {
+      finishSelectionDrag(extending: event.modifierFlags.contains(.shift))
       return
     }
     if selectionPath != nil {
