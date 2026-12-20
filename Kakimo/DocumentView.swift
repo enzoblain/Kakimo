@@ -21,6 +21,8 @@ struct DocumentView: View {
   @Environment(\.undoManager) private var undoManager
   /// The selected tool.
   @State private var tool: DrawingTool = .pen
+  /// Whether the thumbnails sidebar is shown.
+  @State private var showsThumbnails = false
   /// The style of each drawing tool, kept apart so switching tools keeps their settings.
   @State private var pens: [DrawingTool: Pen] = [
     .pen: .standard, .highlighter: .highlighter, .whiteout: .whiteout,
@@ -47,8 +49,14 @@ struct DocumentView: View {
   @State private var pinchStartZoom: Double?
   /// The scroll position, driven by code so zooming can keep its anchor still.
   @State private var scrollPosition = ScrollPosition(edge: .top)
+  /// How the pages are arranged on the canvas.
+  @State private var layout: PageLayout = .single
   /// The scroll offset and visible size, tracked for anchored zooming.
   @State private var viewport = Viewport()
+  /// Whether pages are shown inverted.
+  @AppStorage(DisplayDefaults.nightMode) private var nightMode = false
+  /// The calibrated screen points per physical inch, 0 when not calibrated.
+  @AppStorage(DisplayDefaults.screenPointsPerInch) private var screenPointsPerInch: Double = 0
   /// Reads the PDF's outline, links and text; `nil` for a document without a PDF.
   @State private var navigator: PDFNavigator?
   /// Whether the outline and search sidebar is shown.
@@ -69,11 +77,58 @@ struct DocumentView: View {
   @State private var customizesToolbar = false
   @FocusState private var searchFocused: Bool
 
+  /// Whether the document is presented: one page, full window, laser pointer.
+  @State private var presenting = false
+  /// The tool to give back when the presentation ends.
+  @State private var toolBeforePresenting: DrawingTool = .pen
+  /// Whether the presentation put the window in full screen, and so must take it out.
+  @State private var enteredFullScreen = false
   /// The page the page commands act on, kept in range after deletions and undo.
   private var current: Int { min(currentIndex, document.pages.count - 1) }
 
-  /// The size zoom-to-fit measures: the current page's.
-  private var pageSize: PageSize { document.pages[current].size }
+  /// The size zoom-to-fit and anchored zoom measure: the row holding the current page.
+  private var pageSize: PageSize {
+    let row =
+      layout.rows(pageCount: document.pages.count).first { $0.contains(current) } ?? [current]
+    return PageLayout.rowSize(of: row.map { document.pages[$0].size }, spacing: margin)
+  }
+
+  /// The size Zoom to Fit measures: the current row, except in the horizontal strip, where
+  /// fitting every page would shrink them all and the current page is what the user wants to see.
+  private var fitSize: PageSize {
+    layout.scrollsHorizontally ? document.pages[current].size : pageSize
+  }
+
+  /// The zoom that shows pages at their printed size, `nil` until calibrated.
+  private var realSizeZoom: Double? {
+    RealScale.zoom(screenPointsPerInch: screenPointsPerInch)
+  }
+
+  /// Every page, in the chosen layout.
+  @ViewBuilder private var pageStack: some View {
+    // Lazy: only the pages near the viewport are built, which keeps a 200-page PDF smooth.
+    if layout.scrollsHorizontally {
+      LazyHStack(alignment: .top, spacing: margin) {
+        ForEach(Array(document.pages.enumerated()), id: \.element.id) { index, page in
+          pageView(at: index, page: page)
+        }
+      }
+    } else {
+      LazyVStack(spacing: margin) {
+        ForEach(layout.rows(pageCount: document.pages.count), id: \.self) { row in
+          // Pages of different sizes line up on their top edge, as in a book spread.
+          HStack(alignment: .top, spacing: margin) {
+            ForEach(row, id: \.self) { index in
+              let page = document.pages[index]
+              // The page's own identity, so its input view never passes to another page
+              // after a move, and a jump can aim at a page inside a wide row.
+              pageView(at: index, page: page).id(page.id)
+            }
+          }
+        }
+      }
+    }
+  }
 
   /// A text selection and the page it is on.
   private struct PageTextSelection {
@@ -86,19 +141,89 @@ struct DocumentView: View {
     var size: CGSize = .zero
   }
 
-  /// The pages on their scrollable canvas, with the toolbar and toolbox.
+  var body: some View {
+    Group {
+      if presenting {
+        presentation
+      } else {
+        editor
+      }
+    }
+    .focusedSceneValue(
+      \.presentationActions,
+      PresentationActions(isPresenting: presenting, toggle: togglePresentation))
+  }
+
+  /// The page on its own, fitted to the window on a black ground, for a talk or a lecture.
+  private var presentation: some View {
+    GeometryReader { geometry in
+      let page = document.pages[current]
+      let fit = Zoom.fit(page: page.size, in: geometry.size, margin: 0)
+      pageView(at: current, page: page, zoom: fit, numbered: false)
+        .frame(width: geometry.size.width, height: geometry.size.height)
+    }
+    .background(.black)
+    .ignoresSafeArea()
+    .background(PresentationKeys(onCommand: perform))
+    .accessibilityLabel("Presentation, page \(current + 1) of \(document.pages.count)")
+  }
+
+  /// Moves through the presented pages, or ends the presentation.
+  private func perform(_ command: PresentationCommand) {
+    let last = document.pages.count - 1
+    switch command {
+    case .next: currentIndex = min(current + 1, last)
+    case .previous: currentIndex = max(current - 1, 0)
+    case .first: currentIndex = 0
+    case .last: currentIndex = last
+    case .exit: togglePresentation()
+    }
+  }
+
+  /// Starts or ends the presentation, entering and leaving full screen with it.
+  private func togglePresentation() {
+    let window = NSApp.keyWindow
+    if presenting {
+      presenting = false
+      tool = toolBeforePresenting
+      // The user may have left full screen meanwhile: toggling blindly would re-enter it.
+      if enteredFullScreen, window?.styleMask.contains(.fullScreen) == true {
+        window?.toggleFullScreen(nil)
+      }
+      enteredFullScreen = false
+      // The scroll view is rebuilt, so aim it at the page that was presented.
+      Task { @MainActor in show(current) }
+    } else {
+      toolBeforePresenting = tool
+      tool = .laser
+      presenting = true
+      enteredFullScreen = window.map { !$0.styleMask.contains(.fullScreen) } ?? false
+      if enteredFullScreen { window?.toggleFullScreen(nil) }
+    }
+  }
+
+  /// The pages on their scrollable canvas, with the thumbnails, the toolbar and the toolbox.
   private var scroller: some View {
     ScrollView([.horizontal, .vertical]) {
-      // Lazy: only the pages near the viewport are built, which keeps a 200-page PDF smooth.
-      LazyVStack(spacing: margin) {
-        ForEach(Array(document.pages.enumerated()), id: \.element.id) { index, page in
-          pageView(at: index, page: page)
+      pageStack
+        .padding(margin)
+        // At least the viewport, so a page smaller than the window stays centered.
+        .frame(
+          minWidth: viewport.size.width, minHeight: viewport.size.height
+        )
+        .scrollTargetLayout()
+    }
+    .safeAreaInset(edge: .leading, spacing: 0) {
+      if showsThumbnails {
+        HStack(spacing: 0) {
+          ThumbnailsSidebar(
+            document: document, current: current,
+            onSelect: { go(to: $0) },
+            onMove: { currentIndex = $0 })
+          Divider()
         }
+        .background(.regularMaterial)
       }
-      .padding(margin)
-      // At least the viewport, so a page smaller than the window stays centered.
-      .frame(
-        minWidth: viewport.size.width, minHeight: viewport.size.height)
     }
     .toolbar {
       // A group of views rather than a ForEach of items: the latter does not compile on every
@@ -112,14 +237,21 @@ struct DocumentView: View {
     .overlay { toolboxOverlay }
   }
 
-  var body: some View {
+  /// The document being edited: the canvas with its panels, menus' actions and sheets.
+  private var editor: some View {
     scroller
       .inspector(isPresented: $showsLayers) {
         LayersPanel(page: document.pages[current])
           .inspectorColumnWidth(min: 180, ideal: 220, max: 320)
       }
       .safeAreaInset(edge: .leading, spacing: 0) { sidebar }
-      .onAppear { navigator = PDFNavigator(document: document) }
+      // After both sidebars, so the ruler sits the same way whichever sidebar is open.
+      .overlay(alignment: .top) {
+        if let real = realSizeZoom, zoom == real {
+          RealSizeRuler(pointsPerCentimetre: RealScale.length(millimetres: 10, atZoom: real))
+        }
+      }
+      .onAppear { if navigator == nil { navigator = PDFNavigator(document: document) } }
       .onChange(of: query) {
         hits = navigator?.search(query) ?? []
         selectedHit = nil
@@ -147,11 +279,12 @@ struct DocumentView: View {
         ZoomActions(
           zoomIn: { setZoom(Zoom.stepped(from: zoom, zoomingIn: true)) },
           zoomOut: { setZoom(Zoom.stepped(from: zoom, zoomingIn: false)) },
-          actualSize: { setZoom(1) },
-          fit: { setZoom(Zoom.fit(page: pageSize, in: viewport.size, margin: margin)) }
+          actualSize: { setZoom(realSizeZoom ?? 1) },
+          fit: { setZoom(Zoom.fit(page: fitSize, in: viewport.size, margin: margin)) }
         )
       )
       .focusedSceneValue(\.pageActions, pageActions)
+      .focusedSceneValue(\.layoutActions, LayoutActions(layout: layout, setLayout: { layout = $0 }))
       .focusedSceneValue(\.selectionActions, selectionActions)
       .focusedSceneValue(\.textActions, textActions)
       .focusedSceneValue(\.exportActions, exportActions)
@@ -198,6 +331,9 @@ struct DocumentView: View {
   @ViewBuilder
   private func toolbarControl(_ control: ToolbarControl) -> some View {
     switch control {
+    case .thumbnails:
+      Toggle("Thumbnails", systemImage: "rectangle.grid.1x2", isOn: $showsThumbnails)
+        .help("Show or hide the page thumbnails")
     case .tools:
       Picker("Tool", selection: $tool) {
         Label("Pen", systemImage: "pencil.tip").tag(DrawingTool.pen)
@@ -295,6 +431,17 @@ struct DocumentView: View {
     case .layers:
       Toggle("Layers", systemImage: "square.3.layers.3d", isOn: $showsLayers)
         .help("Show or hide the layers panel")
+    case .pageLayout:
+      Menu("Page Layout", systemImage: "rectangle.split.2x1") {
+        LayoutCommands(actions: LayoutActions(layout: layout, setLayout: { layout = $0 }))
+      }
+      .help("Arrange the pages in one column, in pairs, in a horizontal row or in columns")
+    case .nightMode:
+      Toggle("Night Mode", systemImage: "moon", isOn: $nightMode)
+        .help("Invert the pages on screen; exports are not affected")
+    case .presentation:
+      Button("Start Presentation", systemImage: "play.rectangle") { togglePresentation() }
+        .help("Show the current page alone in full screen, with the laser pointer")
     }
   }
 
@@ -439,19 +586,20 @@ struct DocumentView: View {
   }
 
   /// One page of the canvas, wired to the document, with its number below.
-  private func pageView(at index: Int, page: Page) -> some View {
+  private func pageView(
+    at index: Int, page: Page, zoom zoomOverride: Double? = nil, numbered: Bool = true
+  ) -> some View {
     PageView(
       size: page.size, background: page.background, pdfPage: document.pdfPage(of: page),
       links: navigator?.links(onPage: index) ?? [],
       matches: hits.filter { $0.page == index }.flatMap(\.rects),
       onLink: follow,
-      zoom: zoom,
+      zoom: zoomOverride ?? zoom, inverted: nightMode,
       // A hidden active layer shows nothing, so the eraser has nothing to touch in it.
       strokes: page.activeLayer.isVisible ? page.strokes : [],
       strokesBelow: page.visibleStrokesBelow, strokesAbove: page.visibleStrokesAbove,
       layers: page.layers, selection: page.selection,
-      tool: tool, pen: activePen, penToolStyle: pens[.pen] ?? .standard,
-      snapsToGrid: snapsToGrid, snapsAngles: snapsAngles,
+      tool: tool, pen: activePen, snapsToGrid: snapsToGrid, snapsAngles: snapsAngles,
       // Any press makes this the current page, whatever the tool, so the page and layer
       // commands act on the page last worked on.
       onPress: { if index != currentIndex { currentIndex = index } },
@@ -496,10 +644,12 @@ struct DocumentView: View {
       onCopy: { copySelection(of: page) }, onPaste: { paste(into: page) }
     )
     .overlay(alignment: .bottom) {
-      Text("\(index + 1)")
-        .font(.caption).foregroundStyle(.secondary)
-        .offset(y: 18)
-        .accessibilityHidden(true)
+      if numbered {
+        Text("\(index + 1)")
+          .font(.caption).foregroundStyle(.secondary)
+          .offset(y: 18)
+          .accessibilityHidden(true)
+      }
     }
   }
 
@@ -507,7 +657,21 @@ struct DocumentView: View {
   private func show(_ index: Int) {
     guard document.pages.indices.contains(index) else { return }
     currentIndex = index
-    scrollPosition.scrollTo(id: document.pages[index].id, anchor: .top)
+    // Scroll targets are the lazy stack's children: the pages in the horizontal strip, the rows
+    // otherwise, so a page that was never built can still be reached.
+    let id = document.pages[index].id
+    if layout.scrollsHorizontally {
+      scrollPosition.scrollTo(id: id, anchor: .topLeading)
+    } else if let row = layout.rows(pageCount: document.pages.count).first(where: {
+      $0.contains(index)
+    }) {
+      scrollPosition.scrollTo(id: row, anchor: .top)
+      // A wide row is centered sideways, which can leave the page off screen; once the row
+      // is built, aim at the page itself.
+      if row.count > 1 {
+        Task { @MainActor in scrollPosition.scrollTo(id: id, anchor: .topLeading) }
+      }
+    }
   }
 
   /// Jumps to a page, remembering the one left so Back returns to it.
@@ -610,6 +774,8 @@ struct PageView: View {
   var onLink: (PDFLinkTarget) -> Void = { _ in }
   /// The zoom factor, 1 being 100 %.
   var zoom: Double = 1
+  /// Whether the page is shown inverted (night mode); exports never are.
+  var inverted = false
   /// The finished strokes to draw.
   var strokes: [Stroke] = []
   /// The strokes of the visible layers below the active one.
@@ -692,7 +858,7 @@ struct PageView: View {
 
   var body: some View {
     Rectangle()
-      // Paper keeps its color in dark mode, as on printed pages; night mode is task 6.4.
+      // Paper keeps its color in dark mode, as on printed pages; night mode inverts it below.
       // The input view draws the pattern; this fill gives the page its shadow.
       .fill(
         Color(
@@ -708,8 +874,7 @@ struct PageView: View {
           strokes: strokes,
           strokesBelow: strokesBelow, strokesAbove: strokesAbove,
           layers: layers, selection: selection,
-          tool: tool, pen: pen, penToolStyle: penToolStyle, snapsToGrid: snapsToGrid,
-          snapsAngles: snapsAngles,
+          tool: tool, pen: pen, snapsToGrid: snapsToGrid, snapsAngles: snapsAngles,
           onPress: onPress, highlights: highlights, textBoxes: textBoxes, textStyle: textStyle,
           onTextCommit: onTextCommit, onTextPreview: onTextPreview,
           onTextEditStart: onTextEditStart, textSelection: textSelection,
@@ -722,6 +887,8 @@ struct PageView: View {
           onChangeImage: onChangeImage, onDeleteImage: onDeleteImage, onDropImage: onDropImage,
           formulas: formulas, formulaSource: formulaSource, onFormulaTap: onFormulaTap)
       }
+      // Inverting the view only changes what is shown: the renderers and exports are untouched.
+      .modifier(NightMode(isOn: inverted))
       .accessibilityElement(children: .ignore)
       .accessibilityLabel("Page")
   }
@@ -778,6 +945,33 @@ extension FocusedValues {
   var pageActions: PageActions? {
     get { self[PageActionsKey.self] }
     set { self[PageActionsKey.self] = newValue }
+  }
+}
+
+/// Inverts what a view shows when on; the page's data and its exports stay as they are.
+private struct NightMode: ViewModifier {
+  let isOn: Bool
+
+  func body(content: Content) -> some View {
+    if isOn { content.colorInvert() } else { content }
+  }
+}
+
+/// The page layout of the focused document window, driven by the View menu.
+struct LayoutActions {
+  var layout: PageLayout
+  var setLayout: (PageLayout) -> Void
+}
+
+private struct LayoutActionsKey: FocusedValueKey {
+  typealias Value = LayoutActions
+}
+
+extension FocusedValues {
+  /// The focused window's layout commands, `nil` when no document is focused.
+  var layoutActions: LayoutActions? {
+    get { self[LayoutActionsKey.self] }
+    set { self[LayoutActionsKey.self] = newValue }
   }
 }
 

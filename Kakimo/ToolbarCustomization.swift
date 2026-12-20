@@ -5,6 +5,7 @@ extension ToolbarControl {
   /// The name shown in the customization sheet.
   var title: LocalizedStringKey {
     switch self {
+    case .thumbnails: "Thumbnails"
     case .tools: "Tools"
     case .shapes: "Shapes"
     case .selection: "Selection"
@@ -14,12 +15,16 @@ extension ToolbarControl {
     case .defaultTool: "Default Tool"
     case .sidebar: "Outline and Search"
     case .layers: "Layers"
+    case .pageLayout: "Page Layout"
+    case .nightMode: "Night Mode"
+    case .presentation: "Start Presentation"
     }
   }
 
   /// The SF Symbol shown beside the name.
   var systemImage: String {
     switch self {
+    case .thumbnails: "rectangle.grid.1x2"
     case .tools: "pencil.tip"
     case .shapes: "square.on.circle"
     case .selection: "selection.pin.in.out"
@@ -29,6 +34,9 @@ extension ToolbarControl {
     case .defaultTool: "arrow.uturn.backward.circle"
     case .sidebar: "sidebar.leading"
     case .layers: "square.3.layers.3d"
+    case .pageLayout: "rectangle.split.2x1"
+    case .nightMode: "moon"
+    case .presentation: "play.rectangle"
     }
   }
 }

@@ -2,6 +2,8 @@ import Foundation
 
 /// A control of the window toolbar that the user can show, hide and reorder.
 public enum ToolbarControl: String, CaseIterable, Codable, Sendable {
+  /// The page thumbnails sidebar toggle.
+  case thumbnails
   /// The segmented picker of drawing tools, erasers, text and the hand.
   case tools
   /// The menu of shapes and the spline.
@@ -20,6 +22,12 @@ public enum ToolbarControl: String, CaseIterable, Codable, Sendable {
   case sidebar
   /// The layers panel toggle.
   case layers
+  /// The menu of page layouts: single column, pairs, horizontal strip or columns.
+  case pageLayout
+  /// The night mode toggle, which inverts the pages on screen.
+  case nightMode
+  /// The button that starts the presentation.
+  case presentation
 }
 
 /// Where the floating toolbox sits in a window, as fractions of the free space.

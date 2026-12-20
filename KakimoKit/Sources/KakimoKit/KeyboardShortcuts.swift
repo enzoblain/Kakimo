@@ -114,6 +114,10 @@ public enum ShortcutCommand: String, CaseIterable, Codable, Sendable {
   case actualSize
   /// View menu: Zoom to Fit.
   case zoomToFit
+  /// View menu: Night Mode.
+  case nightMode
+  /// View menu: Start or End Presentation.
+  case presentation
 
   /// The shortcut the command has until the user changes it.
   public var defaultShortcut: KeyShortcut {
@@ -138,6 +142,8 @@ public enum ShortcutCommand: String, CaseIterable, Codable, Sendable {
     case .zoomOut: KeyShortcut("-", .command)
     case .actualSize: KeyShortcut("0", .command)
     case .zoomToFit: KeyShortcut("9", .command)
+    case .nightMode: KeyShortcut("n", [.command, .option])
+    case .presentation: KeyShortcut("p", [.command, .option])
     }
   }
 }

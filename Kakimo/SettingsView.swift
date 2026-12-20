@@ -4,13 +4,17 @@ import SwiftUI
 /// The Settings window.
 struct SettingsView: View {
   var body: some View {
+    // Each pane sets its own size: the Display pane is as wide as its longest calibration bar.
     TabView {
       InputSettingsView()
+        .frame(width: 460, height: 520)
         .tabItem { Label("Input", systemImage: "pencil.tip") }
       ShortcutSettingsView()
+        .frame(width: 460, height: 520)
         .tabItem { Label("Shortcuts", systemImage: "command") }
+      DisplaySettings()
+        .tabItem { Label("Display", systemImage: "display") }
     }
-    .frame(width: 460, height: 520)
   }
 }
 
