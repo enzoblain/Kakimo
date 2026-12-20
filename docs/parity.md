@@ -337,7 +337,7 @@ Counts are at the end.
 | Recent documents | File ▸ Recent | File ▸ Open Recent | ✅ | system |
 | Autosave | Every N minutes to a backup file (setting) | Autosave in place, versions | ✅ | `KakimoDocument` |
 | Crash recovery | Recovery of autosave file on next launch | NSDocument restore | ✅ 🖐 kill the app mid-edit, relaunch: document reopens with the edits | `KakimoDocument` |
-| Autoload last document on start | Setting | Window restoration | 🟡 system window restoration 🖐 | system |
+| Autoload last document on start | Setting | Window restoration | ⏭ system window restoration works but is a Setting; the "reopen last document" choice is handed to task 9.10 (settings) | system |
 | Default save / export names | Placeholders setting | Document name | ✅ the sheet proposes the document's name | `App/DocumentExport.documentName` |
 | Export as PDF | File ▸ Export as PDF + dialog | ⇧⌘E | ✅ all pages, vector, text selectable | `DocumentExport.savePDF` |
 | Export dialog: page range (all / current / 1-3,5) | Yes | Save panel accessory | ✅ pages such as `1-3,5`, blank for all | `ExportOptions.parsePageRange`, `ExportAccessory` |
@@ -446,9 +446,9 @@ Counts are at the end.
 | Status | Count |
 |---|---|
 | ✅ same | 240 |
-| 🟡 partial / different | 24 |
+| 🟡 partial / different | 23 |
 | ❌ missing | 13 |
-| ⏭ out of scope or handed to another task | 16 |
+| ⏭ out of scope or handed to another task | 17 |
 | 🖐 hand test needed | 2 rows whose status is 🖐 only, plus the 🖐 checks attached to other rows |
 
 ## The 15 most important gaps (priority order)
