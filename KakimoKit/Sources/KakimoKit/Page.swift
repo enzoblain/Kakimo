@@ -30,6 +30,9 @@ public final class Page: Identifiable {
   /// changes after creation: a PDF page is part of what the page is.
   public let pdf: PDFPageReference?
 
+  /// The highlights over the page's text, in the order they were made.
+  public private(set) var highlights: [Highlight]
+
   /// Where edits are recorded. The window's manager makes ⌘Z and ⇧⌘Z work through the Edit
   /// menu; with `nil`, edits apply but cannot be undone.
   @ObservationIgnored public var undoManager: UndoManager?
@@ -61,13 +64,15 @@ public final class Page: Identifiable {
   ///   - layers: The layers from bottom to top; a page given none gets one empty layer.
   ///   - activeLayerID: The active layer; the top layer if it is `nil` or not among `layers`.
   ///   - pdf: The PDF page shown as the paper, if any.
+  ///   - highlights: The highlights over the page's text.
   ///   - undoManager: Where edits are recorded for undo.
   public init(
     size: PageSize = .a4, background: PageBackground = .plain, layers: [Layer],
     activeLayerID: Layer.ID? = nil, pdf: PDFPageReference? = nil,
-    undoManager: UndoManager? = nil
+    highlights: [Highlight] = [], undoManager: UndoManager? = nil
   ) {
     self.pdf = pdf
+    self.highlights = highlights
     let layers = layers.isEmpty ? [Layer()] : layers
     self.size = size
     self.background = background
@@ -140,6 +145,32 @@ public final class Page: Identifiable {
     if !undoManager.isUndoing && !undoManager.isRedoing {
       undoManager.setActionName(actionName)
     }
+  }
+
+  // MARK: Highlights
+
+  /// Adds a highlight, as one undo step.
+  ///
+  /// - Parameter highlight: The highlight to add.
+  public func add(_ highlight: Highlight) {
+    let old = highlights
+    highlights.append(highlight)
+    recordSetting(old: old, new: highlights, actionName: "Highlight") { $0.highlights = $1 }
+  }
+
+  /// Removes a highlight, as one undo step.
+  ///
+  /// - Parameter id: The highlight's identity.
+  /// - Returns: Whether the page had that highlight.
+  @discardableResult
+  public func removeHighlight(_ id: Highlight.ID) -> Bool {
+    guard highlights.contains(where: { $0.id == id }) else { return false }
+    let old = highlights
+    highlights.removeAll { $0.id == id }
+    recordSetting(old: old, new: highlights, actionName: "Remove Highlight") {
+      $0.highlights = $1
+    }
+    return true
   }
 
   // MARK: Strokes

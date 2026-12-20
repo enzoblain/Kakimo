@@ -20,11 +20,13 @@ enum DrawingTool: Hashable {
   case partialEraser
   /// Erases every stroke the tip touches.
   case strokeEraser
+  /// Selects the text of a PDF page, to copy or highlight.
+  case selectText
 
   /// The eraser mode of this tool, or `nil` for the pen.
   var eraserMode: Eraser.Mode? {
     switch self {
-    case .pen: nil
+    case .pen, .selectText: nil
     case .partialEraser: .partial
     case .strokeEraser: .stroke
     }
@@ -59,8 +61,15 @@ struct StrokeInput: NSViewRepresentable {
   var strokesBelow: [Stroke] = []
   /// The strokes of the visible layers above the active one, drawn over `strokes`.
   var strokesAbove: [Stroke] = []
+  /// The highlights over the page's text, drawn under the strokes.
+  var highlights: [Highlight] = []
+  /// The areas of the selected text, drawn over the paper.
+  var selection: [CGRect] = []
   /// The selected tool. The eraser end of a tablet pen erases whatever tool is selected.
   var tool: DrawingTool = .pen
+  /// Called as a text selection drag moves, with where it began and where it is; `nil` ends a
+  /// selection that a plain click cleared.
+  var onSelectText: ((CGPoint, CGPoint)?) -> Void = { _ in }
   /// Called for every sample of the stroke being drawn.
   var onSample: (InputSample) -> Void
   /// Called with each finished stroke.
@@ -80,7 +89,10 @@ struct StrokeInput: NSViewRepresentable {
     view.strokes = strokes
     view.strokesBelow = strokesBelow
     view.strokesAbove = strokesAbove
+    view.highlights = highlights
+    view.selection = selection
     view.tool = tool
+    view.onSelectText = onSelectText
     view.onSample = onSample
     view.onStroke = onStroke
     view.onErase = onErase
@@ -96,7 +108,10 @@ struct StrokeInput: NSViewRepresentable {
     view.strokes = strokes
     view.strokesBelow = strokesBelow
     view.strokesAbove = strokesAbove
+    view.highlights = highlights
+    view.selection = selection
     view.tool = tool
+    view.onSelectText = onSelectText
     view.onSample = onSample
     view.onStroke = onStroke
     view.onErase = onErase
@@ -139,6 +154,22 @@ final class StrokeInputView: NSView {
       if background != oldValue { needsDisplay = true }
     }
   }
+  /// The highlights over the page's text.
+  var highlights: [Highlight] = [] {
+    didSet {
+      if highlights != oldValue { needsDisplay = true }
+    }
+  }
+  /// The areas of the selected text.
+  var selection: [CGRect] = [] {
+    didSet {
+      if selection != oldValue { needsDisplay = true }
+    }
+  }
+  /// Called as a text selection drag moves; `nil` when a click cleared the selection.
+  var onSelectText: ((CGPoint, CGPoint)?) -> Void = { _ in }
+  /// Where the text selection drag in progress began.
+  private var selectionStart: CGPoint?
   /// The PDF page drawn as the paper in place of the pattern.
   var pdfPage: CGPDFPage? {
     didSet {
@@ -213,6 +244,11 @@ final class StrokeInputView: NSView {
   override func mouseDown(with event: NSEvent) {
     // The mode is fixed for the whole gesture, so lifting the pen mid-way cannot switch it.
     // A pen flipped to its eraser end uses the selected eraser, or the partial one.
+    if tool == .selectText {
+      selectionStart = convert(event.locationInWindow, from: nil)
+      onSelectText(nil)
+      return
+    }
     erasing = tabletDevice == .eraser ? (tool.eraserMode ?? .partial) : tool.eraserMode
     if let mode = erasing {
       onEraseStart()
@@ -228,6 +264,10 @@ final class StrokeInputView: NSView {
   }
 
   override func mouseDragged(with event: NSEvent) {
+    if let start = selectionStart {
+      onSelectText((start, convert(event.locationInWindow, from: nil)))
+      return
+    }
     if let mode = erasing {
       onEraseStart()
       let location = convert(event.locationInWindow, from: nil)
@@ -249,6 +289,11 @@ final class StrokeInputView: NSView {
     } else {
       BackgroundRenderer.draw(background, size: size, in: context, zoom: zoom, dirtyRect: dirtyRect)
     }
+    HighlightRenderer.draw(highlights, in: context)
+    if !selection.isEmpty {
+      context.setFillColor(NSColor.selectedTextBackgroundColor.withAlphaComponent(0.4).cgColor)
+      context.fill(selection)
+    }
     StrokeRenderer.draw(strokesBelow, pen: pen, in: context, dirtyRect: dirtyRect)
     StrokeRenderer.draw(strokes, pen: pen, in: context, dirtyRect: dirtyRect)
     StrokeRenderer.draw(strokesAbove, pen: pen, in: context, dirtyRect: dirtyRect)
@@ -258,6 +303,10 @@ final class StrokeInputView: NSView {
   }
 
   override func mouseUp(with event: NSEvent) {
+    if selectionStart != nil {
+      selectionStart = nil
+      return
+    }
     if erasing != nil {
       erasing = nil
       onEraseEnd()
