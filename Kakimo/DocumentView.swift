@@ -15,6 +15,8 @@ struct DocumentView: View {
   @State private var currentIndex = 0
   /// The selected picture and the page it is on; selecting strokes or another page clears it.
   @State private var selectedImage: (page: Page, id: PageImage.ID)?
+  /// The formula the LaTeX sheet is open for, `nil` when it is closed.
+  @State private var formulaRequest: FormulaRequest?
   /// The window's undo manager, which the Edit menu's Undo and Redo drive.
   @Environment(\.undoManager) private var undoManager
   /// The selected tool.
@@ -105,6 +107,7 @@ struct DocumentView: View {
             .tag(DrawingTool.laser)
           Label("Select Text", systemImage: "text.cursor").tag(DrawingTool.selectText)
           Label("Text", systemImage: "textformat").tag(DrawingTool.text)
+          Label("Formula", systemImage: "function").tag(DrawingTool.latex)
           Label("Hand", systemImage: "hand.point.up").tag(DrawingTool.hand)
         }
         .pickerStyle(.segmented)
@@ -242,6 +245,19 @@ struct DocumentView: View {
     .focusedSceneValue(\.textActions, textActions)
     .focusedSceneValue(\.exportActions, exportActions)
     .focusedSceneValue(\.imageActions, imageActions)
+    .sheet(item: $formulaRequest) { request in
+      FormulaEditor(
+        request: request,
+        onDone: { edit in
+          commit(edit, for: request)
+          formulaRequest = nil
+        },
+        onDelete: {
+          if let formula = request.formula { request.page.removeFormula(formula.id) }
+          formulaRequest = nil
+        },
+        onCancel: { formulaRequest = nil })
+    }
     .onChange(of: tool) { textSelection = nil }
     .onAppear { document.undoManager = undoManager }
     .onChange(of: undoManager) { document.undoManager = undoManager }
@@ -265,6 +281,19 @@ struct DocumentView: View {
       page.paste(clipboard, dx: Self.pasteOffset, dy: Self.pasteOffset)
     } else if let data = ImageSource.image(on: .general) {
       place(data, on: page)
+    }
+  }
+
+  /// Puts a formula the sheet finished on its page, or updates the one it edited.
+  private func commit(_ edit: FormulaEdit, for request: FormulaRequest) {
+    if let formula = request.formula {
+      document.updateFormula(
+        formula.id, with: edit.rendering, source: edit.source, packages: edit.packages,
+        color: edit.color, fontSize: edit.fontSize, on: request.page)
+    } else {
+      document.insertFormula(
+        edit.rendering, source: edit.source, packages: edit.packages, color: edit.color,
+        fontSize: edit.fontSize, on: request.page, centeredAt: request.point)
     }
   }
 
@@ -414,6 +443,12 @@ struct DocumentView: View {
         selectedImage = nil
       },
       onDropImage: { place($0, on: page, centeredAt: $1) },
+      formulas: page.formulas, formulaSource: document.formulaPage(named:),
+      onFormulaTap: { id, point in
+        formulaRequest = FormulaRequest(
+          page: page, formula: page.formulas.first { $0.id == id }, point: point,
+          color: textStyle.color)
+      },
       textSelection: textSelection?.page === page ? textSelection?.selection.rects ?? [] : [],
       onSelectText: { drag in
         guard let drag else {
@@ -592,6 +627,13 @@ struct PageView: View {
   var onDeleteImage: (PageImage.ID) -> Void = { _ in }
   /// Called with the bytes of a picture dropped on the page and the drop position.
   var onDropImage: (Data, CGPoint) -> Void = { _, _ in }
+  /// The LaTeX formulas on the page.
+  var formulas: [PageFormula] = []
+  /// Finds the cached PDF page of a formula's attachment name.
+  var formulaSource: (String) -> CGPDFPage? = { _ in nil }
+  /// Called with the formula a click with the LaTeX tool hit, `nil` for empty paper, and the
+  /// position of the click.
+  var onFormulaTap: (PageFormula.ID?, CGPoint) -> Void = { _, _ in }
   /// The areas of the selected text.
   var textSelection: [CGRect] = []
   /// Called as a text selection drag moves, `nil` when a click cleared the selection.
@@ -645,7 +687,8 @@ struct PageView: View {
           onInsertSpace: onInsertSpace, onTransform: onTransform, onCopy: onCopy,
           onPaste: onPaste, images: images, imageSource: imageSource,
           selectedImage: selectedImage, onSelectImage: onSelectImage,
-          onChangeImage: onChangeImage, onDeleteImage: onDeleteImage, onDropImage: onDropImage)
+          onChangeImage: onChangeImage, onDeleteImage: onDeleteImage, onDropImage: onDropImage,
+          formulas: formulas, formulaSource: formulaSource, onFormulaTap: onFormulaTap)
       }
       .accessibilityElement(children: .ignore)
       .accessibilityLabel("Page")

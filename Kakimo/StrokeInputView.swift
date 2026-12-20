@@ -52,12 +52,15 @@ enum DrawingTool: Hashable {
   case hand
   /// Places a text box with a click, or edits the one clicked, in place.
   case text
+  /// Places a LaTeX formula with a click, or edits the one clicked, in a sheet.
+  case latex
 
   /// The eraser mode of this tool, or `nil` if it is not an eraser.
   var eraserMode: Eraser.Mode? {
     switch self {
     case .pen, .highlighter, .whiteout, .laser, .shape, .spline, .recognizer, .setSquare, .compass,
-      .selectObject, .selectRectangle, .selectLasso, .verticalSpace, .selectText, .hand, .text:
+      .selectObject, .selectRectangle, .selectLasso, .verticalSpace, .selectText, .hand, .text,
+      .latex:
       nil
     case .partialEraser: .partial
     case .strokeEraser: .stroke
@@ -71,7 +74,7 @@ extension DrawingTool {
     switch self {
     case .pen, .highlighter, .whiteout, .shape, .spline, .recognizer, .setSquare, .compass: true
     case .partialEraser, .strokeEraser, .laser, .selectObject, .selectRectangle, .selectLasso,
-      .verticalSpace, .selectText, .hand, .text:
+      .verticalSpace, .selectText, .hand, .text, .latex:
       false
     }
   }
@@ -196,6 +199,13 @@ struct StrokeInput: NSViewRepresentable {
   var onDeleteImage: (PageImage.ID) -> Void = { _ in }
   /// Called with the bytes of a picture dropped on the page and the drop position.
   var onDropImage: (Data, CGPoint) -> Void = { _, _ in }
+  /// The LaTeX formulas on the page.
+  var formulas: [PageFormula] = []
+  /// Finds the cached PDF page of a formula's attachment name.
+  var formulaSource: (String) -> CGPDFPage? = { _ in nil }
+  /// Called with the formula a click with the LaTeX tool hit, `nil` for empty paper, and the
+  /// position of the click.
+  var onFormulaTap: (PageFormula.ID?, CGPoint) -> Void = { _, _ in }
 
   func makeNSView(context: Context) -> StrokeInputView {
     let view = StrokeInputView()
@@ -240,6 +250,9 @@ struct StrokeInput: NSViewRepresentable {
     view.onChangeImage = onChangeImage
     view.onDeleteImage = onDeleteImage
     view.onDropImage = onDropImage
+    view.formulas = formulas
+    view.formulaSource = formulaSource
+    view.onFormulaTap = onFormulaTap
     return view
   }
 
@@ -285,6 +298,9 @@ struct StrokeInput: NSViewRepresentable {
     view.onChangeImage = onChangeImage
     view.onDeleteImage = onDeleteImage
     view.onDropImage = onDropImage
+    view.formulas = formulas
+    view.formulaSource = formulaSource
+    view.onFormulaTap = onFormulaTap
   }
 }
 
@@ -423,6 +439,15 @@ final class StrokeInputView: NSView, NSUserInterfaceValidations {
   var onDeleteImage: (PageImage.ID) -> Void = { _ in }
   /// Called with the bytes of a picture dropped on the page and the drop position.
   var onDropImage: (Data, CGPoint) -> Void = { _, _ in }
+  /// The LaTeX formulas on the page, drawn with the pictures.
+  var formulas: [PageFormula] = [] {
+    didSet { if formulas != oldValue { needsDisplay = true } }
+  }
+  /// Finds the cached PDF page of a formula's attachment name.
+  var formulaSource: (String) -> CGPDFPage? = { _ in nil }
+  /// Called with the formula a click with the LaTeX tool hit, `nil` for empty paper, and the
+  /// position of the click.
+  var onFormulaTap: (PageFormula.ID?, CGPoint) -> Void = { _, _ in }
   /// What a drag that began on a picture holds: a corner to resize it, or its body to move it.
   private enum ImageGrip {
     case corner(ImageCorner)
@@ -608,6 +633,10 @@ final class StrokeInputView: NSView, NSUserInterfaceValidations {
       if tool == .hand { return }
       // A ⌘-click that missed every link draws like any other click.
       if links.contains(where: { $0.rect.contains(location) }) { return }
+    }
+    if tool == .latex {
+      onFormulaTap(formulas.last { $0.rect.contains(location) }?.id, location)
+      return
     }
     if tool == .text {
       // A click outside the box being edited ends that edit; it then edits or places another.
@@ -997,7 +1026,7 @@ final class StrokeInputView: NSView, NSUserInterfaceValidations {
   }
 
   override func mouseDragged(with event: NSEvent) {
-    if tool == .text { return }
+    if tool == .text || tool == .latex { return }
     if let start = selectionStart {
       onSelectText((start, convert(event.locationInWindow, from: nil)))
       return
@@ -1066,6 +1095,7 @@ final class StrokeInputView: NSView, NSUserInterfaceValidations {
     if snapsToGrid { drawGrid(in: context, dirtyRect: dirtyRect) }
     HighlightRenderer.draw(highlights, in: context)
     ImageRenderer.draw(displayedImages, source: imageSource, in: context)
+    FormulaRenderer.draw(formulas, source: formulaSource, in: context)
     if !textSelection.isEmpty {
       context.setFillColor(NSColor.selectedTextBackgroundColor.withAlphaComponent(0.4).cgColor)
       context.fill(textSelection)
@@ -1090,7 +1120,7 @@ final class StrokeInputView: NSView, NSUserInterfaceValidations {
   }
 
   override func mouseUp(with event: NSEvent) {
-    if tool == .text { return }
+    if tool == .text || tool == .latex { return }
     if selectionStart != nil {
       selectionStart = nil
       return

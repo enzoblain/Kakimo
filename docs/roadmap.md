@@ -77,7 +77,7 @@ Feature branch: `feature/text-media`.
 | 5.2 | Images: insert, paste, drag and drop, resize; screenshot of an area | 4.2 | `feat/text-media-images` | tools, model | Images are stored in the package and export at full resolution | ✅ |
 | 5.3 | Links on objects | 4.2 | `feat/text-media-links` | model, tools | A link opens its URL and survives PDF export | ✅ |
 | 5.4 | LaTeX engine: `tectonic` or `pdflatex` when installed, math-only fallback otherwise, debounced preview renderer (hard) | 5.1 | `feat/text-media-latex` | `KakimoKit` LaTeX | A formula renders with and without TeX installed; a clear message when a package is missing | ✅ |
-| 5.5 | LaTeX in documents: page-level `latex` list in the file format (source, packages, position, size, color, cached PDF so documents open without TeX), a LaTeX tool and an editor sheet with live preview through `LaTeXPreview`, editing again, undo, PDF and PNG export | 5.1, 5.4 | `feat/text-media-latex-editor` | model, file format, tools, editor | A user places a formula, sees it update while typing, edits it again; it saves, reloads without TeX and exports to PDF | 🔄 |
+| 5.5 | LaTeX in documents: page-level `latex` list in the file format (source, packages, position, size, color, cached PDF so documents open without TeX), a LaTeX tool and an editor sheet with live preview through `LaTeXPreview`, editing again, undo, PDF and PNG export | 5.1, 5.4 | `feat/text-media-latex-editor` | model, file format, tools, editor | A user places a formula, sees it update while typing, edits it again; it saves, reloads without TeX and exports to PDF | ✅ |
 
 ## M6 — Display
 Feature branch: `feature/display`.
