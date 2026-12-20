@@ -34,8 +34,10 @@ public enum PluginError: Error, Equatable, LocalizedError {
   /// A sentence for the user, naming the command.
   public var errorDescription: String? {
     switch self {
-    case .unknownCommand(let id): "The plugin command “\(id)” is not installed."
-    case .scriptFailed(let command, let message): "“\(command)” failed: \(message)"
+    case .unknownCommand(let id):
+      String(format: localized("The plugin command “%@” is not installed."), id)
+    case .scriptFailed(let command, let message):
+      String(format: localized("“%@” failed: %@"), command, message)
     }
   }
 }
@@ -131,21 +133,24 @@ public final class PluginHost {
       manifest = try JSONDecoder().decode(PluginManifest.self, from: data)
     } catch {
       return PluginInfo(
-        folder: folder, manifest: nil, failure: "plugin.json is missing or invalid.")
+        folder: folder, manifest: nil, failure: localized("plugin.json is missing or invalid."))
     }
     func failed(_ reason: String) -> PluginInfo {
       PluginInfo(folder: folder, manifest: manifest, failure: reason)
     }
     guard contexts[manifest.id] == nil else {
-      return failed("Another plugin already uses the identifier “\(manifest.id)”.")
+      return failed(
+        String(format: localized("Another plugin already uses the identifier “%@”."), manifest.id))
     }
     let scriptURL = folder.appending(path: manifest.main).standardizedFileURL
     guard scriptURL.path.hasPrefix(folder.standardizedFileURL.path + "/"),
       let script = try? String(contentsOf: scriptURL, encoding: .utf8)
-    else { return failed("Its script “\(manifest.main)” cannot be read.") }
+    else {
+      return failed(String(format: localized("Its script “%@” cannot be read."), manifest.main))
+    }
 
     guard let context = JSContext(), let api = api(for: manifest.id, in: context) else {
-      return failed("JavaScript is unavailable.")
+      return failed(localized("JavaScript is unavailable."))
     }
     context.name = manifest.name
     context.setObject(api, forKeyedSubscript: "kakimo" as NSString)
@@ -156,7 +161,10 @@ public final class PluginHost {
       // also drop those of a plugin whose identifier extends this one.
       for command in commands[registeredBefore...] { handlers[command.id] = nil }
       commands.removeSubrange(registeredBefore...)
-      return failed("Its script threw: \(exception.toString() ?? "unknown error")")
+      return failed(
+        String(
+          format: localized("Its script threw: %@"),
+          exception.toString() ?? localized("unknown error")))
     }
     contexts[manifest.id] = context
     return PluginInfo(folder: folder, manifest: manifest, failure: nil)

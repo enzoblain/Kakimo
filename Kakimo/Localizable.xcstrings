@@ -73,12 +73,62 @@
         }
       }
     },
+    "%lld Plugins Could Not Be Loaded…": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld Plugin Could Not Be Loaded…"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld Plugins Could Not Be Loaded…"
+                }
+              }
+            }
+          }
+        },
+        "fr": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld module n’a pas pu être chargé…"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld modules n’ont pas pu être chargés…"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld pt": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
             "value": "%lld pt"
+          }
+        }
+      }
+    },
+    "A plugin could not be loaded.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un module n’a pas pu être chargé."
           }
         }
       }
@@ -161,6 +211,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Alignement"
+          }
+        }
+      }
+    },
+    "Another plugin already uses the identifier “%@”.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un autre module utilise déjà l’identifiant « %@ »."
+          }
+        }
+      }
+    },
+    "Any change it made before failing can be undone.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vous pouvez annuler les modifications faites avant l’échec."
           }
         }
       }
@@ -878,6 +948,16 @@
         }
       }
     },
+    "Fix the plugin, then choose Reload Plugins.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Corrigez le module, puis choisissez Recharger les modules."
+          }
+        }
+      }
+    },
     "Float a palette of the main tools over the document; drag it where you like": {
       "localizations": {
         "fr": {
@@ -1159,6 +1239,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "Isométrique"
+          }
+        }
+      }
+    },
+    "Its script threw: %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Son script a échoué : %@"
+          }
+        }
+      }
+    },
+    "Its script “%@” cannot be read.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Son script « %@ » est illisible."
+          }
+        }
+      }
+    },
+    "JavaScript is unavailable.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "JavaScript n’est pas disponible."
           }
         }
       }
@@ -1555,6 +1665,16 @@
         }
       }
     },
+    "No Plugin Commands": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aucune commande de module"
+          }
+        }
+      }
+    },
     "None": {
       "localizations": {
         "fr": {
@@ -1757,6 +1877,16 @@
         }
       }
     },
+    "Plugins": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modules"
+          }
+        }
+      }
+    },
     "Points": {
       "localizations": {
         "fr": {
@@ -1844,6 +1974,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Rouge"
+          }
+        }
+      }
+    },
+    "Reload Plugins": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recharger les modules"
           }
         }
       }
@@ -2284,6 +2424,16 @@
         }
       }
     },
+    "Show Plugins Folder": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Afficher le dossier des modules"
+          }
+        }
+      }
+    },
     "Show or hide the layers panel": {
       "localizations": {
         "fr": {
@@ -2400,6 +2550,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Continu"
+          }
+        }
+      }
+    },
+    "Some plugins could not be loaded.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Certains modules n’ont pas pu être chargés."
           }
         }
       }
@@ -2552,6 +2712,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "La formule n’a pas pu être lue : %@"
+          }
+        }
+      }
+    },
+    "The plugin command could not finish.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La commande du module n’a pas pu se terminer."
+          }
+        }
+      }
+    },
+    "The plugin command “%@” is not installed.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La commande de module « %@ » n’est pas installée."
           }
         }
       }
@@ -2825,6 +3005,16 @@
         }
       }
     },
+    "plugin.json is missing or invalid.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "plugin.json est absent ou invalide."
+          }
+        }
+      }
+    },
     "text must be in braces.": {
       "extractionState": "manual",
       "localizations": {
@@ -2847,6 +3037,16 @@
         }
       }
     },
+    "unknown error": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "erreur inconnue"
+          }
+        }
+      }
+    },
     "“%@” cannot be used here.": {
       "extractionState": "manual",
       "localizations": {
@@ -2854,6 +3054,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "« %@ » ne peut pas être utilisé ici."
+          }
+        }
+      }
+    },
+    "“%@” failed: %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "« %@ » a échoué : %@"
           }
         }
       }

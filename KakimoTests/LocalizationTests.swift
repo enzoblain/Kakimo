@@ -33,4 +33,29 @@ struct LocalizationTests {
       #expect(fr(key) != "MISSING", "\(key) has no French translation")
     }
   }
+
+  @Test func pluginStringsAreTranslated() {
+    for key in [
+      "Plugins", "No Plugin Commands", "Reload Plugins", "Show Plugins Folder",
+      "The plugin command could not finish.", "Any change it made before failing can be undone.",
+      "A plugin could not be loaded.", "Some plugins could not be loaded.",
+      "Fix the plugin, then choose Reload Plugins.",
+      "The plugin command “%@” is not installed.", "“%@” failed: %@",
+      "plugin.json is missing or invalid.", "Its script “%@” cannot be read.",
+      "Another plugin already uses the identifier “%@”.", "JavaScript is unavailable.",
+      "Its script threw: %@", "unknown error",
+    ] {
+      #expect(fr(key) != "MISSING", "\(key) has no French translation")
+    }
+  }
+
+  @Test func failedPluginCountAgreesInFrench() {
+    let locale = Locale(identifier: "fr")
+    func title(_ count: Int) -> String {
+      String(
+        localized: "\(count) Plugins Could Not Be Loaded…", bundle: french, locale: locale)
+    }
+    #expect(title(1) == "1 module n’a pas pu être chargé…")
+    #expect(title(3) == "3 modules n’ont pas pu être chargés…")
+  }
 }
