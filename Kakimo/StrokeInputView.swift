@@ -9,6 +9,9 @@ enum TextPick {
   case drag(CGPoint, CGPoint, rectangle: Bool)
   /// The word or the line under a point (double or triple click).
   case unit(CGPoint, PDFText.Unit)
+
+  /// Whether a drag takes a rectangle: ⌥ flips what the toolbox's switch says.
+  static func takesRectangle(option: Bool, switchOn: Bool) -> Bool { option != switchOn }
 }
 
 /// The kind of device a stroke is being drawn with, as far as AppKit can tell.

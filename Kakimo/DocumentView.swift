@@ -304,7 +304,7 @@ struct DocumentView: View {
       .onChange(of: textRectangle) {
         // Changing the selection type picks the same drag again in the new way.
         guard let chosen = textSelection, case .drag(let a, let b, _) = chosen.pick else { return }
-        pickText(on: chosen.page, .drag(a, b, rectangle: textRectangle))
+        pickText(on: chosen.page, .drag(a, b, rectangle: false))
       }
       .onAppear { if navigator == nil { navigator = PDFNavigator(document: document) } }
       .onChange(of: query) {
@@ -893,7 +893,8 @@ struct DocumentView: View {
     switch pick {
     case .drag(let start, let end, let option):
       found = document.selectText(
-        on: page, from: start, to: end, rectangle: option != textRectangle)
+        on: page, from: start, to: end,
+        rectangle: TextPick.takesRectangle(option: option, switchOn: textRectangle))
     case .unit(let point, let unit):
       found = document.selectText(on: page, at: point, unit: unit)
     }
