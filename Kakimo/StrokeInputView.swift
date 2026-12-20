@@ -22,11 +22,13 @@ enum DrawingTool: Hashable {
   case strokeEraser
   /// Selects the text of a PDF page, to copy or highlight.
   case selectText
+  /// Draws nothing: a click follows the link under it.
+  case hand
 
   /// The eraser mode of this tool, or `nil` for the pen.
   var eraserMode: Eraser.Mode? {
     switch self {
-    case .pen, .selectText: nil
+    case .pen, .selectText, .hand: nil
     case .partialEraser: .partial
     case .strokeEraser: .stroke
     }
@@ -70,6 +72,12 @@ struct StrokeInput: NSViewRepresentable {
   /// Called as a text selection drag moves, with where it began and where it is; `nil` ends a
   /// selection that a plain click cleared.
   var onSelectText: ((CGPoint, CGPoint)?) -> Void = { _ in }
+  /// The PDF page's links, followed by a click with the hand tool or a ⌘-click.
+  var links: [PDFLink] = []
+  /// The areas of the search results to highlight, in page coordinates.
+  var matches: [CGRect] = []
+  /// Called with the target of a link that was clicked.
+  var onLink: (PDFLinkTarget) -> Void = { _ in }
   /// Called for every sample of the stroke being drawn.
   var onSample: (InputSample) -> Void
   /// Called with each finished stroke.
@@ -86,6 +94,9 @@ struct StrokeInput: NSViewRepresentable {
     view.pageSize = pageSize
     view.background = background
     view.pdfPage = pdfPage
+    view.links = links
+    view.matches = matches
+    view.onLink = onLink
     view.strokes = strokes
     view.strokesBelow = strokesBelow
     view.strokesAbove = strokesAbove
@@ -105,6 +116,9 @@ struct StrokeInput: NSViewRepresentable {
     view.pageSize = pageSize
     view.background = background
     view.pdfPage = pdfPage
+    view.links = links
+    view.matches = matches
+    view.onLink = onLink
     view.strokes = strokes
     view.strokesBelow = strokesBelow
     view.strokesAbove = strokesAbove
@@ -176,6 +190,16 @@ final class StrokeInputView: NSView {
       if pdfPage !== oldValue { needsDisplay = true }
     }
   }
+  /// The PDF page's links, followed by a click with the hand tool or a ⌘-click.
+  var links: [PDFLink] = []
+  /// The areas of the search results to highlight, in page coordinates.
+  var matches: [CGRect] = [] {
+    didSet {
+      if matches != oldValue { needsDisplay = true }
+    }
+  }
+  /// Called with the target of a link that was clicked.
+  var onLink: (PDFLinkTarget) -> Void = { _ in }
   /// Called for every sample of the stroke being drawn.
   var onSample: (InputSample) -> Void = { _ in }
   /// Called with each finished stroke.
@@ -242,6 +266,13 @@ final class StrokeInputView: NSView {
   override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
   override func mouseDown(with event: NSEvent) {
+    let location = convert(event.locationInWindow, from: nil)
+    if tool == .hand || event.modifierFlags.contains(.command) {
+      if let link = links.last(where: { $0.rect.contains(location) }) { onLink(link.target) }
+      if tool == .hand { return }
+      // A ⌘-click that missed every link draws like any other click.
+      if links.contains(where: { $0.rect.contains(location) }) { return }
+    }
     // The mode is fixed for the whole gesture, so lifting the pen mid-way cannot switch it.
     // A pen flipped to its eraser end uses the selected eraser, or the partial one.
     if tool == .selectText {
@@ -252,7 +283,6 @@ final class StrokeInputView: NSView {
     erasing = tabletDevice == .eraser ? (tool.eraserMode ?? .partial) : tool.eraserMode
     if let mode = erasing {
       onEraseStart()
-      let location = convert(event.locationInWindow, from: nil)
       eraserPosition = (location.x, location.y)
       erase(mode: mode, to: eraserPosition)
       return
@@ -297,6 +327,10 @@ final class StrokeInputView: NSView {
     StrokeRenderer.draw(strokesBelow, pen: pen, in: context, dirtyRect: dirtyRect)
     StrokeRenderer.draw(strokes, pen: pen, in: context, dirtyRect: dirtyRect)
     StrokeRenderer.draw(strokesAbove, pen: pen, in: context, dirtyRect: dirtyRect)
+    if !matches.isEmpty {
+      context.setFillColor(NSColor.systemYellow.withAlphaComponent(0.4).cgColor)
+      for rect in matches where rect.intersects(dirtyRect) { context.fill(rect) }
+    }
     if let stroke {
       StrokeRenderer.draw([stroke], pen: pen, in: context, dirtyRect: dirtyRect)
     }
