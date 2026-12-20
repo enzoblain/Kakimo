@@ -233,7 +233,7 @@ Counts are at the end.
 | Undo / Redo shortcuts | Ctrl+Z, Ctrl+Shift+Z / Ctrl+Y | ⌘Z, ⇧⌘Z | ✅ (NSDocument undo manager) | `Kit/Document.undoManager` |
 | Granularity: stroke, erase gesture, transform, text edit, page op, layer op | One step each | Same; action names in the menu ("Undo Move") | ✅ named steps | `Kit/Page.record`, `Kit/Document.record` |
 | Unlimited | Yes | Same | ✅ | — |
-| Undo selects the restored objects | Restores; selection kept for some actions | — | ✅ text boxes, pictures and formulas stay selected through undo; selected strokes are deselected, since they are named by position and an undo can shift it | `Kit/Page.layers didSet` |
+| Undo selects the restored objects | Restores; selection kept for some actions | — | 🟡 text boxes, pictures and formulas stay selected through undo; selected strokes are deselected (named by position, which undo can shift) and restored strokes are not reselected. Handed to a later task: reselect strokes after undoing a move or transform | `Kit/Page.layers didSet` |
 
 ## 15. Pages
 
@@ -445,8 +445,8 @@ Counts are at the end.
 
 | Status | Count |
 |---|---|
-| ✅ same | 186 |
-| 🟡 partial / different | 53 |
+| ✅ same | 185 |
+| 🟡 partial / different | 54 |
 | ❌ missing | 46 |
 | ⏭ out of scope or handed to another task | 7 |
 | 🖐 hand test needed | 3 rows whose status is 🖐 only, plus 18 🖐 checks attached to other rows |

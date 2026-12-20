@@ -329,7 +329,7 @@ struct DocumentView: View {
         horizontal: layout.scrollsHorizontally),
       page != current
     else { return }
-    clearSelections()
+    // Scrolling never deselects: only an explicit jump does, as a click on a page does not.
     currentIndex = page
   }
 

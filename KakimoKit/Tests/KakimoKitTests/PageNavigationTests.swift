@@ -54,6 +54,17 @@ struct PageNavigationTests {
     #expect(result == 2)
   }
 
+  @Test("a centered horizontal strip is measured from its own left edge")
+  func centeredStrip() {
+    let wide = [PageSize](repeating: PageSize(width: 600, height: 200), count: 2)
+    let rows = PageLayout.horizontal.rows(pageCount: 2)
+    // Strip is 1210 wide in 1600: pages start at 195 and 805.
+    let result = PageNavigation.page(
+      at: CGPoint(x: 800, y: 50), rows: rows, sizes: wide, zoom: 1, margin: 10,
+      canvasWidth: 1600, horizontal: true)
+    #expect(result == 0)
+  }
+
   @Test("no pages gives no page")
   func empty() {
     #expect(

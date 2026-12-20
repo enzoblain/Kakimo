@@ -24,7 +24,11 @@ public enum PageNavigation {
   ) -> Int? {
     guard !rows.isEmpty, sizes.count == rows.reduce(0, { $0 + $1.count }) else { return nil }
     if horizontal {
-      var left = margin
+      let strip =
+        rows[0].reduce(0.0) { $0 + sizes[$1].width * zoom }
+        + margin * Double(rows[0].count - 1)
+      // The strip is centered when it is narrower than the canvas.
+      var left = max((canvasWidth - strip) / 2, margin)
       var best = rows[0][0]
       for index in rows[0] {
         let width = sizes[index].width * zoom
