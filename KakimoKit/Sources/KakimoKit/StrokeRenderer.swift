@@ -40,26 +40,14 @@ public enum StrokeRenderer {
     if pen.kind == .highlighter { context.setBlendMode(.multiply) }
     let color = pen.renderedColor
 
-    if pen.fill > 0 && samples.count >= 3 {
-      let area = CGMutablePath()
-      area.addLines(between: samples.map { CGPoint(x: $0.x, y: $0.y) })
-      area.closeSubpath()
+    if let area = fillArea(of: samples, pen: pen) {
       context.setFillColor(red: color[0], green: color[1], blue: color[2], alpha: pen.fill)
       context.addPath(area)
       context.fillPath(using: .winding)
     }
 
     context.setFillColor(red: color[0], green: color[1], blue: color[2], alpha: color[3])
-    if let pattern = pen.dash.pattern {
-      let unit = max(pen.width, 1)
-      let path = CGMutablePath()
-      for run in dashRuns(of: samples, pattern: pattern.map { $0 * unit }) {
-        path.addPath(outline(of: run))
-      }
-      context.addPath(path)
-    } else {
-      context.addPath(outline(of: samples))
-    }
+    context.addPath(outline(of: samples, pen: pen))
     context.fillPath(using: .winding)
   }
 
@@ -70,6 +58,42 @@ public enum StrokeRenderer {
   ///   - context: The context to draw into.
   public static func draw(_ stroke: Stroke, in context: CGContext) {
     draw(stroke, pen: stroke.pen, in: context)
+  }
+
+  /// The filled outline of a stroke's line, dashes included, in page coordinates, or `nil`
+  /// for an empty stroke.
+  ///
+  /// It is the shape ``draw(_:pen:in:)`` fills with the ink, so vector exports match the screen.
+  static func outlinePath(of stroke: Stroke, pen: Pen) -> CGPath? {
+    let samples = smoothedSamples(of: stroke, pen: pen)
+    guard !samples.isEmpty else { return nil }
+    return outline(of: samples, pen: pen)
+  }
+
+  /// The area a stroke's fill covers, in page coordinates, or `nil` when the pen has no fill
+  /// or the stroke encloses nothing.
+  static func fillAreaPath(of stroke: Stroke, pen: Pen) -> CGPath? {
+    fillArea(of: smoothedSamples(of: stroke, pen: pen), pen: pen)
+  }
+
+  /// The ink outline of a centerline: whole, or cut into the pen's dashes.
+  private static func outline(of samples: [Sample], pen: Pen) -> CGPath {
+    guard let pattern = pen.dash.pattern else { return outline(of: samples) }
+    let unit = max(pen.width, 1)
+    let path = CGMutablePath()
+    for run in dashRuns(of: samples, pattern: pattern.map { $0 * unit }) {
+      path.addPath(outline(of: run))
+    }
+    return path
+  }
+
+  /// The centerline closed by a straight line from its end to its start, when the pen fills.
+  private static func fillArea(of samples: [Sample], pen: Pen) -> CGPath? {
+    guard pen.fill > 0, samples.count >= 3 else { return nil }
+    let area = CGMutablePath()
+    area.addLines(between: samples.map { CGPoint(x: $0.x, y: $0.y) })
+    area.closeSubpath()
+    return area
   }
 
   /// Draws strokes with one pen, skipping those that cannot touch a region.

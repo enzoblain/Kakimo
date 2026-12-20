@@ -9,7 +9,7 @@ struct DocumentFormatTests {
   /// backgrounds (every pattern, colored paper and lines, custom spacing), several layers with
   /// names, visibility and an active layer that is not the top one, strokes with pressure, tilt
   /// and time, strokes of every pen kind and dash with colors, opacity, fill and polylines, an
-  /// empty layer, an empty stroke and attachments.
+  /// empty layer, an empty stroke, a page on an attached PDF with highlights, and attachments.
   private func makeFullDocument() -> Document {
     var generator = SystemRandomNumberGenerator()
     func randomStroke(count: Int, pen: Pen = .standard, isPolyline: Bool = false) -> Stroke {
@@ -56,8 +56,20 @@ struct DocumentFormatTests {
         background: PageBackground(
           style: style, paperColor: [0.9, 0.95, 1, 1], lineColor: [0, 0, 0, 1], spacing: 12))
     }
+    let annotated = Page(
+      size: PageSize(width: 612, height: 792),
+      layers: [Layer(strokes: [randomStroke(count: 6, pen: .highlighter, isPolyline: true)])],
+      pdf: PDFPageReference(attachment: "background.pdf", index: 2),
+      highlights: [
+        Highlight(
+          rects: [
+            CGRect(x: 72, y: 100, width: 240, height: 14),
+            CGRect(x: 72, y: 116, width: 180.5, height: 14),
+          ], color: [1, 0.9, 0.2, 0.4]),
+        Highlight(rects: [CGRect(x: 300, y: 400, width: 50, height: 12)]),
+      ])
     return Document(
-      pages: [first, second, third] + others,
+      pages: [first, second, third, annotated] + others,
       attachments: [
         "background.pdf": Data("%PDF-1.7 not really".utf8),
         "image 1.png": Data((0..<256).map { UInt8($0) }),
@@ -73,6 +85,8 @@ struct DocumentFormatTests {
       #expect(page.background == expected.background)
       #expect(page.layers == expected.layers)
       #expect(page.activeLayerID == expected.activeLayerID)
+      #expect(page.pdf == expected.pdf)
+      #expect(page.highlights == expected.highlights)
     }
     #expect(loaded.attachments == original.attachments)
   }
@@ -188,7 +202,7 @@ struct DocumentFormatTests {
         "name":"Ink","strokes":[{"pen":{"color":[0,0,0,1],"dash":"solid","fill":0,"kind":"pen",\
         "minimumPressureWidth":0.25,"width":1.41},\
         "points":[10,20,0.5,-0.25,0.75,0,30.5,40,1,0,0,0.125],"polyline":false}],\
-        "visible":true}],"width":612}],"version":4}
+        "visible":true}],"width":612}],"version":5}
         """)
   }
 
@@ -278,6 +292,56 @@ struct DocumentFormatTests {
     #expect(strokes.first?["polyline"] as? Bool == false)
   }
 
+  @Test func version3PdfPageOpensWithStandardPenStrokes() throws {
+    let wrapper = package(
+      json: """
+        {"format":"kakimo","version":3,"pages":[{"width":612,"height":792,\
+        "activeLayer":"6F1C2A4E-0B7D-4E8A-9C3F-2D5B8E1A7C40","background":{"style":"plain",\
+        "paperColor":[1,1,1,1],"lineColor":[0,0,0,1],"spacing":10},\
+        "pdf":{"attachment":"lecture.pdf","page":1},"layers":[\
+        {"id":"6F1C2A4E-0B7D-4E8A-9C3F-2D5B8E1A7C40","name":"A","visible":true,"strokes":[\
+        {"points":[1,2,0.5,0,0,0,3,4,0.5,0,0,0.1]}]}]}]}
+        """,
+      attachments: ["lecture.pdf": FileWrapper(regularFileWithContents: Data("%PDF".utf8))])
+    let document = try Document(fileWrapper: wrapper)
+    let page = document.pages[0]
+    #expect(page.pdf == PDFPageReference(attachment: "lecture.pdf", index: 1))
+    #expect(page.highlights.isEmpty)
+    let stroke = try #require(page.strokes.first)
+    #expect(stroke.pen == .standard)
+    #expect(!stroke.isPolyline)
+    #expect(try json(document)["version"] as? Int == DocumentFormat.currentVersion)
+  }
+
+  @Test func version4HighlightsOpenWithStandardPenStrokes() throws {
+    let wrapper = package(
+      json: """
+        {"format":"kakimo","version":4,"pages":[{"width":100,"height":50,\
+        "activeLayer":"6F1C2A4E-0B7D-4E8A-9C3F-2D5B8E1A7C40","background":{"style":"plain",\
+        "paperColor":[1,1,1,1],"lineColor":[0,0,0,1],"spacing":10},\
+        "highlights":[{"id":"0C2E8B5A-3F1D-4A7C-9E6B-5D4A3C2B1A09","rects":[[1,2,30,4]],\
+        "color":[1,0.9,0.2,0.4]}],"layers":[\
+        {"id":"6F1C2A4E-0B7D-4E8A-9C3F-2D5B8E1A7C40","name":"A","visible":true,"strokes":[\
+        {"points":[1,2,0.5,0,0,0,3,4,0.5,0,0,0.1]}]}]}]}
+        """)
+    let document = try Document(fileWrapper: wrapper)
+    let page = document.pages[0]
+    #expect(page.pdf == nil)
+    #expect(
+      page.highlights == [
+        Highlight(
+          id: try #require(UUID(uuidString: "0C2E8B5A-3F1D-4A7C-9E6B-5D4A3C2B1A09")),
+          rects: [CGRect(x: 1, y: 2, width: 30, height: 4)], color: [1, 0.9, 0.2, 0.4])
+      ])
+    let stroke = try #require(page.strokes.first)
+    #expect(stroke.pen == .standard)
+    #expect(!stroke.isPolyline)
+    let saved = try json(document)
+    #expect(saved["version"] as? Int == DocumentFormat.currentVersion)
+    let pages = try #require(saved["pages"] as? [[String: Any]])
+    #expect((pages.first?["highlights"] as? [Any])?.count == 1)
+  }
+
   @Test func everyPenStyleRoundTrips() throws {
     let pens =
       Pen.Dash.allCases.map { Pen(color: [0.2, 0.3, 0.4, 0.5], width: 7, dash: $0, fill: 0.75) }
@@ -295,7 +359,7 @@ struct DocumentFormatTests {
   @Test func outOfRangePenValuesAreClamped() throws {
     let wrapper = package(
       json: """
-        {"format":"kakimo","version":4,"pages":[{"width":100,"height":50,\
+        {"format":"kakimo","version":5,"pages":[{"width":100,"height":50,\
         "activeLayer":"6F1C2A4E-0B7D-4E8A-9C3F-2D5B8E1A7C40","background":{"style":"plain",\
         "paperColor":[1,1,1,1],"lineColor":[0,0,0,1],"spacing":10},"layers":[\
         {"id":"6F1C2A4E-0B7D-4E8A-9C3F-2D5B8E1A7C40","name":"A","visible":true,"strokes":[\
@@ -316,15 +380,15 @@ struct DocumentFormatTests {
 
   @Test func refusesALaterVersion() {
     expectError(
-      .unsupportedVersion(5),
-      opening: package(json: #"{"format":"kakimo","version":5,"pages":"anything"}"#))
+      .unsupportedVersion(6),
+      opening: package(json: #"{"format":"kakimo","version":6,"pages":"anything"}"#))
   }
 
   @Test func refusesBrokenStrokeStyles() {
     func document(stroke: String) -> FileWrapper {
       package(
         json: """
-          {"format":"kakimo","version":4,"pages":[{"width":100,"height":50,\
+          {"format":"kakimo","version":5,"pages":[{"width":100,"height":50,\
           "activeLayer":"6F1C2A4E-0B7D-4E8A-9C3F-2D5B8E1A7C40","background":{"style":"plain",\
           "paperColor":[1,1,1,1],"lineColor":[0,0,0,1],"spacing":10},"layers":[\
           {"id":"6F1C2A4E-0B7D-4E8A-9C3F-2D5B8E1A7C40","name":"A","visible":true,\

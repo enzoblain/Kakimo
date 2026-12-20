@@ -1,6 +1,6 @@
 # Kakimo file format
 
-Format version: **4**.
+Format version: **5**.
 
 A Kakimo document is a package: a folder with the `.kakimo` extension that macOS shows as a single file. It holds the document as one JSON file and its attachments as plain files, so it can be read without Kakimo and diffs reasonably under version control.
 
@@ -41,6 +41,27 @@ UTF-8 JSON. Writers sort object keys and add no whitespace, so saving the same d
 | `layers` | array of [layers](#layer) | The layers from bottom to top. At least one; their `id`s are distinct. |
 | `activeLayer` | string (UUID) | The `id` of the layer new strokes go to. If no layer has this `id`, readers use the top layer. |
 | `background` | [background](#background) | The paper under the layers. Required from version 2; a version 1 page has none and opens on plain white paper. |
+| `pdf` | [PDF page](#pdf-page) | Optional, from version 3. The page of an attached PDF drawn as the paper, under the layers. |
+| `highlights` | array of [highlights](#highlight) | Optional, from version 4. Highlights over the page's text, drawn over the paper and under the layers. |
+
+### PDF page
+
+| Key | Type | Description |
+|---|---|---|
+| `attachment` | string | The file name of the PDF in `attachments/`. A valid attachment name. |
+| `page` | integer | The page's position in that PDF, starting at 0. Not negative. |
+
+A page with a `pdf` is drawn on white paper, then the PDF page fitted into the page area, then the strokes; its `background` pattern is not drawn. A reader that finds the attachment missing or the page out of range draws the page on its `background` alone and keeps the reference, so no data is lost on save. `width` and `height` stay what the writer chose, normally the PDF page's crop box, turned by its rotation.
+
+### Highlight
+
+| Key | Type | Description |
+|---|---|---|
+| `id` | string | A UUID, distinct on its page. |
+| `rects` | array of arrays | One rectangle per highlighted line, each as `[x, y, width, height]` in the page's coordinates (points, origin at the top left). |
+| `color` | array of 4 numbers | Red, green, blue and alpha, 0 to 1. |
+
+Highlights are drawn with a multiply blend so the text below stays readable.
 
 ### Background
 
@@ -67,8 +88,8 @@ Readers clamp a color component outside 0 to 1 and a spacing under 2 to the near
 | Key | Type | Description |
 |---|---|---|
 | `points` | array of numbers | The points of the stroke in drawing order, flat, six numbers per point (see below). Its length is a multiple of 6; it may be empty. |
-| `pen` | [pen](#pen) | The stroke's style. Required from version 4; a stroke of an earlier version has none and opens with the standard pen (thin black ink, solid, no fill). |
-| `polyline` | boolean | Whether the points are joined by straight segments (shapes: lines, rectangles, arrows…) instead of a smooth curve (freehand ink). Required from version 4; a stroke of an earlier version has none and opens as freehand. |
+| `pen` | [pen](#pen) | The stroke's style. Required from version 5; a stroke of an earlier version has none and opens with the standard pen (thin black ink, solid, no fill). |
+| `polyline` | boolean | Whether the points are joined by straight segments (shapes: lines, rectangles, arrows…) instead of a smooth curve (freehand ink). Required from version 5; a stroke of an earlier version has none and opens as freehand. |
 
 Each point is six consecutive numbers, all finite:
 
@@ -139,7 +160,39 @@ A one-page US Letter document on ruled paper, with one layer and a two-point str
       "width": 612
     }
   ],
-  "version": 4
+  "version": 5
+}
+```
+
+A page annotating the first page of an attached `lecture.pdf`, with one highlight, looks like this; the package then holds `attachments/lecture.pdf`:
+
+```json
+{
+  "activeLayer": "6F1C2A4E-0B7D-4E8A-9C3F-2D5B8E1A7C40",
+  "background": {
+    "lineColor": [0, 0, 0, 1],
+    "paperColor": [1, 1, 1, 1],
+    "spacing": 20,
+    "style": "plain"
+  },
+  "height": 792,
+  "highlights": [
+    {
+      "color": [1, 0.9, 0.2, 0.4],
+      "id": "0C2E8B5A-3F1D-4A7C-9E6B-5D4A3C2B1A09",
+      "rects": [[72, 100, 240, 14]]
+    }
+  ],
+  "layers": [
+    {
+      "id": "6F1C2A4E-0B7D-4E8A-9C3F-2D5B8E1A7C40",
+      "name": "Ink",
+      "strokes": [],
+      "visible": true
+    }
+  ],
+  "pdf": { "attachment": "lecture.pdf", "page": 0 },
+  "width": 612
 }
 ```
 
@@ -148,7 +201,7 @@ A one-page US Letter document on ruled paper, with one layer and a two-point str
 - A reader reads every version up to its own and refuses a file with a later `version`, reporting it as written by a newer Kakimo, rather than opening it and dropping what it does not know on the next save. It reads `format` and `version` before the rest, so a later version is reported as such even when its body no longer fits this schema.
 - Readers ignore keys they do not know.
 - Adding an element that older readers could ignore without losing data on save is still a new version, since they would drop it when saving: every change to what a document holds increases `version`, and this file describes each version's additions.
-- A reader refuses, as corrupted, a file that breaks a rule above: missing or mistyped keys, no page, a page without layers or with two layers sharing an `id`, a non-positive or non-finite page size, a page of version 2 or later without `background`, a stroke of version 4 or later without `pen` or `polyline`, a background `style`, pen `kind` or `dash` this version does not know, a color without exactly four components, a `points` length that is not a multiple of 6, a non-finite number, or an `attachments` entry that is not a folder or holds a subfolder.
+- A reader refuses, as corrupted, a file that breaks a rule above: missing or mistyped keys, no page, a page without layers or with two layers sharing an `id`, a non-positive or non-finite page size, a page of version 2 or later without `background`, a `pdf` with a negative `page` or an invalid `attachment` name, a highlight rectangle without four numbers, a stroke of version 5 or later without `pen` or `polyline`, a background `style`, pen `kind` or `dash` this version does not know, a color without exactly four components, a `points` length that is not a multiple of 6, a non-finite number, or an `attachments` entry that is not a folder or holds a subfolder.
 
 ## History
 
@@ -156,5 +209,6 @@ A one-page US Letter document on ruled paper, with one layer and a two-point str
 |---|---|
 | 1 | First version: pages with size, layers with name and visibility, active layer, strokes with pressure, tilt and time, attachments. |
 | 2 | Page `background`: pattern, paper color, line color and spacing. Version 1 pages open on plain white paper. |
-| 3 | Reserved for the page `pdf` reference of milestone M3 (PDF backgrounds), not yet part of this specification. |
-| 4 | Stroke `pen` (kind, color and opacity, width, pressure share, dash, fill) and `polyline`. Strokes of earlier versions open with the standard pen, as freehand. |
+| 3 | Page `pdf`: the page of an attached PDF drawn as the paper. Older pages have none. |
+| 4 | Page `highlights`: highlights over the page's text. Older pages have none. |
+| 5 | Stroke `pen` (kind, color and opacity, width, pressure share, dash, fill) and `polyline`. Strokes of earlier versions open with the standard pen, as freehand. |
