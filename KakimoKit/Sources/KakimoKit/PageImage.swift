@@ -12,6 +12,8 @@ public struct PageImage: Identifiable, Hashable, Sendable {
   /// Where the picture is drawn, in the page's coordinates (points, origin at the top left).
   /// Its shape is the picture's own unless the user stretched it.
   public var rect: CGRect
+  /// The address the picture opens when clicked, or `nil`.
+  public var link: String?
 
   /// Creates a placed picture.
   ///
@@ -19,10 +21,12 @@ public struct PageImage: Identifiable, Hashable, Sendable {
   ///   - id: The identity; a new one by default.
   ///   - attachment: The file name of the picture in the document's attachments.
   ///   - rect: Where it is drawn, in page coordinates.
-  public init(id: UUID = UUID(), attachment: String, rect: CGRect) {
+  ///   - link: The address it opens when clicked.
+  public init(id: UUID = UUID(), attachment: String, rect: CGRect, link: String? = nil) {
     self.id = id
     self.attachment = attachment
     self.rect = rect
+    self.link = link
   }
 }
 

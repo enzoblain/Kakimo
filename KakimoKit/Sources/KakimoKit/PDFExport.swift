@@ -48,5 +48,8 @@ public enum PDFExporter {
     ImageRenderer.draw(page.images, source: document.image(named:), in: context)
     StrokeRenderer.draw(page.visibleStrokes, in: context)
     TextRenderer.draw(page.textBoxes, in: context)
+    ObjectLink.addAnnotations(
+      images: page.images, textBoxes: page.textBoxes, pageHeight: page.size.height,
+      in: context)
   }
 }

@@ -147,6 +147,8 @@ struct StrokeInput: NSViewRepresentable {
   var onTextCommit: (TextBox, TextBox?) -> Void = { _, _ in }
   /// Called as the text is typed, so the page holds it if the document is saved mid-edit.
   var onTextPreview: (TextBox) -> Void = { _ in }
+  /// Called with the box when an edit starts.
+  var onTextEditStart: (TextBox) -> Void = { _ in }
   /// The areas of the selected text, drawn over the paper.
   var textSelection: [CGRect] = []
   /// Called as a text selection drag moves, with where it began and where it is; `nil` ends a
@@ -223,6 +225,7 @@ struct StrokeInput: NSViewRepresentable {
     view.textStyle = textStyle
     view.onTextCommit = onTextCommit
     view.onTextPreview = onTextPreview
+    view.onTextEditStart = onTextEditStart
     view.textSelection = textSelection
     view.onSelectText = onSelectText
     view.onSample = onSample
@@ -267,6 +270,7 @@ struct StrokeInput: NSViewRepresentable {
     view.textStyle = textStyle
     view.onTextCommit = onTextCommit
     view.onTextPreview = onTextPreview
+    view.onTextEditStart = onTextEditStart
     view.textSelection = textSelection
     view.onSelectText = onSelectText
     view.onSample = onSample
@@ -369,6 +373,9 @@ final class StrokeInputView: NSView, NSUserInterfaceValidations {
       box.isBold = textStyle.isBold
       box.alignment = textStyle.alignment
       box.color = textStyle.color
+      // The link follows the popover only when it was changed there, so styling another box
+      // does not give it the link of the one edited before.
+      if textStyle.link != oldValue.link { box.link = textStyle.link }
       editing?.box = box
       editing?.view.restyle(box)
       needsDisplay = true
@@ -378,6 +385,8 @@ final class StrokeInputView: NSView, NSUserInterfaceValidations {
   var onTextCommit: (TextBox, TextBox?) -> Void = { _, _ in }
   /// Called as the text is typed.
   var onTextPreview: (TextBox) -> Void = { _ in }
+  /// Called with the box when an edit starts.
+  var onTextEditStart: (TextBox) -> Void = { _ in }
   /// The text box being edited and the text view that edits it.
   private var editing: (box: TextBox, view: TextEditorView)?
   /// Observes the window closing, to end the edit in progress.
@@ -591,6 +600,10 @@ final class StrokeInputView: NSView, NSUserInterfaceValidations {
     window?.makeFirstResponder(self)
     let location = convert(event.locationInWindow, from: nil)
     if tool == .hand || event.modifierFlags.contains(.command) {
+      if let url = objectLink(at: location) {
+        onLink(.url(url))
+        return
+      }
       if let link = links.last(where: { $0.rect.contains(location) }) { onLink(link.target) }
       if tool == .hand { return }
       // A ⌘-click that missed every link draws like any other click.
@@ -715,6 +728,15 @@ final class StrokeInputView: NSView, NSUserInterfaceValidations {
     onSelect([], false)
     imageDrag = (hit.id, .body, location, location, hit.rect, false)
     return true
+  }
+
+  /// The address of the linked text box or picture under a point, the top one first.
+  private func objectLink(at location: CGPoint) -> URL? {
+    if let box = textBoxes.last(where: { $0.bounds.contains(location) && $0.link != nil }) {
+      return ObjectLink.url(for: box.link)
+    }
+    return ObjectLink.url(
+      for: images.last(where: { $0.rect.contains(location) && $0.link != nil })?.link)
   }
 
   /// Frames the selected picture and draws a handle on each corner.
@@ -1461,6 +1483,7 @@ extension StrokeInputView {
     }
     addSubview(view)
     editing = (box, view)
+    onTextEditStart(box)
     window?.makeFirstResponder(view)
     needsDisplay = true
   }

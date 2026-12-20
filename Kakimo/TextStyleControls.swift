@@ -31,9 +31,24 @@ struct TextStyleControls: View {
       }
       .pickerStyle(.segmented)
       ColorPicker("Color", selection: color, supportsOpacity: false)
+      TextField("Link", text: link, prompt: Text("https://…"))
+        .help("Opens when you ⌘-click the text")
     }
     .padding()
     .frame(width: 260)
+  }
+
+  /// The link as typed. It is stored once it is a valid address, and removed when emptied.
+  @State private var typedLink = ""
+
+  private var link: Binding<String> {
+    Binding {
+      typedLink.isEmpty ? (style.link ?? "") : typedLink
+    } set: { text in
+      typedLink = text
+      style.link =
+        text.trimmingCharacters(in: .whitespaces).isEmpty ? nil : ObjectLink.normalized(text)
+    }
   }
 
   private var color: Binding<Color> {

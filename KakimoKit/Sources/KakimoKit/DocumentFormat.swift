@@ -171,6 +171,8 @@ struct DocumentFile: Codable {
     var bold: Bool
     var alignment: TextBox.Alignment
     var color: [Double]
+    /// Absent on a box without a link.
+    var link: String?
   }
 
   struct ImageFile: Codable {
@@ -178,6 +180,8 @@ struct DocumentFile: Codable {
     var attachment: String
     /// x, y, width, height.
     var rect: [Double]
+    /// Absent on a picture without a link.
+    var link: String?
   }
 
   struct HighlightFile: Codable {
@@ -275,14 +279,15 @@ struct DocumentFile: Codable {
             TextFile(
               id: box.id, text: box.text, x: box.x, y: box.y, width: box.width,
               font: box.fontName, size: box.size, bold: box.isBold, alignment: box.alignment,
-              color: box.color)
+              color: box.color, link: box.link)
           },
         images: page.images.isEmpty
           ? nil
           : page.images.map {
             ImageFile(
               id: $0.id, attachment: $0.attachment,
-              rect: [$0.rect.origin.x, $0.rect.origin.y, $0.rect.width, $0.rect.height])
+              rect: [$0.rect.origin.x, $0.rect.origin.y, $0.rect.width, $0.rect.height],
+              link: $0.link)
           })
     }
   }
@@ -348,7 +353,8 @@ extension DocumentFile.ImageFile {
     }
     return PageImage(
       id: id, attachment: attachment,
-      rect: CGRect(x: rect[0], y: rect[1], width: rect[2], height: rect[3]))
+      rect: CGRect(x: rect[0], y: rect[1], width: rect[2], height: rect[3]),
+      link: try ObjectLink.validated(link))
   }
 }
 
@@ -384,7 +390,7 @@ extension DocumentFile.TextFile {
     }
     return TextBox(
       id: id, text: text, x: x, y: y, width: width, fontName: font, size: size, isBold: bold,
-      alignment: alignment, color: color)
+      alignment: alignment, color: color, link: try ObjectLink.validated(link))
   }
 }
 
