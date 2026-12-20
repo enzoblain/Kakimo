@@ -53,7 +53,7 @@ Feature branch: `feature/pdf`.
 | 3.2 | Outline, clickable links, search, back navigation | 3.1 | `feat/pdf-navigation` | sidebar, PDFKit bridge | Outline and links jump to the right page; search highlights results; ⌘[ goes back | ⬜ |
 | 3.3 | Text selection, highlight and copy of PDF text | 3.1 | `feat/pdf-text` | tools | Selected text copies to the pasteboard; highlights are saved as annotations | ✅ |
 | 3.4 | Export to PDF with annotations flattened, and printing | 3.1 | `feat/pdf-export` | export | Exported PDF opens in Preview with every stroke and keeps the original text selectable | ✅ |
-| 3.5 | Export to PNG and SVG, whole document or layer by layer | 3.4 | `feat/pdf-image-export` | export | Snapshot tests on exported images; SVG strokes are vector paths | ⬜ |
+| 3.5 | Export to PNG and SVG, whole document or layer by layer | 3.4 | `feat/pdf-image-export` | export | Snapshot tests on exported images; SVG strokes are vector paths | 🔄 |
 
 ## M4 — Selection, shapes and geometry
 Feature branch: `feature/selection-shapes`.
