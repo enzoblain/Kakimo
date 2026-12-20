@@ -60,7 +60,7 @@ Feature branch: `feature/selection-shapes`.
 
 | # | Task | Depends on | Branch | Files | Done when | Status |
 |---|------|------------|--------|-------|-----------|--------|
-| 4.1 | Selection: lasso, rectangle, tap an object, across layers | 2.2, 2.5, 2.6 | `feat/selection-shapes-select` | tools, hit testing | Unit tests on hit testing; selection is visible and works on every layer | ⬜ |
+| 4.1 | Selection: lasso, rectangle, tap an object, across layers | 2.2, 2.5, 2.6 | `feat/selection-shapes-select` | tools, hit testing | Unit tests on hit testing; selection is visible and works on every layer | 🔄 |
 | 4.2 | Transform: move, resize, rotate, copy, paste, duplicate, z-order, recolor, resize stroke width | 4.1 | `feat/selection-shapes-transform` | tools, commands | Each operation is undoable and covered by a test | ⬜ |
 | 4.3 | Vertical space tool | 4.1 | `feat/selection-shapes-space` | tools | Inserting space moves everything below, across pages when needed | ⬜ |
 | 4.4 | Stroke styles and tools: dashes, dots, fill, opacity, color palette, highlighter, whiteout eraser, laser pointer, default tool | 1.4, 1.5, 1.6 | `feat/selection-shapes-styles` | tools, renderer, toolbar | Each style renders and saves; snapshot tests | ✅ |
