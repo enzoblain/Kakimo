@@ -1066,7 +1066,12 @@ final class StrokeInputView: NSView, NSUserInterfaceValidations {
     let location = convert(event.locationInWindow, from: nil)
     let point = StrokePoint(x: location.x, y: location.y, time: event.timestamp - strokeStart)
     return snapped && snapsToGrid
-      ? Snapping.snapToGrid(point, spacing: Snapping.defaultGridSpacing) : point
+      ? Snapping.snapToGrid(point, spacing: gridSpacing) : point
+  }
+
+  /// The snapping grid's spacing: the paper's own on grid and dot paper, so the grids match.
+  private var gridSpacing: Double {
+    Snapping.gridSpacing(for: background, showsPDF: pdfPage != nil)
   }
 
   /// Commits the spline being placed, if it has two distinct points.
@@ -1304,7 +1309,7 @@ final class StrokeInputView: NSView, NSUserInterfaceValidations {
 
   /// Draws the snapping grid under the ink.
   private func drawGrid(in context: CGContext, dirtyRect: NSRect) {
-    let spacing = Snapping.defaultGridSpacing
+    let spacing = gridSpacing
     context.saveGState()
     context.setStrokeColor(NSColor.systemBlue.withAlphaComponent(0.25).cgColor)
     context.setLineWidth(0.5)
