@@ -267,8 +267,11 @@ struct DocumentView: View {
     }
   }
 
-  /// The document being edited: the canvas with its panels, menus' actions and sheets.
-  private var editor: some View {
+  /// The canvas with its layers panel, outline sidebar, ruler and scrolling state.
+  ///
+  /// The editor is built in stages, each its own property: one long modifier chain is too slow
+  /// for the compiler to type-check on the CI runners.
+  private var editorCanvas: some View {
     scroller
       .inspector(isPresented: $showsLayers) {
         LayersPanel(page: document.pages[current])
@@ -293,6 +296,11 @@ struct DocumentView: View {
       } action: { _, new in
         viewport = new
       }
+  }
+
+  /// The canvas with the commands the menus act on in this window.
+  private var editorCommands: some View {
+    editorCanvas
       .focusedSceneValue(
         \.zoomActions,
         ZoomActions(
@@ -314,6 +322,11 @@ struct DocumentView: View {
       .focusedSceneValue(\.pluginTarget, PluginTarget(document: document, currentPage: current))
       .focusedSceneValue(\.toolbarActions, ToolbarActions(customize: { customizesToolbar = true }))
       .focusedSceneValue(\.showsThumbnails, $showsThumbnails)
+  }
+
+  /// The document being edited: the canvas with its panels, menus' actions and sheets.
+  private var editor: some View {
+    editorCommands
       .sheet(isPresented: $customizesToolbar) { ToolbarCustomizationSheet() }
       .sheet(item: $formulaRequest) { request in
         FormulaEditor(
@@ -336,14 +349,8 @@ struct DocumentView: View {
       }
       .onAppear { document.undoManager = undoManager }
       .onChange(of: undoManager) { document.undoManager = undoManager }
-      // Saving the tool styles rides on the background: one more modifier on the window's
-      // chain makes it too long for the compiler to type-check.
-      .background {
-        Color(nsColor: .underPageBackgroundColor)
-          .onChange(of: pens) {
-            DrawingSettingsStore.shared.styles = DrawingTool.stylesToSave(pens)
-          }
-      }
+      .onChange(of: pens) { DrawingSettingsStore.shared.styles = DrawingTool.stylesToSave(pens) }
+      .background(Color(nsColor: .underPageBackgroundColor))
       #if DEBUG
         .overlay(alignment: .topTrailing) {
           if showsInputOverlay {
