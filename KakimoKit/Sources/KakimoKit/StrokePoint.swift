@@ -3,7 +3,7 @@
 /// Values are normalized on creation so that every input device produces the same ranges:
 /// a mouse reports full pressure and no tilt, a trackpad its click force, a tablet pen all of
 /// them.
-public struct StrokePoint: Hashable, Sendable {
+public struct StrokePoint: Hashable, Sendable, Codable {
   /// The horizontal position on the page, in points from its left edge.
   public var x: Double
   /// The vertical position on the page, in points from its top edge.

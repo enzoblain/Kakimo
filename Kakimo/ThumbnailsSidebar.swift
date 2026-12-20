@@ -3,7 +3,7 @@ import SwiftUI
 
 /// A sidebar listing every page as a thumbnail: click to go to a page, drag to reorder.
 struct ThumbnailsSidebar: View {
-  /// The document whose pages are listed.
+  /// The document whose pages are listed, which also holds their PDF.
   let document: KakimoKit.Document
   /// The position of the current page.
   let current: Int
@@ -25,7 +25,7 @@ struct ThumbnailsSidebar: View {
     ) {
       ForEach(Array(document.pages.enumerated()), id: \.element.id) { index, page in
         VStack(spacing: 4) {
-          PageThumbnail(page: page, width: thumbnailWidth)
+          PageThumbnail(page: page, pdfPage: document.pdfPage(of: page), width: thumbnailWidth)
           Text("\(index + 1)").font(.caption).foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity)
@@ -44,23 +44,33 @@ struct ThumbnailsSidebar: View {
   }
 }
 
-/// A small picture of one page: its paper and the strokes of its visible layers.
+/// A small picture of one page: its paper or PDF page, highlights and visible strokes.
 struct PageThumbnail: View {
   /// The page to draw. Reading its layers here makes the picture follow every edit and undo.
   let page: Page
+  /// The PDF page drawn as the paper, `nil` for a page without a PDF.
+  let pdfPage: CGPDFPage?
   /// The thumbnail's width, in points; the height follows the page's proportions.
   let width: CGFloat
 
   var body: some View {
     let size = page.size
     let background = page.background
+    let highlights = page.highlights
     let strokes = page.visibleStrokes
     let scale = width / size.width
     Canvas { context, _ in
       context.withCGContext { cgContext in
         cgContext.scaleBy(x: scale, y: scale)
-        BackgroundRenderer.draw(background, size: size, in: cgContext, zoom: scale)
-        StrokeRenderer.draw(strokes, pen: Pen(), in: cgContext)
+        // Drawn like the page and its exports: the PDF replaces the paper's pattern.
+        if let pdfPage {
+          BackgroundRenderer.draw(.plain, size: size, in: cgContext, zoom: scale)
+          PDFBackground.draw(pdfPage, size: size, in: cgContext)
+        } else {
+          BackgroundRenderer.draw(background, size: size, in: cgContext, zoom: scale)
+        }
+        HighlightRenderer.draw(highlights, in: cgContext)
+        StrokeRenderer.draw(strokes, in: cgContext)
       }
     }
     .frame(width: width, height: size.height * scale)

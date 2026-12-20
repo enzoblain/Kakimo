@@ -49,23 +49,24 @@ Feature branch: `feature/pdf`.
 
 | # | Task | Depends on | Branch | Files | Done when | Status |
 |---|------|------------|--------|-------|-----------|--------|
-| 3.1 | Open a PDF as page backgrounds, PDF attached to the document | 2.2, 2.5, 2.6 | `feat/pdf-open` | model, renderer | A 200-page PDF opens and scrolls smoothly; it is stored in the document package | ⬜ |
-| 3.2 | Outline, clickable links, search, back navigation | 3.1 | `feat/pdf-navigation` | sidebar, PDFKit bridge | Outline and links jump to the right page; search highlights results; ⌘[ goes back | ⬜ |
-| 3.3 | Text selection, highlight and copy of PDF text | 3.1 | `feat/pdf-text` | tools | Selected text copies to the pasteboard; highlights are saved as annotations | ⬜ |
-| 3.4 | Export to PDF with annotations flattened, and printing | 3.1 | `feat/pdf-export` | export | Exported PDF opens in Preview with every stroke and keeps the original text selectable | ⬜ |
-| 3.5 | Export to PNG and SVG, whole document or layer by layer | 3.4 | `feat/pdf-image-export` | export | Snapshot tests on exported images; SVG strokes are vector paths | ⬜ |
+| 3.1 | Open a PDF as page backgrounds, PDF attached to the document | 2.2, 2.5, 2.6 | `feat/pdf-open` | model, renderer | A 200-page PDF opens and scrolls smoothly; it is stored in the document package | ✅ |
+| 3.2 | Outline, clickable links, search, back navigation | 3.1 | `feat/pdf-navigation` | sidebar, PDFKit bridge | Outline and links jump to the right page; search highlights results; ⌘[ goes back | ✅ |
+| 3.3 | Text selection, highlight and copy of PDF text | 3.1 | `feat/pdf-text` | tools | Selected text copies to the pasteboard; highlights are saved as annotations | ✅ |
+| 3.4 | Export to PDF with annotations flattened, and printing | 3.1 | `feat/pdf-export` | export | Exported PDF opens in Preview with every stroke and keeps the original text selectable | ✅ |
+| 3.5 | Export to PNG and SVG, whole document or layer by layer | 3.4 | `feat/pdf-image-export` | export | Snapshot tests on exported images; SVG strokes are vector paths | ✅ |
 
 ## M4 — Selection, shapes and geometry
 Feature branch: `feature/selection-shapes`.
 
 | # | Task | Depends on | Branch | Files | Done when | Status |
 |---|------|------------|--------|-------|-----------|--------|
-| 4.1 | Selection: lasso, rectangle, tap an object, across layers | 2.2, 2.5, 2.6 | `feat/selection-shapes-select` | tools, hit testing | Unit tests on hit testing; selection is visible and works on every layer | ⬜ |
-| 4.2 | Transform: move, resize, rotate, copy, paste, duplicate, z-order, recolor, resize stroke width | 4.1 | `feat/selection-shapes-transform` | tools, commands | Each operation is undoable and covered by a test | ⬜ |
-| 4.3 | Vertical space tool | 4.1 | `feat/selection-shapes-space` | tools | Inserting space moves everything below, across pages when needed | ⬜ |
-| 4.4 | Stroke styles and tools: dashes, dots, fill, opacity, color palette, highlighter, whiteout eraser, laser pointer, default tool | 1.4, 1.5, 1.6 | `feat/selection-shapes-styles` | tools, renderer, toolbar | Each style renders and saves; snapshot tests | ⬜ |
-| 4.5 | Shape tools: line, rectangle, ellipse, arrow, double arrow, axes, spline, and shape recognition | 4.4 | `feat/selection-shapes-shapes` | tools, `KakimoKit` recognition | Recognition tests on recorded strokes; each shape tool draws a vector shape | ⬜ |
-| 4.6 | Geometry: grid snapping, 15° rotation snapping, set square, compass | 4.5 | `feat/selection-shapes-geometry` | tools, overlays | Snapping tests; set square and compass draw along their edge and arc | ⬜ |
+| 4.1 | Selection: lasso, rectangle, tap an object, across layers | 2.2, 2.5, 2.6 | `feat/selection-shapes-select` | tools, hit testing | Unit tests on hit testing; selection is visible and works on every layer | ✅ |
+| 4.2 | Transform: move, resize, rotate, copy, paste, duplicate, z-order, recolor, resize stroke width | 4.1 | `feat/selection-shapes-transform` | `KakimoKit` model | Model operations on `Page` (`KakimoKit`): each is undoable and covered by a test. App wiring is task 4.7 | ✅ |
+| 4.3 | Vertical space tool | 4.1 | `feat/selection-shapes-space` | tools | Inserting space moves everything below, across pages when needed | ✅ |
+| 4.4 | Stroke styles and tools: dashes, dots, fill, opacity, color palette, highlighter, whiteout eraser, laser pointer, default tool | 1.4, 1.5, 1.6 | `feat/selection-shapes-styles` | tools, renderer, toolbar | Each style renders and saves; snapshot tests | ✅ |
+| 4.5 | Shape tools: line, rectangle, ellipse, arrow, double arrow, axes, spline, and shape recognition | 4.4 | `feat/selection-shapes-shapes` | tools, `KakimoKit` recognition | Recognition tests on recorded strokes; each shape tool draws a vector shape | ✅ |
+| 4.6 | Geometry: grid snapping, 15° rotation snapping, set square, compass | 4.5 | `feat/selection-shapes-geometry` | tools, overlays | Snapping tests; set square and compass draw along their edge and arc | ✅ |
+| 4.7 | Selection in the app: handles to move, resize and rotate, Edit menu copy/paste/duplicate (system clipboard), Arrange menu for z-order, recolor and stroke width | 4.2 | `feat/selection-shapes-transform-ui` | tools, menus, app | A user can select strokes and transform them from the canvas and menus; each action undoes with ⌘Z | ✅ |
 
 ## M5 — Text, images and LaTeX
 Feature branch: `feature/text-media`.

@@ -2,7 +2,7 @@
 
 > A native Mac app to handwrite and annotate PDFs with a stylus, with the full toolset of Xournal++ and a modern macOS interface.
 
-**Status: early development.** The drawing engine (milestone M1) and the document model (M2) are done: documents have pages, layers, paper backgrounds and templates, and save as `.kakimo` packages with autosave, versions and crash recovery. PDF annotation and export come next (M3), see the [roadmap](docs/roadmap.md).
+**Status: early development.** The drawing engine (milestone M1), the document model (M2) and PDF annotation (M3) are done: documents have pages, layers, paper backgrounds and templates, save as `.kakimo` packages with autosave, versions and crash recovery, and annotate PDFs with outline, links, search, text selection, highlights, and PDF, PNG and SVG export. From M4, stroke styles, shapes, geometry tools, selection with transforms and the vertical space tool work too, and from M6 the thumbnails sidebar, page layouts, night mode and real-scale calibration; see the [roadmap](docs/roadmap.md).
 
 ## Why
 
@@ -14,6 +14,13 @@ What works now:
 
 - **Writing**: a pressure-sensitive pen, from a tablet pen, a mouse or a Force Touch trackpad; strokes are smoothed and widened by pressure as you draw.
 - **Erasing**: a partial eraser that cuts strokes where it passes, and a stroke eraser that removes whole strokes, both in the toolbar; flipping a stylus to its eraser end erases without changing tools.
+- **Stroke styles**: each stroke keeps its own color (a palette or any custom color), opacity, width, line style (solid, dashed, dotted, dash-dot) and fill, set from the toolbar's Style popover; the Default Tool button returns to thin black ink.
+- **Shapes**: the toolbar's Shapes menu draws a line, rectangle, ellipse, arrow, double arrow or axes by dragging, and a spline through clicked points (double click ends it); Shape Recognition draws freehand and, when the pen lifts, replaces a stroke that resembles a line, rectangle or ellipse with the clean shape. Shapes are ordinary vector strokes.
+- **Geometry**: the toolbar's Geometry menu lays a set square on the page (drag its body to move it, two-finger rotate to turn it) and draws straight lines along its edges; the compass is set by dragging from its center, then draws arcs along its circle (drag its center to move it). Snap to Grid and Snap to 15° Angles constrain shape endpoints and directions, and 15° snapping also applies to the set square.
+- **Selection**: the toolbar's Selection menu selects a stroke by tapping it, or the strokes a dragged rectangle touches, or those entirely inside a freehand lasso, on every visible layer at once; selected strokes are outlined and boxed, Shift adds to the selection, and a tap on empty paper clears it. Handles on the box resize (corners and edges) and rotate (the round handle above, Shift for 15° steps); dragging a selected stroke moves the selection. Edit menu: Copy and Paste use the system clipboard (also across documents), Duplicate (⌘D). Arrange menu: bring to front or back, forward or backward, recolor, stroke width. Each action undoes with ⌘Z, and the selection stays after it; other edits clear the selection.
+- **Vertical space**: the toolbar's Vertical Space tool opens blank space where you press and drag down; everything below moves down by the dragged distance, onto the next page (added if needed) when it passes the bottom. One ⌘Z undoes it.
+- **Highlighter and whiteout**: a translucent marker that leaves the ink underneath visible, and opaque white strokes that hide it.
+- **Laser pointer**: a dot with a fading trail that points at the page without drawing on it.
 - **Undo and redo**: unlimited, for strokes and erasures, with ⌘Z and ⇧⌘Z.
 - **Layers**: the toolbar's Layers button opens a panel to add a layer above the active one, pick the active layer (new strokes and erasers work on it), show or hide a layer, rename it (double-click) and merge it into the layer below; every layer operation can be undone.
 - **Pages**: the Page menu adds a page at the end (⇧⌘N), duplicates, deletes or moves the current page (⌥⌘↑ and ⌥⌘↓); every page operation can be undone.
@@ -21,11 +28,12 @@ What works now:
 - **Paper**: the Page menu sets the current page's pattern (plain, ruled, ruled with margin, grid, dots, isometric), paper color (white, cream, yellow, blue, gray) and size (A4, A5, US Letter, portrait or landscape), undoably.
 - **Templates**: the Page menu saves the current page's size and paper as a named template, applies a template to the page, opens a new window from one, and picks the template new pages and documents start from. Templates are kept across launches.
 - **Zoom and scroll**: pinch on a trackpad, scroll with the trackpad or mouse, and use the View menu's Zoom In (⌘+), Zoom Out (⌘-), Actual Size (⌘0) and Zoom to Fit (⌘9), from 25 % to 400 %.
+- **PDF**: File > Open on a PDF makes a document with one page per PDF page, drawn as the paper under your ink; the PDF is stored inside the `.kakimo` package, and long PDFs scroll without building every page. The toolbar's Outline and Search button shows the PDF's outline, and Find in PDF (⌘F) searches its text and highlights every match; both jump to the page. Links in the PDF are followed with the Hand tool or a ⌘-click, and Go > Back (⌘[) returns to the page you jumped from. The Select Text tool picks PDF text to copy (⇧⌘C) or highlight (⇧⌘H); highlights are saved with the page. File > Export as PDF flattens the annotations into a PDF, and Export as PNG or SVG writes one image per page, or one per layer: SVG strokes are vector paths.
 - **Layouts**: the View menu's Page Layout arranges pages in a single column, in pairs, in one horizontally scrolling row, or in 2 to 6 columns; pages of different sizes line up on their top edge.
 - **Night mode and real scale**: View > Night Mode (⌥⌘N) inverts the pages on screen only; exports are never inverted. In Settings, match the calibration bar to a ruler, and Actual Size then shows pages at their printed size with a centimetre ruler.
 - **Files**: documents open and save as `.kakimo` packages, with File > Open Recent, autosave in place, Revert To > Browse All Versions, and recovery of unsaved work after a crash or force quit.
 
-Planned, in order (see the [roadmap](docs/roadmap.md)): PDF annotation and export, selection, shapes and geometry tools (set square, compass, grid snapping), text, images and LaTeX, display modes and presentation, customizable toolbars and shortcuts.
+Planned, in order (see the [roadmap](docs/roadmap.md)): text, images and LaTeX, presentation and full screen, customizable toolbars and shortcuts.
 
 ## Install
 

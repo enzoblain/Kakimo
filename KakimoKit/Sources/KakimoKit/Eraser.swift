@@ -118,7 +118,8 @@ private struct Sweep {
     }
     pieces.append(current)
     guard touched else { return [stroke] }
-    return pieces.map { Stroke(points: $0) }.filter { $0.points.count >= 2 }
+    return pieces.map { Stroke(points: $0, pen: stroke.pen, isPolyline: stroke.isPolyline) }.filter
+    { $0.points.count >= 2 }
   }
 
   private func contains(_ point: StrokePoint) -> Bool {

@@ -1,8 +1,16 @@
 /// A freehand stroke: the ordered points of one pen gesture, from touch-down to lift-off.
 ///
-/// A stroke stores raw input only; its width, color and smoothing come from the tool that
-/// renders it, so the same points can be redrawn when those settings change.
-public struct Stroke: Hashable, Sendable {
+/// A stroke stores its raw input and the ``Pen`` that styles it, so the same points can be
+/// redrawn when the style changes.
+public struct Stroke: Hashable, Sendable, Codable {
+  /// The style the stroke is drawn with: color, width, dashes, fill and kind.
+  public var pen: Pen
+
+  /// Whether the renderer joins the points with straight segments instead of smoothing a
+  /// curve through them. Shapes set it: their vertices are corners, which smoothing would
+  /// round and overshoot.
+  public var isPolyline: Bool
+
   /// The points, in the order they were drawn. Their times never decrease.
   public private(set) var points: [StrokePoint]
 
@@ -10,13 +18,38 @@ public struct Stroke: Hashable, Sendable {
   ///
   /// The points go through ``append(_:)``, so they get the same clean-up as live input.
   ///
-  /// - Parameter points: The points, in the order they were drawn.
-  public init(points: [StrokePoint] = []) {
+  /// - Parameters:
+  ///   - points: The points, in the order they were drawn.
+  ///   - pen: The style of the stroke. Defaults to ``Pen/standard``.
+  ///   - isPolyline: Whether to draw straight segments between the points. Defaults to `false`.
+  public init(points: [StrokePoint] = [], pen: Pen = .standard, isPolyline: Bool = false) {
+    self.pen = pen
+    self.isPolyline = isPolyline
     self.points = []
     self.points.reserveCapacity(points.count)
     for point in points {
       append(point)
     }
+  }
+
+  /// Creates a stroke from points that are already clean, keeping them as they are.
+  init(pen: Pen, isPolyline: Bool, rawPoints: [StrokePoint]) {
+    self.pen = pen
+    self.isPolyline = isPolyline
+    self.points = rawPoints
+  }
+
+  private enum CodingKeys: String, CodingKey {
+    case pen, points, isPolyline
+  }
+
+  /// Decodes a stroke; files saved before shapes existed have no `isPolyline` and decode as
+  /// freehand.
+  public init(from decoder: Decoder) throws {
+    let container = try decoder.container(keyedBy: CodingKeys.self)
+    pen = try container.decode(Pen.self, forKey: .pen)
+    points = try container.decode([StrokePoint].self, forKey: .points)
+    isPolyline = try container.decodeIfPresent(Bool.self, forKey: .isPolyline) ?? false
   }
 
   /// Whether the stroke has no point yet.
