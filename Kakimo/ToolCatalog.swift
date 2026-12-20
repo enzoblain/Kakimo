@@ -148,6 +148,12 @@ struct ToolActions {
   var showsSetSquare: Binding<Bool>
   /// Returns to the default pen.
   var resetToDefault: () -> Void
+  /// The tool the Size and Line Style menus act on.
+  var styleTool: DrawingTool = .pen
+  /// The style of `styleTool`.
+  var pen: Binding<Pen> = .constant(.standard)
+  /// Gives the selected strokes the line style just chosen.
+  var applyDash: (Pen.Dash) -> Void = { _ in }
 }
 
 private struct ToolActionsKey: FocusedValueKey {
@@ -181,6 +187,32 @@ struct ToolCommands: View {
       ForEach(DrawingTool.selectionTools, id: \.self) { item($0) }
       item(.verticalSpace)
       Divider()
+      Menu("Size") {
+        ForEach(Array(QuickStyle.widths(for: styleTool).enumerated()), id: \.offset) {
+          index, width in
+          Toggle(
+            LocalizedStringKey(ToolSizes.titles[index]),
+            isOn: Binding(
+              get: { actions?.pen.wrappedValue.width == width },
+              set: { if $0 { actions?.pen.wrappedValue.width = width } }))
+        }
+      }
+      if styleTool == .pen {
+        Menu("Line Style") {
+          ForEach(Pen.Dash.allCases, id: \.self) { dash in
+            Toggle(
+              isOn: Binding(
+                get: { actions?.pen.wrappedValue.dash == dash },
+                set: { isOn in
+                  guard isOn else { return }
+                  actions?.pen.wrappedValue.dash = dash
+                  actions?.applyDash(dash)
+                })
+            ) { Text(dash.title) }
+          }
+        }
+      }
+      Divider()
       Toggle("Snap to Grid", isOn: defaultsBinding(SnappingDefaults.snapsToGridKey))
       Toggle("Snap to 15° Angles", isOn: defaultsBinding(SnappingDefaults.snapsAnglesKey))
       Divider()
@@ -191,6 +223,8 @@ struct ToolCommands: View {
   }
 
   @AppStorage(SnappingDefaults.snapsToGridKey) private var snapsToGrid = false
+
+  private var styleTool: DrawingTool { actions?.styleTool ?? .pen }
   @AppStorage(SnappingDefaults.snapsAnglesKey) private var snapsAngles = false
 
   private func defaultsBinding(_ key: String) -> Binding<Bool> {

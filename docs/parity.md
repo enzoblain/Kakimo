@@ -325,8 +325,8 @@ Counts are at the end.
 | First / last page | Ctrl+Home / Ctrl+End, Home/End keys | Go menu, Home/End | ✅ Go ▸ First/Last Page (⇧⌃⌘↑/↓) | `KakimoApp` Go menu |
 | Go to page | Ctrl+G dialog | Go ▸ Go to Page… (⌥⌘G) | ✅ | `DV.askForPage` |
 | Next / previous annotated page | Ctrl+Shift+PgDn/PgUp | Go menu | ✅ Go ▸ Next/Previous Annotated Page (⌥⌃⌘↓/↑): the nearest page with strokes, text, pictures or formulas | `Kit/PageNavigation.annotatedPage` |
-| Jump back / forward | Alt+Left / Alt+Right | ⌘[ / ⌘] | ✅ Back ⌘[ and Forward ⌘] | `Kit/PageHistory`, `KakimoApp` Go menu |
-| Arrow keys scroll, Shift+arrows by page, Space/Shift+Space by screen | Yes (also h/j/k/l) | Same | ⏭ handed to task 9.11 (keyboard, shortcuts): `SIV.keyDown` passes these keys to the enclosing scroll view, which scrolls by arrows, Space and Shift+Space; an on-screen check is part of 9.11; no h/j/k/l or Shift+arrows by page yet | `SIV.keyDown` |
+| Jump back / forward | Alt+Left / Alt+Right | ⌘[ / ⌘] | ✅ | `ShortcutCommand.back`, `.forward` |
+| Arrow keys scroll, Shift+arrows by page, Space/Shift+Space by screen | Yes (also h/j/k/l) | Same | ✅ with no selection, the arrows, PgUp/PgDn, Space and ⇧Space go on to the scroll view; H/J/K/L scroll like the arrows and ⇧↑/⇧↓ show the previous/next page (with a selection, the arrows nudge it, §2); 🖐 click a blank spot of the canvas, press J, K, Space, ⇧↓ | `SIV.handleScrollKey`, `KakimoTests/NavigationKeyTests` |
 | Page number shown | Toolbar page spinner "x / y" | Status in toolbar or window subtitle | ✅ number under each page and a "Page x of y" badge over the canvas | `DV.pageIndicator` |
 
 ## 20. Files
@@ -378,23 +378,23 @@ Counts are at the end.
 
 | Behaviour | Xournal++ | Mac adaptation | Kakimo status | Where |
 |---|---|---|---|---|
-| File: New, Open, Recent, Annotate PDF, Save, Save As, Export as PDF, Export as… (Ctrl+E), Print, Quit | All | Standard File menu | 🟡 all except a single "Export As…" dialog (separate PDF/PNG/SVG items instead ✅ Mac-like) | `KakimoApp` |
-| Edit: Undo, Redo, Cut, Copy, Paste, Select All, Find, Delete | All | Standard Edit menu | 🟡 Undo/Redo/Copy/Paste/Find ✅; **Cut, Select All, Delete present but disabled for strokes** | `SIV` responders |
-| Edit: Arrange Selection (4), Move Selection Layer Up/Down | Yes | Arrange menu | 🟡 Arrange ✅; layer moves ❌ | `ArrangeCommands` |
-| Edit: Rotation Snapping, Grid Snapping (toggles) | Yes | Edit or View menu toggles | ❌ menu items (toolbar only) | `DV.toolbarControl(.geometry)` |
+| File: New, Open, Recent, Annotate PDF, Save, Save As, Export as PDF, Export as… (Ctrl+E), Print, Quit | All | Standard File menu | ✅ all; Xournal++'s single Export As… dialog is three Mac-style items (Export as PDF ⇧⌘E, as PNG, as SVG), each with its own options sheet | `KakimoApp` |
+| Edit: Undo, Redo, Cut, Copy, Paste, Select All, Find, Delete | All | Standard Edit menu | ✅ Cut, Select All and Delete act on strokes and every object (task 9.1), validated by the selection | `SIV` responders |
+| Edit: Arrange Selection (4), Move Selection Layer Up/Down | Yes | Arrange menu | ✅ Arrange ▸ Bring to Front…Send to Back, Move to Layer Above/Below | `ArrangeCommands` |
+| Edit: Rotation Snapping, Grid Snapping (toggles) | Yes | Edit or View menu toggles | ✅ Tools ▸ Snap to Grid and Snap to 15° Angles | `ToolCommands` |
 | Edit: Preferences | Yes | Kakimo ▸ Settings… ⌘, | ✅ | `SettingsView` |
 | View: Toolbars ▸ Manage/Customize | Yes | View ▸ Customize Toolbar… | ✅ | `KakimoApp` |
 | View: Pair Pages, Presentation (F5), Fullscreen (F11), Show Toolbars/Menubar/Sidebar | Yes | View menu | ✅ (except menubar n/a) | `KakimoApp` |
-| View: Layout (H/V, LTR/RTL, TTB/BTT), Cols/Rows 1–8 | Yes | View ▸ Page Layout | 🟡 see §18 | `LayoutCommands` |
+| View: Layout (H/V, LTR/RTL, TTB/BTT), Cols/Rows 1–8 | Yes | View ▸ Page Layout | ✅ see §18 (task 9.8) | `LayoutCommands` |
 | View: Zoom In/Out, Normal Size, Zoom to Fit | Yes | View | ✅ | `KakimoApp` |
-| Navigation: First, Previous, Jump Back, Go to Page, Jump Forward, Next, Last; Previous/Next/Top Layer; Next/Previous Annotated Page | Yes | Go menu | ❌ only Back | `KakimoApp` Go menu |
-| Journal: New Page Before/After/at End, Duplicate, Move Up/Down, Append PDF Pages, Configure Page Template, Delete Page | Yes | Page menu | 🟡 see §15 | `KakimoApp` Page menu |
-| Journal: Add Layer above/below, Delete Layer, Merge Layer Down, Rename Layer | Yes | Layer menu (or in Page menu) | ❌ no layer menu items | — |
-| Journal: Paper Format, Paper Colour, Paper Background | Yes | Page menu | 🟡 see §15 | `PaperCommands` |
-| Tools: Pen, Eraser, Select Linear Text, Select Text in Rectangle, Highlighter, Text, Link, LaTeX, Image, Default Tool, Drawing Type ▸ 8 types, Select Rectangle/Region/Multi-Layer ×2/Object, Vertical Space, Hand, Setsquare, Compass | Yes, each with a shortcut | Tools menu with shortcuts | ❌ **no Tools menu at all** | — |
-| Tools: Pen Options (5 sizes, 4 line styles, Fill, Fill opacity), Eraser Options (5 sizes, 3 types), Highlighter Options (5 sizes, Fill, opacity), PDF marker opacity, Text Font… | Yes | Format menu / Style popover | 🟡 Style popover only (no menu) | `StyleControls` |
-| Plugin menu | Plugin Manager + plugin entries | Plugins menu | 🟡 entries + Reload + Show Folder; no manager | `PluginCommands` |
-| Help: Help, About | Yes | Help menu, About Kakimo | 🟡 About ✅ (system); no help content | system |
+| Navigation: First, Previous, Jump Back, Go to Page, Jump Forward, Next, Last; Previous/Next/Top Layer; Next/Previous Annotated Page | Yes | Go menu | ✅ Go menu (pages, Back/Forward, annotated pages, task 9.5); layer steps in the Layer menu | `KakimoApp` Go menu, `LayerCommands` |
+| Journal: New Page Before/After/at End, Duplicate, Move Up/Down, Append PDF Pages, Configure Page Template, Delete Page | Yes | Page menu | ✅ see §15 | `KakimoApp` Page menu |
+| Journal: Add Layer above/below, Delete Layer, Merge Layer Down, Rename Layer | Yes | Layer menu (or in Page menu) | ✅ Layer menu: Add Layer, Add Layer Below, Delete, Duplicate, Move, Merge Layer Down, Rename Layer… (a sheet), Show/Hide All, Next/Previous/Top | `LayerCommands` |
+| Journal: Paper Format, Paper Colour, Paper Background | Yes | Page menu | ✅ see §15 (custom size and colour as sheets) | `PaperCommands` |
+| Tools: Pen, Eraser, Select Linear Text, Select Text in Rectangle, Highlighter, Text, Link, LaTeX, Image, Default Tool, Drawing Type ▸ 8 types, Select Rectangle/Region/Multi-Layer ×2/Object, Vertical Space, Hand, Setsquare, Compass | Yes, each with a shortcut | Tools menu with shortcuts | ✅ Tools menu, each tool checked when selected and with its editable shortcut (Shapes and Geometry submenus); selections are always multi-layer | `ToolCommands` |
+| Tools: Pen Options (5 sizes, 4 line styles, Fill, Fill opacity), Eraser Options (5 sizes, 3 types), Highlighter Options (5 sizes, Fill, opacity), PDF marker opacity, Text Font… | Yes | Format menu / Style popover | ✅ Tools ▸ Size (the five presets of the pen, highlighter, whiteout or eraser) and Tools ▸ Line Style (pen, also restyles the selection); fill, opacity and font stay in the Style popover; eraser types are the two eraser tools | `ToolCommands`, `StyleControls` |
+| Plugin menu | Plugin Manager + plugin entries | Plugins menu | ✅ entries + Reload + Show Folder; the Lua-style manager is ⏭ by decision (PR #77) | `PluginCommands` |
+| Help: Help, About | Yes | Help menu, About Kakimo | ✅ About (system); Help ▸ Keyboard Shortcuts opens the Shortcuts pane of Settings, with the menu search field | `HelpCommands` |
 
 ## 24. Default shortcuts (Xournal++ → Kakimo)
 
@@ -403,39 +403,39 @@ Counts are at the end.
 | New / Open / Save / Save As / Print / Quit | Ctrl+N/O/S, Ctrl+Shift+S, Ctrl+P, Ctrl+Q | ⌘N ⌘O ⌘S ⇧⌘S ⌘P ⌘Q | ✅ | system |
 | Export As | Ctrl+E | ⇧⌘E (Export as PDF) | ✅ | `ShortcutCommand.exportPDF` |
 | Undo / Redo | Ctrl+Z, Ctrl+Shift+Z, Ctrl+Y | ⌘Z ⇧⌘Z | ✅ | system |
-| Cut / Copy / Paste / Select All / Delete | Ctrl+X/C/V/A, Delete | ⌘X ⌘C ⌘V ⌘A ⌫ | 🟡 ⌘C ⌘V ✅; ⌘X ⌘A ⌫ ❌ for strokes | `SIV` |
-| Find | Ctrl+F | ⌘F, ⌘G next | 🟡 ⌘F ✅, ⌘G ❌ | `KakimoApp` |
+| Cut / Copy / Paste / Select All / Delete | Ctrl+X/C/V/A, Delete | ⌘X ⌘C ⌘V ⌘A ⌫ | ✅ for strokes and objects (task 9.1) | `SIV` |
+| Find | Ctrl+F | ⌘F, ⌘G next | ✅ ⌘F, ⌘G and ⇧⌘G (task 9.7) | `KakimoApp` |
 | Zoom in/out | Ctrl+= / Ctrl+- | ⌘+ ⌘- ⌘0 ⌘9 | ✅ | `ShortcutCommand` |
 | Presentation / Fullscreen | F5 / F11 | ⌥⌘P / ⌃⌘F | ✅ | `ShortcutCommand.presentation` |
-| Pages: new after, delete, first/last/prev/next, go to | Ctrl+D, Ctrl+Shift+Del, Ctrl+Home/End/PgUp/PgDn, Ctrl+G | ⇧⌘N, ⌘⌫, Home/End/PgUp/PgDn, ⌥⌘G | 🟡 ⇧⌘N (appends) ✅; others ❌ | `ShortcutCommand.newPage` |
-| Layers: new, delete, merge, rename, prev/next | Ctrl+L, Ctrl+Shift+L, Ctrl+M, Ctrl+R, Shift+PgDn/PgUp | ⇧⌘L etc. | ❌ | — |
-| Tools: Ctrl+Shift+P/E/H/T/U/X/I/D/R/G/O/V/A/W/Y, Ctrl+1…8 drawing types | Yes | Single-letter keys on the canvas or ⌃⌘letter, ⌘1…⌘8 | ❌ none | — |
+| Pages: new after, delete, first/last/prev/next, go to | Ctrl+D, Ctrl+Shift+Del, Ctrl+Home/End/PgUp/PgDn, Ctrl+G | ⇧⌘N, ⌘⌫, Home/End/PgUp/PgDn, ⌥⌘G | ✅ ⇧⌘N after the current page, ⇧⌘⌫, ⌃⌘↑/↓, ⇧⌃⌘↑/↓, ⌥⌘G (all editable) | `ShortcutCommand` |
+| Layers: new, delete, merge, rename, prev/next | Ctrl+L, Ctrl+Shift+L, Ctrl+M, Ctrl+R, Shift+PgDn/PgUp | ⇧⌘L etc. | ✅ ⌥⌘L, ⌥⇧⌘L, ⌥⇧⌘M (⌥⌘M is Minimize All), ⌥⌘R, ⌥⌘] / ⌥⌘[ | `ShortcutCommand` |
+| Tools: Ctrl+Shift+P/E/H/T/U/X/I/D/R/G/O/V/A/W/Y, Ctrl+1…8 drawing types | Yes | Single-letter keys on the canvas or ⌃⌘letter, ⌘1…⌘8 | ✅ ⌃⌘ and Xournal++'s letter, ⌘1…⌘8 for the drawing types, ⌃⌘0 Default Tool | `ShortcutCommand` |
 | Text font | Ctrl+Shift+F | ⌘T Fonts panel | ✅ Style popover (font, size, Bold, Italic) | `App/TextStyleControls.swift` |
-| Number keys = palette colours | 1–0 | Same | ❌ | — |
-| Selection nudge / Escape | Arrows, Alt/Shift; Esc | Same, ⌥/⇧ | ❌ | `SIV.keyDown` |
-| Navigation keys | PgUp/PgDn page, Home/End, arrows/hjkl scroll, Space | Same | 🖐 see §19 | — |
-| Jump back / forward | Alt+Left / Alt+Right | ⌘[ / ⌘] | 🟡 ⌘[ ✅, ⌘] ❌ | `ShortcutCommand.back` |
+| Number keys = palette colours | 1–0 | Same | ✅ with a drawing tool (task 9.10) | `SIV.keyDown` |
+| Selection nudge / Escape | Arrows, Alt/Shift; Esc | Same, ⌥/⇧ | ✅ (task 9.1) | `SIV.keyDown` |
+| Navigation keys | PgUp/PgDn page, Home/End, arrows/hjkl scroll, Space | Same | ✅ see §19 | `SIV.handleScrollKey` |
+| Jump back / forward | Alt+Left / Alt+Right | ⌘[ / ⌘] | ✅ | `ShortcutCommand.back`, `.forward` |
 
 ## 25. Status bar, sidebar, cursors
 
 | Behaviour | Xournal++ | Mac adaptation | Kakimo status | Where |
 |---|---|---|---|---|
-| Page spinner "x of y" | Toolbar item | Toolbar or bottom bar | ❌ | — |
-| Zoom readout / slider | Toolbar item | Toolbar | ❌ | — |
-| Layer combo | Toolbar item | Inspector | 🟡 Layers inspector (toggle) | `LayersPanel` |
-| Sidebar: page previews, outline, layer previews, on the left or right (setting) | Yes | Left sidebar | 🟡 thumbnails and outline/search as two separate left sidebars, layers on the right; no side setting | `DV.scroller`, `DV.sidebar` |
+| Page spinner "x of y" | Toolbar item | Toolbar or bottom bar | ✅ "Page x of y" badge over the canvas, and Go ▸ Go to Page… (⌥⌘G) to type a number | `DV.pageIndicator` |
+| Zoom readout / slider | Toolbar item | Toolbar | ✅ the zoom percentage next to the page badge, a menu of preset zooms | `DV.pageIndicator` |
+| Layer combo | Toolbar item | Inspector | ✅ Layers inspector, and Layer ▸ Active Layer picker | `LayersPanel`, `LayerCommands` |
+| Sidebar: page previews, outline, layer previews, on the left or right (setting) | Yes | Left sidebar | ✅ thumbnails and outline/search sidebars, on the left or right by Settings ▸ Display ▸ Sidebar Position; layers in the inspector; 🖐 set Right and open Thumbnails | `DV.sidebarEdge` |
 | Sidebar previews update after edits | Yes | Same | ✅ 🖐 draw on page 1: its thumbnail updates | `PageThumbnail` |
-| Current page highlighted in thumbnails | Follows scrolling | Same | 🟡 follows clicks only (§19) | `ThumbnailsSidebar` |
-| Tool cursors (pen dot, eraser circle, hand, resize arrows, rotate) | Yes | NSCursor per tool | ❌ arrow everywhere | — |
+| Current page highlighted in thumbnails | Follows scrolling | Same | ✅ follows scrolling (task 9.5) | `ThumbnailsSidebar` |
+| Tool cursors (pen dot, eraser circle, hand, resize arrows, rotate) | Yes | NSCursor per tool | ✅ dot in the pen colour, eraser circle (task 9.2), open hand, I-beam for text, up/down arrows for vertical space, crosshair for rectangle/lasso/image/formula, resize arrows on handles; 🖐 switch tools over the page | `SIV.resetCursorRects` |
 
 ## 26. Accessibility and Mac conventions (Kakimo-side checks)
 
 | Behaviour | Xournal++ | Mac adaptation | Kakimo status | Where |
 |---|---|---|---|---|
 | Edit menu items validated | n/a | Disabled when nothing to act on | ✅ copy/paste validated | `SIV.validateUserInterfaceItem` |
-| Errors in sheets attached to the window | n/a | HIG | 🟡 `NSAlert.runModal` (app-modal) for export, templates, links | `DocumentExport`, `TemplateCommands`, `DV.editLink` |
+| Errors in sheets attached to the window | n/a | HIG | ✅ alerts and dialogs (export and print errors, templates, links, Go to Page, paper colour and size, Rename Layer, plugins) are sheets on the window; app-modal only with no window | `App/WindowAlert.swift` |
 | VoiceOver labels on tools | n/a | HIG | ✅ labels on toolbar/toolbox controls; canvas is one "Page" element | `DV`, `ToolbarCustomization` |
-| Keyboard-only use of tools | n/a | HIG | ❌ no tool shortcuts or Tools menu | — |
+| Keyboard-only use of tools | n/a | HIG | ✅ Tools menu and shortcuts for every tool, sizes and line styles in the menu, scrolling and paging keys | `ToolCommands`, `SIV.keyDown` |
 
 ---
 
@@ -445,18 +445,18 @@ Counts are at the end.
 
 | Status | Count |
 |---|---|
-| ✅ same | 252 |
-| 🟡 partial / different | 17 |
-| ❌ missing | 12 |
-| ⏭ out of scope or handed to another task | 12 |
-| 🖐 hand test needed | 2 rows whose status is 🖐 only, plus the 🖐 checks attached to other rows |
+| ✅ same | 283 |
+| 🟡 partial / different | 0 |
+| ❌ missing | 0 |
+| ⏭ out of scope or handed to another task | 11 |
+| 🖐 hand test needed | 1 row whose status is 🖐 only, plus the 🖐 checks attached to other rows |
 
 ## The 15 most important gaps (priority order)
 
 1. ✅ *(done by #66 and task 9.1)* **Delete selected strokes** (⌫/⌦, Edit ▸ Delete, Cut ⌘X): impossible today; Delete only removes a picture. Add `Page.deleteSelection()` and `delete(_:)`/`cut(_:)` responders. (`SIV.keyDown`, `Kit/Page+Transform`)
 2. ✅ *(done)* **Move by dragging anywhere inside the selection box**, not only on the ink; today a drag on blank paper inside the box starts a new selection. (`SIV.grip`)
 3. ✅ *(done by #66)* **Selection holds every object type** (text boxes, images, LaTeX formulas together with strokes): move, resize, delete, copy, z-order. Text and formulas cannot be moved at all today. (`Kit/Page.selection`, `HitTesting`)
-4. **Tools menu with keyboard shortcuts** for every tool and drawing type (and number keys for palette colours); today tools are reachable only with the mouse in the toolbar.
+4. ✅ *(done by tasks 9.10 and 9.11)* **Tools menu with keyboard shortcuts** for every tool and drawing type (and number keys for palette colours); today tools are reachable only with the mouse in the toolbar.
 5. **Hand tool that scrolls the view** (and middle button / Space-hold = hand); today Hand only follows links.
 6. **Current page follows scrolling**, plus Go menu: next/previous/first/last page, Go to Page, Forward, PgUp/PgDn/Home/End keys, and a "Page x of y" indicator.
 7. ✅ *(done by #66 and task 9.1)* **Selection keyboard**: Escape deselects, arrows nudge (⌥ small, ⇧ large), ⌘A Select All on the active layer.

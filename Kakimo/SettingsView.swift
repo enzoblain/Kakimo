@@ -3,26 +3,56 @@ import SwiftUI
 
 /// The Settings window.
 struct SettingsView: View {
+  /// The pane shown, remembered so Help ▸ Keyboard Shortcuts can open the Shortcuts pane.
+  @AppStorage(SettingsPane.key) private var pane = SettingsPane.input
+
   var body: some View {
     // Each pane sets its own size: the Display pane is as wide as its longest calibration bar.
-    TabView {
+    TabView(selection: $pane) {
       InputSettingsView()
         .frame(width: 460, height: 520)
         .tabItem { Label("Input", systemImage: "pencil.tip") }
+        .tag(SettingsPane.input)
       DrawingSettingsView()
         .frame(width: 460, height: 520)
         .tabItem { Label("Drawing", systemImage: "pencil.and.scribble") }
+        .tag(SettingsPane.drawing)
       PaletteSettingsView()
         .frame(width: 460, height: 520)
         .tabItem { Label("Palette", systemImage: "paintpalette") }
+        .tag(SettingsPane.palette)
       GeneralSettingsView()
         .frame(width: 460, height: 520)
         .tabItem { Label("General", systemImage: "gearshape") }
+        .tag(SettingsPane.general)
       ShortcutSettingsView()
         .frame(width: 460, height: 520)
         .tabItem { Label("Shortcuts", systemImage: "command") }
+        .tag(SettingsPane.shortcuts)
       DisplaySettings()
         .tabItem { Label("Display", systemImage: "display") }
+        .tag(SettingsPane.display)
+    }
+  }
+}
+
+/// The panes of the Settings window.
+enum SettingsPane: String {
+  case input, drawing, palette, general, shortcuts, display
+
+  /// The `UserDefaults` key of the pane shown.
+  static let key = "settingsPane"
+}
+
+/// The Help menu: Xournal++'s help is a web manual; Kakimo's reference is its shortcut list.
+struct HelpCommands: View {
+  @Environment(\.openSettings) private var openSettings
+  @AppStorage(SettingsPane.key) private var pane = SettingsPane.input
+
+  var body: some View {
+    Button("Keyboard Shortcuts") {
+      pane = .shortcuts
+      openSettings()
     }
   }
 }

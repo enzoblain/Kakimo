@@ -95,6 +95,10 @@ public enum ShortcutCommand: String, CaseIterable, Codable, Sendable {
   case nextLayer
   /// Layer menu: Previous Layer.
   case previousLayer
+  /// Layer menu: Merge Layer Down.
+  case mergeLayerDown
+  /// Layer menu: Rename Layer.
+  case renameLayer
   /// File menu: Insert Image.
   case insertImage
   /// File menu: Screenshot of Area.
@@ -220,6 +224,9 @@ public enum ShortcutCommand: String, CaseIterable, Codable, Sendable {
     case .addLayer: KeyShortcut("l", [.command, .option])
     case .deleteLayer: KeyShortcut("l", [.command, .option, .shift])
     case .nextLayer: KeyShortcut("]", [.command, .option])
+    // Xournal++'s Ctrl+M and Ctrl+R; ⌥⌘M is macOS's Minimize All, hence the Shift.
+    case .mergeLayerDown: KeyShortcut("m", [.command, .option, .shift])
+    case .renameLayer: KeyShortcut("r", [.command, .option])
     case .previousLayer: KeyShortcut("[", [.command, .option])
     case .insertImage: KeyShortcut("i", [.command, .shift])
     case .screenshot: KeyShortcut("5", [.command, .shift, .option])

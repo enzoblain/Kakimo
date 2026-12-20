@@ -83,6 +83,8 @@ struct DocumentView: View {
   @State private var ignoresScrollUntil = Date.distantPast
   /// Whether pages are shown inverted.
   @AppStorage(DisplayDefaults.nightMode) private var nightMode = false
+  /// Whether the thumbnails and outline sidebars sit on the right, from Settings.
+  @AppStorage(DisplayDefaults.sidebarsOnRight) private var sidebarsOnRight = false
   /// The calibrated screen points per physical inch, 0 when not calibrated.
   @AppStorage(DisplayDefaults.screenPointsPerInch) private var screenPointsPerInch: Double = 0
   /// Reads the PDF's outline, links and text; `nil` for a document without a PDF.
@@ -239,7 +241,7 @@ struct DocumentView: View {
     // Any tool stays usable while presenting, as in Xournal++: the Tools menu and its shortcuts.
     .focusedSceneValue(
       \.toolActions,
-      ToolActions(tool: $tool, showsSetSquare: $showsSetSquare, resetToDefault: resetToDefaultTool)
+      toolActions
     )
   }
 
@@ -310,15 +312,14 @@ struct DocumentView: View {
     // document area and never covers the thumbnails or the outline.
     .overlay { toolboxOverlay }
     .overlay(alignment: .bottomTrailing) { pageIndicator }
-    .safeAreaInset(edge: .leading, spacing: 0) {
+    .safeAreaInset(edge: sidebarEdge, spacing: 0) {
       if showsThumbnails {
-        HStack(spacing: 0) {
+        sidebarColumn {
           ThumbnailsSidebar(
             document: document, current: current,
             onSelect: { go(to: $0) },
             onMove: { currentIndex = $0 },
             onInsert: { insertPage(at: $0) })
-          Divider()
         }
         .background(.regularMaterial)
       }
@@ -344,7 +345,7 @@ struct DocumentView: View {
         LayersPanel(page: document.pages[current])
           .inspectorColumnWidth(min: 180, ideal: 220, max: 320)
       }
-      .safeAreaInset(edge: .leading, spacing: 0) { sidebar }
+      .safeAreaInset(edge: sidebarEdge, spacing: 0) { sidebar }
       // After both sidebars, so the ruler sits the same way whichever sidebar is open.
       .overlay(alignment: .top) {
         if let real = realSizeZoom, zoom == real {
@@ -453,8 +454,7 @@ struct DocumentView: View {
       .focusedSceneValue(\.selectionActions, selectionActions)
       .focusedSceneValue(
         \.toolActions,
-        ToolActions(
-          tool: $tool, showsSetSquare: $showsSetSquare, resetToDefault: resetToDefaultTool)
+        toolActions
       )
       .focusedSceneValue(\.textActions, textActions)
       .focusedSceneValue(\.exportActions, exportActions)
@@ -882,35 +882,37 @@ struct DocumentView: View {
     alert.addButton(withTitle: String(localized: creating ? "Add Link" : "Set Link"))
     alert.addButton(withTitle: String(localized: "Cancel"))
     alert.window.initialFirstResponder = creating ? label : address
-    guard alert.runModal() == .alertFirstButtonReturn else { return }
-    let text = address.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
-    switch target?.object {
-    case .image(let id):
-      if text.isEmpty {
-        page.setImageLink(nil, for: id)
-      } else if !page.setImageLink(text, for: id), ObjectLink.normalized(text) == nil {
-        NSSound.beep()
+    alert.present { response in
+      guard response == .alertFirstButtonReturn else { return }
+      let text = address.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+      switch target?.object {
+      case .image(let id):
+        if text.isEmpty {
+          page.setImageLink(nil, for: id)
+        } else if !page.setImageLink(text, for: id), ObjectLink.normalized(text) == nil {
+          NSSound.beep()
+        }
+      case .textBox:
+        if text.isEmpty {
+          page.restyleSelectedText(named: "Change Link") { $0.link = nil }
+        } else if let url = ObjectLink.normalized(text) {
+          page.restyleSelectedText(named: "Change Link") { $0.link = url }
+        } else {
+          NSSound.beep()
+        }
+      default:
+        guard let url = ObjectLink.normalized(text) else {
+          NSSound.beep()
+          return
+        }
+        let shown = label.stringValue.isEmpty ? text : label.stringValue
+        let box = TextBox(
+          text: shown, x: max((page.size.width - TextBox.defaultWidth) / 2, 0),
+          y: page.size.height / 2, color: [0.05, 0.3, 0.8, 1], link: url)
+        clearSelections()
+        page.add(box)
+        page.select([], objects: [.textBox(box.id)])
       }
-    case .textBox:
-      if text.isEmpty {
-        page.restyleSelectedText(named: "Change Link") { $0.link = nil }
-      } else if let url = ObjectLink.normalized(text) {
-        page.restyleSelectedText(named: "Change Link") { $0.link = url }
-      } else {
-        NSSound.beep()
-      }
-    default:
-      guard let url = ObjectLink.normalized(text) else {
-        NSSound.beep()
-        return
-      }
-      let shown = label.stringValue.isEmpty ? text : label.stringValue
-      let box = TextBox(
-        text: shown, x: max((page.size.width - TextBox.defaultWidth) / 2, 0),
-        y: page.size.height / 2, color: [0.05, 0.3, 0.8, 1], link: url)
-      clearSelections()
-      page.add(box)
-      page.select([], objects: [.textBox(box.id)])
     }
   }
 
@@ -978,13 +980,25 @@ struct DocumentView: View {
   /// The outline and search sidebar, when shown.
   @ViewBuilder private var sidebar: some View {
     if showsSidebar, let navigator {
-      HStack(spacing: 0) {
+      sidebarColumn {
         PDFSidebar(
           navigator: navigator, mode: $sidebarMode, query: $query,
           searchFocused: $searchFocused, hits: hits, selectedHit: selectedHit,
           onOpenPage: { go(to: $0) }, onOpenHit: openHit)
-        Divider()
       }
+    }
+  }
+
+  /// The window edge the thumbnails and outline sidebars sit on, as Xournal++'s sidebar
+  /// position setting.
+  private var sidebarEdge: HorizontalEdge { sidebarsOnRight ? .trailing : .leading }
+
+  /// A sidebar with its divider on the side facing the pages.
+  private func sidebarColumn(@ViewBuilder _ content: () -> some View) -> some View {
+    HStack(spacing: 0) {
+      if sidebarsOnRight { Divider() }
+      content()
+      if !sidebarsOnRight { Divider() }
     }
   }
 
@@ -1034,6 +1048,9 @@ struct DocumentView: View {
         if swatches.indices.contains(index) {
           applyQuickColor(swatches[index].color)
         }
+      },
+      onStepPage: { step in
+        if document.pages.indices.contains(current + step) { show(current + step) }
       },
       snapsToGrid: snapsToGrid, snapsAngles: snapsAngles, showsSetSquare: showsSetSquare,
       // Any press makes this the current page, whatever the tool, so the page and layer
@@ -1141,13 +1158,15 @@ struct DocumentView: View {
     alert.addButton(withTitle: String(localized: "Go"))
     alert.addButton(withTitle: String(localized: "Cancel"))
     alert.window.initialFirstResponder = field
-    guard alert.runModal() == .alertFirstButtonReturn else { return }
-    let text = field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
-    guard let number = Int(text), document.pages.indices.contains(number - 1) else {
-      NSSound.beep()
-      return
+    alert.present { response in
+      guard response == .alertFirstButtonReturn else { return }
+      let text = field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+      guard let number = Int(text), document.pages.indices.contains(number - 1) else {
+        NSSound.beep()
+        return
+      }
+      go(to: number - 1)
     }
-    go(to: number - 1)
   }
 
   /// Returns to the page the last jump came from, wherever it is now; deleted pages are skipped.
@@ -1271,7 +1290,25 @@ struct DocumentView: View {
       hideAll: { page.setAllLayersVisible(false) },
       next: { page.activateLayer(offsetBy: 1) },
       previous: { page.activateLayer(offsetBy: -1) },
-      top: { page.activateLayer(offsetBy: page.layers.count) })
+      top: { page.activateLayer(offsetBy: page.layers.count) },
+      rename: { askForLayerName(on: page) })
+  }
+
+  /// Asks for a new name for the active layer of a page, as Xournal++'s Rename Layer does.
+  private func askForLayerName(on page: Page) {
+    let id = page.activeLayerID
+    let alert = NSAlert()
+    alert.messageText = String(localized: "Rename Layer")
+    let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 240, height: 24))
+    field.stringValue = page.layers.first { $0.id == id }?.name ?? ""
+    alert.accessoryView = field
+    alert.addButton(withTitle: String(localized: "Rename"))
+    alert.addButton(withTitle: String(localized: "Cancel"))
+    alert.window.initialFirstResponder = field
+    alert.present { response in
+      guard response == .alertFirstButtonReturn else { return }
+      page.renameLayer(field.stringValue, for: id)
+    }
   }
 
   /// Zooms so the current row of pages fills the window's width, as Xournal++'s fit does.
@@ -1324,6 +1361,16 @@ struct DocumentView: View {
   /// The style of the selected tool's strokes.
   private var activePen: Pen { pens[styleKey] ?? .standard }
 
+  /// The Tools menu's commands; its Size and Line Style act on the tool the toolbar styles.
+  private var toolActions: ToolActions {
+    let styled = quickStyleTool
+    return ToolActions(
+      tool: $tool, showsSetSquare: $showsSetSquare, resetToDefault: resetToDefaultTool,
+      styleTool: styled,
+      pen: Binding(get: { pens[styled] ?? .standard }, set: { pens[styled] = $0 }),
+      applyDash: { document.pages[current].setSelectionDash($0) })
+  }
+
   private func recordSample(_ sample: InputSample) {
     // Only the debug overlay reads samples: release builds skip the per-event view update.
     #if DEBUG
@@ -1372,6 +1419,8 @@ struct PageView: View {
   var eraserDiameter = ToolSizes.defaultEraser
   /// Called with the index of a palette color when its number key is pressed.
   var onPaletteColor: (Int) -> Void = { _ in }
+  /// Called with -1 or 1 when Shift-Up or Shift-Down asks for the previous or next page.
+  var onStepPage: (Int) -> Void = { _ in }
   /// Whether shape endpoints snap to the grid.
   var snapsToGrid = false
   /// Whether shape directions and the set square snap to 15° steps.
@@ -1470,7 +1519,7 @@ struct PageView: View {
           strokesBelow: strokesBelow, strokesAbove: strokesAbove,
           layers: layers, selection: selection, selectedObjects: selectedObjects,
           tool: tool, pen: pen, penToolStyle: penToolStyle, eraserDiameter: eraserDiameter,
-          onPaletteColor: onPaletteColor, snapsToGrid: snapsToGrid,
+          onPaletteColor: onPaletteColor, onStepPage: onStepPage, snapsToGrid: snapsToGrid,
           snapsAngles: snapsAngles, showsSetSquare: showsSetSquare, onPress: onPress,
           isCurrentPage: isCurrentPage,
           highlights: highlights, textBoxes: textBoxes, textStyle: textStyle,
@@ -1712,6 +1761,8 @@ struct LayerActions {
   var next: () -> Void
   var previous: () -> Void
   var top: () -> Void
+  /// Asks for a new name for the active layer.
+  var rename: () -> Void
 
   /// The position of the active layer, 0 being the bottom.
   var activeIndex: Int { layers.firstIndex { $0.id == activeID } ?? layers.count - 1 }

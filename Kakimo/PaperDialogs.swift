@@ -6,9 +6,12 @@ import KakimoKit
 enum PaperDialogs {
   /// Asks for a paper color.
   ///
-  /// - Parameter current: The page's color as red, green, blue and alpha.
-  /// - Returns: The chosen color, or `nil` when the user cancels.
-  static func chooseColor(current: [Double]) -> [Double]? {
+  /// - Parameters:
+  ///   - current: The page's color as red, green, blue and alpha.
+  ///   - completion: Called with the chosen color, unless the user cancels.
+  static func chooseColor(
+    current: [Double], then completion: @escaping @MainActor ([Double]) -> Void
+  ) {
     let well = NSColorWell(frame: NSRect(x: 0, y: 0, width: 80, height: 28))
     well.color = NSColor(
       srgbRed: current[0], green: current[1], blue: current[2], alpha: 1)
@@ -18,20 +21,25 @@ enum PaperDialogs {
     alert.accessoryView = well
     alert.addButton(withTitle: String(localized: "Set Color"))
     alert.addButton(withTitle: String(localized: "Cancel"))
-    let response = alert.runModal()
-    NSColorPanel.shared.close()
-    guard response == .alertFirstButtonReturn, let rgb = well.color.usingColorSpace(.sRGB) else {
-      return nil
+    alert.present { response in
+      NSColorPanel.shared.close()
+      guard response == .alertFirstButtonReturn, let rgb = well.color.usingColorSpace(.sRGB)
+      else { return }
+      completion([
+        Double(rgb.redComponent), Double(rgb.greenComponent), Double(rgb.blueComponent), 1,
+      ])
     }
-    return [Double(rgb.redComponent), Double(rgb.greenComponent), Double(rgb.blueComponent), 1]
   }
 
   /// Asks for a page width and height in a chosen unit.
   ///
-  /// - Parameter current: The page's size, shown in millimetres to start with.
-  /// - Returns: The chosen size, or `nil` when the user cancels or the values are not a valid
-  ///   size.
-  static func chooseSize(current: PageSize) -> PageSize? {
+  /// - Parameters:
+  ///   - current: The page's size, shown in millimetres to start with.
+  ///   - completion: Called with the chosen size, unless the user cancels or the values are not
+  ///     a valid size.
+  static func chooseSize(
+    current: PageSize, then completion: @escaping @MainActor (PageSize) -> Void
+  ) {
     let unit = NSPopUpButton(frame: .zero, pullsDown: false)
     let units = PageSize.Unit.allCases
     unit.addItems(withTitles: [
@@ -69,10 +77,15 @@ enum PaperDialogs {
     alert.addButton(withTitle: String(localized: "Set Size"))
     alert.addButton(withTitle: String(localized: "Cancel"))
     // The popup holds its target weakly: keep the converter alive until the result is read.
-    return withExtendedLifetime(converter) {
-      guard alert.runModal() == .alertFirstButtonReturn else { return nil }
-      return PageSize(
-        width: width.doubleValue, height: height.doubleValue, unit: units[unit.indexOfSelectedItem])
+    alert.present { response in
+      withExtendedLifetime(converter) {
+        guard response == .alertFirstButtonReturn,
+          let size = PageSize(
+            width: width.doubleValue, height: height.doubleValue,
+            unit: units[unit.indexOfSelectedItem])
+        else { return }
+        completion(size)
+      }
     }
   }
 

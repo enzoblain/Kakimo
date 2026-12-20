@@ -120,6 +120,9 @@ struct KakimoApp: App {
         CommandMenu("Tools") {
           ToolCommands(actions: toolActions)
         }
+        CommandGroup(replacing: .help) {
+          HelpCommands()
+        }
         CommandMenu("Go") {
           Button("Previous Page") { navigationActions?.previousPage() }
             .shortcut(.previousPage)
