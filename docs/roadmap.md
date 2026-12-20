@@ -116,7 +116,7 @@ Every task makes Kakimo behave like Xournal++ for its rows of [`docs/parity.md`]
 
 | # | Task | Depends on | Branch | Files | Done when | Status |
 |---|------|------------|--------|-------|-----------|--------|
-| 9.1 | Selection: picking, editing, keyboard, handles, context menu (hard) | 5.5 | `feat/parity-selection` | selection, input view | Rows of §1–2 in `docs/parity.md` are ✅ | 🔄 |
+| 9.1 | Selection: picking, editing, keyboard, handles, context menu (hard) | 5.5 | `feat/parity-selection` | selection, input view | Rows of §1–2 in `docs/parity.md` are ✅ | ✅ |
 | 9.2 | Pen, highlighter and erasers: sizes, presets, pressure, smoothing, cursors | 9.1 | `feat/parity-pen` | tools, settings | Rows of §3–5 are ✅ | ⬜ |
 | 9.3 | Shapes, recognizer, geometry and vertical space (hard) | 9.2 | `feat/parity-shapes` | shapes, geometry | Rows of §6–8 are ✅ | ⬜ |
 | 9.4 | Text, LaTeX, images, links | 9.3 | `feat/parity-objects` | text, LaTeX, images | Rows of §9–12 are ✅ | ⬜ |
