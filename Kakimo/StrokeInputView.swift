@@ -37,11 +37,18 @@ enum DrawingTool: Hashable {
   case setSquare
   /// Draws circular arcs around a center set with a compass.
   case compass
+  /// Selects the topmost stroke under a tap, on any visible layer.
+  case selectObject
+  /// Selects the strokes a dragged rectangle touches, on every visible layer.
+  case selectRectangle
+  /// Selects the strokes entirely inside a freehand outline, on every visible layer.
+  case selectLasso
 
   /// The eraser mode of this tool, or `nil` if it is not an eraser.
   var eraserMode: Eraser.Mode? {
     switch self {
-    case .pen, .highlighter, .whiteout, .laser, .shape, .spline, .recognizer, .setSquare, .compass:
+    case .pen, .highlighter, .whiteout, .laser, .shape, .spline, .recognizer, .setSquare, .compass,
+      .selectObject, .selectRectangle, .selectLasso:
       nil
     case .partialEraser: .partial
     case .strokeEraser: .stroke
@@ -54,7 +61,16 @@ extension DrawingTool {
   var drawsStrokes: Bool {
     switch self {
     case .pen, .highlighter, .whiteout, .shape, .spline, .recognizer, .setSquare, .compass: true
-    case .partialEraser, .strokeEraser, .laser: false
+    case .partialEraser, .strokeEraser, .laser, .selectObject, .selectRectangle, .selectLasso:
+      false
+    }
+  }
+
+  /// Whether the tool selects strokes instead of drawing or erasing.
+  var selects: Bool {
+    switch self {
+    case .selectObject, .selectRectangle, .selectLasso: true
+    default: false
     }
   }
 
@@ -94,6 +110,10 @@ struct StrokeInput: NSViewRepresentable {
   var strokesBelow: [Stroke] = []
   /// The strokes of the visible layers above the active one, drawn over `strokes`.
   var strokesAbove: [Stroke] = []
+  /// Every layer of the page, which selection hit-tests across, and the strokes selected.
+  var layers: [Layer] = []
+  /// The selected strokes, outlined over the ink.
+  var selection: Set<StrokeReference> = []
   /// The selected tool. The eraser end of a tablet pen erases whatever tool is selected.
   var tool: DrawingTool = .pen
   /// The style of the strokes drawn by the selected tool.
@@ -114,6 +134,9 @@ struct StrokeInput: NSViewRepresentable {
   var onEraseStart: () -> Void = {}
   /// Called when an eraser gesture ends.
   var onEraseEnd: () -> Void = {}
+  /// Called with the strokes a selection gesture picked, and whether to add them to the
+  /// current selection (Shift held) instead of replacing it.
+  var onSelect: (Set<StrokeReference>, Bool) -> Void = { _, _ in }
 
   func makeNSView(context: Context) -> StrokeInputView {
     let view = StrokeInputView()
@@ -122,6 +145,9 @@ struct StrokeInput: NSViewRepresentable {
     view.strokes = strokes
     view.strokesBelow = strokesBelow
     view.strokesAbove = strokesAbove
+    view.layers = layers
+    view.selection = selection
+    view.onSelect = onSelect
     view.tool = tool
     view.pen = pen
     view.snapsToGrid = snapsToGrid
@@ -141,6 +167,9 @@ struct StrokeInput: NSViewRepresentable {
     view.strokes = strokes
     view.strokesBelow = strokesBelow
     view.strokesAbove = strokesAbove
+    view.layers = layers
+    view.selection = selection
+    view.onSelect = onSelect
     view.tool = tool
     view.pen = pen
     view.snapsToGrid = snapsToGrid
@@ -177,6 +206,20 @@ final class StrokeInputView: NSView {
       if strokesAbove != oldValue { needsDisplay = true }
     }
   }
+  /// Every layer of the page, for hit testing across layers.
+  var layers: [Layer] = []
+  /// The selected strokes, outlined over the ink.
+  var selection: Set<StrokeReference> = [] {
+    didSet { if selection != oldValue { needsDisplay = true } }
+  }
+  /// Called with the strokes a selection gesture picked and whether to extend the selection.
+  var onSelect: (Set<StrokeReference>, Bool) -> Void = { _, _ in }
+  /// The points of the selection gesture in progress, `nil` between gestures.
+  private var selectionPath: [CGPoint]?
+  /// How far a press may move and still count as a tap, in points.
+  private let tapSlop = 3.0
+  /// How far from the ink a tap still hits it, in points.
+  private let tapReach = 4.0
   /// The page size, in points. Setting it keeps the bounds on the page, so a zoomed frame
   /// scales the drawing instead of changing the coordinates of input.
   var pageSize: CGSize = .zero {
@@ -322,6 +365,10 @@ final class StrokeInputView: NSView {
       pointLaser(at: convert(event.locationInWindow, from: nil))
       return
     }
+    if tool.selects {
+      selectionPath = [convert(event.locationInWindow, from: nil)]
+      return
+    }
     if tool == .setSquare || tool == .compass {
       strokeStart = event.timestamp
       beginInstrument(at: convert(event.locationInWindow, from: nil), event: event)
@@ -347,6 +394,76 @@ final class StrokeInputView: NSView {
     strokeStart = event.timestamp
     trackpadPressure = nil
     add(event)
+  }
+
+  /// Turns the finished selection gesture into the strokes it picks: a tap hits the topmost
+  /// stroke, a drag selects inside the rectangle or the outline, and an empty result clears
+  /// the selection.
+  private func finishSelection(extending: Bool) {
+    guard let path = selectionPath, let start = path.first, let end = path.last else { return }
+    selectionPath = nil
+    needsDisplay = true
+    let isTap = path.allSatisfy { hypot($0.x - start.x, $0.y - start.y) <= tapSlop }
+    var picked: Set<StrokeReference> = []
+    if isTap {
+      if let hit = HitTesting.stroke(
+        atX: start.x, y: start.y, tolerance: tapReach, in: layers)
+      {
+        picked = [hit]
+      }
+    } else if tool == .selectRectangle {
+      let box = StrokeBounds(
+        minX: min(start.x, end.x), minY: min(start.y, end.y), maxX: max(start.x, end.x),
+        maxY: max(start.y, end.y))
+      picked = HitTesting.strokes(in: box, of: layers)
+    } else if tool == .selectLasso {
+      picked = HitTesting.strokes(inLasso: path.map { (x: $0.x, y: $0.y) }, of: layers)
+    }
+    onSelect(picked, extending)
+  }
+
+  /// Outlines the selected strokes and draws the selection gesture in progress.
+  private func drawSelection(in context: CGContext) {
+    context.saveGState()
+    context.setLineCap(.round)
+    context.setLineJoin(.round)
+    context.setStrokeColor(NSColor.controlAccentColor.withAlphaComponent(0.35).cgColor)
+    for layer in layers where layer.isVisible {
+      for index in layer.strokes.indices
+      where selection.contains(StrokeReference(layerID: layer.id, index: index)) {
+        let stroke = layer.strokes[index]
+        guard let first = stroke.points.first else { continue }
+        context.setLineWidth(stroke.pen.width + 6)
+        context.move(to: CGPoint(x: first.x, y: first.y))
+        for point in stroke.points.dropFirst() {
+          context.addLine(to: CGPoint(x: point.x, y: point.y))
+        }
+        if stroke.points.count == 1 { context.addLine(to: CGPoint(x: first.x, y: first.y)) }
+        context.strokePath()
+      }
+    }
+    context.setStrokeColor(NSColor.controlAccentColor.cgColor)
+    context.setLineWidth(1)
+    context.setLineDash(phase: 0, lengths: [4, 3])
+    if let box = HitTesting.bounds(of: selection, in: layers) {
+      context.stroke(
+        CGRect(x: box.minX, y: box.minY, width: box.width, height: box.height).insetBy(
+          dx: -3, dy: -3))
+    }
+    if let path = selectionPath, let first = path.first, let last = path.last {
+      if tool == .selectRectangle {
+        context.setFillColor(NSColor.controlAccentColor.withAlphaComponent(0.1).cgColor)
+        let rect = CGRect(
+          x: min(first.x, last.x), y: min(first.y, last.y), width: abs(last.x - first.x),
+          height: abs(last.y - first.y))
+        context.fill(rect)
+        context.stroke(rect)
+      } else if tool == .selectLasso {
+        context.addLines(between: path)
+        context.strokePath()
+      }
+    }
+    context.restoreGState()
   }
 
   /// The event's position and time as a point with full pressure, for shape tools.
@@ -389,6 +506,11 @@ final class StrokeInputView: NSView {
       dragInstrument(event)
       return
     }
+    if selectionPath != nil {
+      selectionPath?.append(convert(event.locationInWindow, from: nil))
+      needsDisplay = true
+      return
+    }
     if let anchor = shapeAnchor, case .shape(let kind) = tool {
       var end = shapePoint(event)
       // Angle snapping applies to the drag's direction; with the grid on too, the grid wins
@@ -417,6 +539,7 @@ final class StrokeInputView: NSView {
     if let stroke {
       StrokeRenderer.draw([stroke], in: context, dirtyRect: dirtyRect)
     }
+    drawSelection(in: context)
     drawInstruments(in: context)
     laser.draw(at: ProcessInfo.processInfo.systemUptime, in: context)
   }
@@ -428,6 +551,10 @@ final class StrokeInputView: NSView {
       return
     }
     if tool == .laser { return }
+    if selectionPath != nil {
+      finishSelection(extending: event.modifierFlags.contains(.shift))
+      return
+    }
     if tool == .spline { return }
     if instrument != nil {
       endInstrument()
