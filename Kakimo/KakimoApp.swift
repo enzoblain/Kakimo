@@ -48,6 +48,11 @@ struct KakimoApp: App {
           .keyboardShortcut("5", modifiers: [.command, .shift, .option])
           .disabled(imageActions == nil)
       }
+      CommandGroup(after: .pasteboard) {
+        Button("Link…") { imageActions?.editLink?() }
+          .keyboardShortcut("k", modifiers: .command)
+          .disabled(imageActions?.editLink == nil)
+      }
       CommandGroup(after: .importExport) {
         Button("Export as PDF…") { exportActions?.exportPDF() }
           .keyboardShortcut("e", modifiers: [.command, .shift])

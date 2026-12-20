@@ -18,7 +18,8 @@ public enum ObjectLink {
   public static func normalized(_ text: String) -> String? {
     let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !trimmed.isEmpty else { return nil }
-    let hasScheme = trimmed.range(of: "^[A-Za-z][A-Za-z0-9+.-]*:", options: .regularExpression) != nil
+    let hasScheme =
+      trimmed.range(of: "^[A-Za-z][A-Za-z0-9+.-]*:", options: .regularExpression) != nil
     let isHostWithPort = trimmed.range(of: "^[^/:]+:[0-9]+", options: .regularExpression) != nil
     let candidate = (hasScheme && !isHostWithPort) ? trimmed : "https://" + trimmed
     guard let url = URL(string: candidate), let scheme = url.scheme?.lowercased(),

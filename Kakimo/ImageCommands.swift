@@ -9,6 +9,8 @@ struct ImageActions {
   var insert: () -> Void
   /// Lets the user drag an area of the screen and places it on the current page.
   var screenshot: () -> Void
+  /// Asks for the address the selected picture opens; `nil` when no picture is selected.
+  var editLink: (() -> Void)?
 }
 
 private struct ImageActionsKey: FocusedValueKey {

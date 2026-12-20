@@ -293,7 +293,29 @@ struct DocumentView: View {
         ImageSource.captureArea { data in
           if let data { place(data, on: page) }
         }
-      })
+      },
+      editLink: selectedImage.map { selected in { editLink(of: selected.id, on: selected.page) } })
+  }
+
+  /// Asks for the address a picture opens; an empty answer removes the link.
+  private func editLink(of id: PageImage.ID, on page: Page) {
+    let alert = NSAlert()
+    alert.messageText = "Link"
+    alert.informativeText = "Opens when you ⌘-click the picture."
+    let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 300, height: 24))
+    field.placeholderString = "https://…"
+    field.stringValue = page.images.first { $0.id == id }?.link ?? ""
+    alert.accessoryView = field
+    alert.addButton(withTitle: "Set Link")
+    alert.addButton(withTitle: "Cancel")
+    alert.window.initialFirstResponder = field
+    guard alert.runModal() == .alertFirstButtonReturn else { return }
+    let text = field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+    if text.isEmpty {
+      page.setImageLink(nil, for: id)
+    } else if !page.setImageLink(text, for: id), ObjectLink.normalized(text) == nil {
+      NSSound.beep()
+    }
   }
 
   /// The Edit and Arrange menus' commands, acting on the current page's selection.
