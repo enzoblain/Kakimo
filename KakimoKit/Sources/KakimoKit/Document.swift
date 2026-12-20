@@ -70,9 +70,40 @@ public final class Document {
   /// - Returns: The new page.
   @discardableResult
   public func addPage(size: PageSize? = nil) -> Page {
-    let page = Page(size: size ?? pages[pages.count - 1].size, undoManager: undoManager)
-    replace(with: pages + [page], actionName: "Add Page")
+    insertPage(at: pages.count, size: size)
+  }
+
+  /// Inserts an empty page, as one undo step.
+  ///
+  /// - Parameters:
+  ///   - index: Where the page goes, 0 being before the first page and `pages.count` the end.
+  ///     Out-of-range values are clamped.
+  ///   - size: The new page's size; by default the size of the page before it (the first
+  ///     page's for position 0), so a document keeps its paper format.
+  /// - Returns: The new page.
+  @discardableResult
+  public func insertPage(at index: Int, size: PageSize? = nil) -> Page {
+    let index = min(max(index, 0), pages.count)
+    let neighbour = pages[max(index - 1, 0)]
+    let page = Page(size: size ?? neighbour.size, undoManager: undoManager)
+    var new = pages
+    new.insert(page, at: index)
+    replace(with: new, actionName: "Add Page")
     return page
+  }
+
+  /// Gives every page the same paper, as one undo step.
+  ///
+  /// - Parameter background: The paper: its color and pattern.
+  public func setBackgroundOnAllPages(_ background: PageBackground) {
+    guard let undoManager else {
+      for page in pages { page.setBackground(background) }
+      return
+    }
+    undoManager.beginUndoGrouping()
+    for page in pages { page.setBackground(background) }
+    undoManager.endUndoGrouping()
+    undoManager.setActionName(localized("Change Paper"))
   }
 
   /// Deletes a page, as one undo step. The only page of a document cannot be deleted.

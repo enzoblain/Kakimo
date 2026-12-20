@@ -50,6 +50,10 @@ struct PaperCommands: View {
       ForEach(Self.sizes, id: \.size) { Text($0.name).tag($0.size) }
     }
     .disabled(actions == nil)
+    Button("Apply Paper to All Pages") {
+      if let paper = actions?.paper { actions?.setPaperOnAllPages(paper) }
+    }
+    .disabled(actions == nil)
     Button("Rotate Page") { actions?.setPageSize(actions?.pageSize.rotated ?? .a4) }
       .disabled(actions == nil)
   }

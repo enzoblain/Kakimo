@@ -11,6 +11,8 @@ struct ThumbnailsSidebar: View {
   let onSelect: (Int) -> Void
   /// Called with the page's new position after a drag moved it.
   let onMove: (Int) -> Void
+  /// Called with a position to insert a new page at and show.
+  let onInsert: (Int) -> Void
 
   /// The widest a thumbnail is drawn, in points.
   private let thumbnailWidth: CGFloat = 120
@@ -34,6 +36,25 @@ struct ThumbnailsSidebar: View {
         .tag(page.id)
         .accessibilityElement(children: .combine)
         .accessibilityLabel("Page \(index + 1)")
+        .contextMenu {
+          Button("New Page Before") { onInsert(index) }
+          Button("New Page After") { onInsert(index + 1) }
+          Button("Duplicate Page") {
+            if document.duplicatePage(at: index) != nil { onMove(index + 1) }
+          }
+          Divider()
+          Button("Move Page Up") {
+            if document.movePage(from: index, to: index - 1) { onMove(index - 1) }
+          }
+          .disabled(index == 0)
+          Button("Move Page Down") {
+            if document.movePage(from: index, to: index + 1) { onMove(index + 1) }
+          }
+          .disabled(index == document.pages.count - 1)
+          Divider()
+          Button("Delete Page") { document.deletePage(at: index) }
+            .disabled(document.pages.count < 2)
+        }
       }
       .onMove { source, destination in
         guard let from = source.first else { return }

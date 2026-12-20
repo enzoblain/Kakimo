@@ -3604,6 +3604,196 @@
           }
         }
       }
+    },
+    "New Page Before": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nouvelle page avant"
+          }
+        }
+      }
+    },
+    "New Page at End": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nouvelle page à la fin"
+          }
+        }
+      }
+    },
+    "New Page After": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nouvelle page après"
+          }
+        }
+      }
+    },
+    "Apply Paper to All Pages": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Appliquer le papier à toutes les pages"
+          }
+        }
+      }
+    },
+    "Layer": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Calque"
+          }
+        }
+      }
+    },
+    "Add Layer Below": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajouter un calque dessous"
+          }
+        }
+      }
+    },
+    "Duplicate Layer": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dupliquer le calque"
+          }
+        }
+      }
+    },
+    "Delete Layer": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Supprimer le calque"
+          }
+        }
+      }
+    },
+    "Move Layer Up": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Monter le calque"
+          }
+        }
+      }
+    },
+    "Move Layer Down": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Descendre le calque"
+          }
+        }
+      }
+    },
+    "Merge Layer Down": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fusionner avec le calque dessous"
+          }
+        }
+      }
+    },
+    "Show All Layers": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Afficher tous les calques"
+          }
+        }
+      }
+    },
+    "Hide All Layers": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Masquer tous les calques"
+          }
+        }
+      }
+    },
+    "Next Layer": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Calque suivant"
+          }
+        }
+      }
+    },
+    "Previous Layer": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Calque précédent"
+          }
+        }
+      }
+    },
+    "Top Layer": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Calque du dessus"
+          }
+        }
+      }
+    },
+    "Active Layer": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Calque actif"
+          }
+        }
+      }
+    },
+    "%@ copy": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ copie"
+          }
+        }
+      }
+    },
+    "Move Layer": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Déplacer le calque"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

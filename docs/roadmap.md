@@ -121,7 +121,7 @@ Every task makes Kakimo behave like Xournal++ for its rows of [`docs/parity.md`]
 | 9.3 | Shapes, recognizer, geometry and vertical space (hard) | 9.2 | `feat/parity-shapes` | shapes, geometry | Rows of §6–8 are ✅ | ✅ |
 | 9.4 | Text, LaTeX, images, links | 9.3 | `feat/parity-objects` | text, LaTeX, images | Rows of §9–12 are ✅, and the §2 rows "Rotation of images/text" and "Change font of selected text" (handed over by 9.1) | ✅ |
 | 9.5 | Hand, laser, undo, navigation and current page | 9.4 | `feat/parity-navigation` | navigation, document view | Rows of §13, §14 and §19 are ✅ or ⏭, the two ⏭ rows being handed to 9.6 and 9.11 | ✅ |
-| 9.6 | Pages and layers | 9.5 | `feat/parity-pages-layers` | pages, layers, sidebar | Rows of §15–16 are ✅, and the §14 row "Undo selects the restored objects" (handed over by 9.5) | 🔄 |
+| 9.6 | Pages and layers | 9.5 | `feat/parity-pages-layers` | pages, layers, sidebar | Rows of §15–16 are ✅, and the §14 row "Undo selects the restored objects" (handed over by 9.5) | ✅ |
 | 9.7 | PDF tools | 9.6 | `feat/parity-pdf` | PDF | Rows of §17 are ✅ | ⬜ |
 | 9.8 | View: zoom, layouts, presentation, modes | 9.7 | `feat/parity-view` | document view | Rows of §18 are ✅ | ⬜ |
 | 9.9 | Files and export options | 9.8 | `feat/parity-files` | export, document | Rows of §20 are ✅ | ⬜ |

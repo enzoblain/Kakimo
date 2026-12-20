@@ -80,7 +80,8 @@ struct SelectionTransformTests {
     #expect(page.selection == [StrokeReference(layerID: page.activeLayerID, index: 3)])
     manager.undo()
     #expect(page.strokes.count == 3)
-    #expect(page.copySelection() == nil)
+    // Undo selects again what was selected before the paste.
+    #expect(page.selection.count == 1)
   }
 
   @Test func duplicateIsOneUndoStep() {

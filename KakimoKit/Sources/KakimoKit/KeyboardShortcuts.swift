@@ -82,6 +82,14 @@ public enum ShortcutCommand: String, CaseIterable, Codable, Sendable {
   case movePageUp
   /// Page menu: Move Page Down.
   case movePageDown
+  /// Layer menu: Add Layer.
+  case addLayer
+  /// Layer menu: Delete Layer.
+  case deleteLayer
+  /// Layer menu: Next Layer.
+  case nextLayer
+  /// Layer menu: Previous Layer.
+  case previousLayer
   /// File menu: Insert Image.
   case insertImage
   /// File menu: Screenshot of Area.
@@ -197,6 +205,11 @@ public enum ShortcutCommand: String, CaseIterable, Codable, Sendable {
     case .newPage: KeyShortcut("n", [.command, .shift])
     case .movePageUp: KeyShortcut("upArrow", [.command, .option])
     case .movePageDown: KeyShortcut("downArrow", [.command, .option])
+    // Xournal++'s Ctrl+L and Ctrl+Shift+L, moved to ⌥⌘ because ⌘L belongs to macOS text fields.
+    case .addLayer: KeyShortcut("l", [.command, .option])
+    case .deleteLayer: KeyShortcut("l", [.command, .option, .shift])
+    case .nextLayer: KeyShortcut("]", [.command, .option])
+    case .previousLayer: KeyShortcut("[", [.command, .option])
     case .insertImage: KeyShortcut("i", [.command, .shift])
     case .screenshot: KeyShortcut("5", [.command, .shift, .option])
     case .editLink: KeyShortcut("k", .command)
