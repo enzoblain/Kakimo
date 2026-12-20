@@ -6,6 +6,8 @@ import SwiftUI
 struct DocumentView: View {
   /// The margin around the page, in points.
   private let margin: CGFloat = 24
+  /// How far a pasted copy sits from the original, so it does not hide it.
+  private static let pasteOffset = 12.0
 
   /// The pages and their undo history, owned by the `NSDocument` behind the window.
   let document: KakimoKit.Document
@@ -15,6 +17,16 @@ struct DocumentView: View {
   @Environment(\.undoManager) private var undoManager
   /// The selected tool.
   @State private var tool: DrawingTool = .pen
+  /// The style of each drawing tool, kept apart so switching tools keeps their settings.
+  @State private var pens: [DrawingTool: Pen] = [
+    .pen: .standard, .highlighter: .highlighter, .whiteout: .whiteout,
+  ]
+  /// Whether shape endpoints snap to the grid.
+  @State private var snapsToGrid = false
+  /// Whether shape directions and the set square snap to 15° steps.
+  @State private var snapsAngles = false
+  /// Whether the style popover is open.
+  @State private var showsStyle = false
   /// The text selected on a page, `nil` when none is.
   @State private var textSelection: PageTextSelection?
   /// Whether the layers panel is shown.
@@ -81,11 +93,90 @@ struct DocumentView: View {
           Label("Pen", systemImage: "pencil.tip").tag(DrawingTool.pen)
           Label("Eraser", systemImage: "eraser").tag(DrawingTool.partialEraser)
           Label("Stroke Eraser", systemImage: "eraser.line.dashed").tag(DrawingTool.strokeEraser)
+          Label("Highlighter", systemImage: "highlighter").tag(DrawingTool.highlighter)
+          Label("Whiteout", systemImage: "square.fill").tag(DrawingTool.whiteout)
+          Label("Laser Pointer", systemImage: "dot.radiowaves.left.and.right")
+            .tag(DrawingTool.laser)
           Label("Select Text", systemImage: "text.cursor").tag(DrawingTool.selectText)
           Label("Hand", systemImage: "hand.point.up").tag(DrawingTool.hand)
         }
         .pickerStyle(.segmented)
-        .help("Choose the pen, an eraser, text selection or the hand, which follows links")
+        .help(
+          "Choose a drawing tool, an eraser, the laser pointer, text selection or the hand, which follows links"
+        )
+      }
+      ToolbarItem {
+        Menu("Shapes", systemImage: "square.on.circle") {
+          Picker("Shape", selection: $tool) {
+            Label("Line", systemImage: "line.diagonal").tag(DrawingTool.shape(.line))
+            Label("Rectangle", systemImage: "rectangle").tag(DrawingTool.shape(.rectangle))
+            Label("Ellipse", systemImage: "circle").tag(DrawingTool.shape(.ellipse))
+            Label("Arrow", systemImage: "arrow.right").tag(DrawingTool.shape(.arrow))
+            Label("Double Arrow", systemImage: "arrow.left.arrow.right")
+              .tag(DrawingTool.shape(.doubleArrow))
+            Label("Axes", systemImage: "chart.xyaxis.line").tag(DrawingTool.shape(.axes))
+            Label("Spline", systemImage: "point.topleft.down.to.point.bottomright.curvepath")
+              .tag(DrawingTool.spline)
+            Label("Shape Recognition", systemImage: "wand.and.sparkles")
+              .tag(DrawingTool.recognizer)
+          }
+          .pickerStyle(.inline)
+        }
+        .help(
+          "Draw a line, rectangle, ellipse, arrow, axes or spline; a spline ends on a double click")
+      }
+      ToolbarItem {
+        Menu("Selection", systemImage: "selection.pin.in.out") {
+          Picker("Selection", selection: $tool) {
+            Label("Select Object", systemImage: "cursorarrow.click").tag(DrawingTool.selectObject)
+            Label("Select Rectangle", systemImage: "rectangle.dashed")
+              .tag(DrawingTool.selectRectangle)
+            Label("Select Lasso", systemImage: "lasso").tag(DrawingTool.selectLasso)
+          }
+          .pickerStyle(.inline)
+        }
+        .help(
+          "Select strokes on any layer by tapping, dragging a rectangle or a lasso; drag the handles to resize or rotate them"
+        )
+      }
+      ToolbarItem {
+        Toggle(
+          "Vertical Space", systemImage: "arrow.up.and.down.text.horizontal",
+          isOn: Binding(
+            get: { tool == .verticalSpace },
+            set: { tool = $0 ? .verticalSpace : .pen })
+        )
+        .help("Drag down from a height of the page to push everything below it down")
+      }
+      ToolbarItem {
+        Menu("Geometry", systemImage: "triangle") {
+          Picker("Instrument", selection: $tool) {
+            Label("Set Square", systemImage: "triangle").tag(DrawingTool.setSquare)
+            Label("Compass", systemImage: "circle.dotted").tag(DrawingTool.compass)
+          }
+          .pickerStyle(.inline)
+          Divider()
+          Toggle("Snap to Grid", isOn: $snapsToGrid)
+          Toggle("Snap to 15° Angles", isOn: $snapsAngles)
+        }
+        .help(
+          "Set square and compass to draw straight lines and arcs; snap to a grid or 15° steps")
+      }
+      ToolbarItem {
+        Button("Style", systemImage: "paintpalette") { showsStyle.toggle() }
+          .disabled(!tool.drawsStrokes)
+          .help("Color, opacity, width, dashes and fill")
+          .popover(isPresented: $showsStyle) {
+            StyleControls(
+              pen: Binding(get: { activePen }, set: { pens[tool.styleTool] = $0 }), tool: tool)
+          }
+      }
+      ToolbarItem {
+        Button("Default Tool", systemImage: "arrow.uturn.backward.circle") {
+          tool = .pen
+          pens[.pen] = .standard
+        }
+        .help("Back to the default pen: thin black ink")
       }
       if navigator != nil {
         ToolbarItem {
@@ -136,6 +227,7 @@ struct DocumentView: View {
       )
     )
     .focusedSceneValue(\.pageActions, pageActions)
+    .focusedSceneValue(\.selectionActions, selectionActions)
     .focusedSceneValue(\.textActions, textActions)
     .focusedSceneValue(\.exportActions, exportActions)
     .onChange(of: tool) { textSelection = nil }
@@ -148,6 +240,28 @@ struct DocumentView: View {
         .padding(margin)
       }
     #endif
+  }
+
+  /// Puts the page's selected strokes on the system clipboard.
+  private func copySelection(of page: Page) {
+    if let copied = page.copySelection() { StrokePasteboard.write(copied) }
+  }
+
+  /// Pastes the strokes on the system clipboard onto the page, a little off the original.
+  private func paste(into page: Page) {
+    guard let clipboard = StrokePasteboard.read() else { return }
+    page.paste(clipboard, dx: Self.pasteOffset, dy: Self.pasteOffset)
+  }
+
+  /// The Edit and Arrange menus' commands, acting on the current page's selection.
+  private var selectionActions: SelectionActions {
+    let page = document.pages[current]
+    return SelectionActions(
+      hasSelection: !page.selection.isEmpty,
+      duplicate: { page.duplicateSelection(offset: Self.pasteOffset) },
+      reorder: { page.reorderSelection($0) },
+      recolor: { page.recolorSelection($0) },
+      setWidth: { page.setSelectionWidth($0) })
   }
 
   /// The File menu's export and print commands.
@@ -200,7 +314,7 @@ struct DocumentView: View {
       hasPDF: navigator != nil)
   }
 
-  /// One page of the canvas, with its number below.
+  /// One page of the canvas, wired to the document, with its number below.
   private func pageView(at index: Int, page: Page) -> some View {
     PageView(
       size: page.size, background: page.background, pdfPage: document.pdfPage(of: page),
@@ -211,24 +325,28 @@ struct DocumentView: View {
       // A hidden active layer shows nothing, so the eraser has nothing to touch in it.
       strokes: page.activeLayer.isVisible ? page.strokes : [],
       strokesBelow: page.visibleStrokesBelow, strokesAbove: page.visibleStrokesAbove,
+      layers: page.layers, selection: page.selection,
+      tool: tool, pen: activePen, snapsToGrid: snapsToGrid, snapsAngles: snapsAngles,
+      // Any press makes this the current page, whatever the tool, so the page and layer
+      // commands act on the page last worked on.
+      onPress: { if index != currentIndex { currentIndex = index } },
       highlights: page.highlights,
-      selection: textSelection?.page === page ? textSelection?.selection.rects ?? [] : [],
-      tool: tool,
+      textSelection: textSelection?.page === page ? textSelection?.selection.rects ?? [] : [],
       onSelectText: { drag in
         guard let drag else {
           textSelection = nil
           return
         }
-        if index != currentIndex { currentIndex = index }
         textSelection = document.selectText(on: page, from: drag.0, to: drag.1)
           .map { PageTextSelection(page: page, selection: $0) }
       },
-      onSample: { sample in
-        if index != currentIndex { currentIndex = index }
-        recordSample(sample)
-      },
+      onSample: recordSample,
       onStroke: { page.add($0) }, onEraseStart: { page.beginErasure() },
-      onErase: { page.erase(leaving: $0) }, onEraseEnd: { page.endErasure() }
+      onErase: { page.erase(leaving: $0) }, onEraseEnd: { page.endErasure() },
+      onSelect: { page.select($0, extending: $1) },
+      onInsertSpace: { document.insertSpace(at: $0, amount: $1, onPage: index) },
+      onTransform: { page.apply($0) },
+      onCopy: { copySelection(of: page) }, onPaste: { paste(into: page) }
     )
     .overlay(alignment: .bottom) {
       Text("\(index + 1)")
@@ -318,6 +436,9 @@ struct DocumentView: View {
     scrollPosition.scrollTo(point: offset)
   }
 
+  /// The style of the selected tool's strokes.
+  private var activePen: Pen { pens[tool.styleTool] ?? .standard }
+
   private func recordSample(_ sample: InputSample) {
     // Only the debug overlay reads samples: release builds skip the per-event view update.
     #if DEBUG
@@ -348,12 +469,24 @@ struct PageView: View {
   var strokesBelow: [Stroke] = []
   /// The strokes of the visible layers above the active one.
   var strokesAbove: [Stroke] = []
+  /// Every layer of the page, for selection.
+  var layers: [Layer] = []
+  /// The selected strokes.
+  var selection: Set<StrokeReference> = []
+  /// The selected tool.
+  var tool: DrawingTool = .pen
+  /// The style of the strokes drawn by the selected tool.
+  var pen: Pen = .standard
+  /// Whether shape endpoints snap to the grid.
+  var snapsToGrid = false
+  /// Whether shape directions and the set square snap to 15° steps.
+  var snapsAngles = false
+  /// Called when the pointer or the pen presses on the page, whatever the tool.
+  var onPress: () -> Void = {}
   /// The highlights over the page's text.
   var highlights: [Highlight] = []
   /// The areas of the selected text.
-  var selection: [CGRect] = []
-  /// The selected tool.
-  var tool: DrawingTool = .pen
+  var textSelection: [CGRect] = []
   /// Called as a text selection drag moves, `nil` when a click cleared the selection.
   var onSelectText: ((CGPoint, CGPoint)?) -> Void = { _ in }
   /// Called for every input sample of the stroke being drawn.
@@ -366,6 +499,16 @@ struct PageView: View {
   var onErase: ([Stroke]) -> Void = { _ in }
   /// Called when the eraser gesture ends.
   var onEraseEnd: () -> Void = {}
+  /// Called with the strokes a selection gesture picked and whether to extend the selection.
+  var onSelect: (Set<StrokeReference>, Bool) -> Void = { _, _ in }
+  /// Called with the height where a space gesture started and the distance dragged down.
+  var onInsertSpace: (Double, Double) -> Void = { _, _ in }
+  /// Called with the edit a handle or body drag of the selection produced.
+  var onTransform: (SelectionEdit) -> Void = { _ in }
+  /// Called when the Edit menu copies the selection.
+  var onCopy: () -> Void = {}
+  /// Called when the Edit menu pastes the clipboard.
+  var onPaste: () -> Void = {}
 
   var body: some View {
     Rectangle()
@@ -384,11 +527,14 @@ struct PageView: View {
           pdfPage: pdfPage,
           strokes: strokes,
           strokesBelow: strokesBelow, strokesAbove: strokesAbove,
-          highlights: highlights, selection: selection,
-          tool: tool, onSelectText: onSelectText, links: links, matches: matches, onLink: onLink,
-          onSample: onSample, onStroke: onStroke,
-          onErase: onErase,
-          onEraseStart: onEraseStart, onEraseEnd: onEraseEnd)
+          layers: layers, selection: selection,
+          tool: tool, pen: pen, snapsToGrid: snapsToGrid, snapsAngles: snapsAngles,
+          onPress: onPress, highlights: highlights, textSelection: textSelection,
+          onSelectText: onSelectText, links: links, matches: matches,
+          onLink: onLink, onSample: onSample, onStroke: onStroke, onErase: onErase,
+          onEraseStart: onEraseStart, onEraseEnd: onEraseEnd, onSelect: onSelect,
+          onInsertSpace: onInsertSpace, onTransform: onTransform, onCopy: onCopy,
+          onPaste: onPaste)
       }
       .accessibilityElement(children: .ignore)
       .accessibilityLabel("Page")

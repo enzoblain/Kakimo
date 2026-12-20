@@ -20,53 +20,116 @@ public enum StrokeRenderer {
     var radius: Double
   }
 
-  /// Draws one stroke.
+  /// Draws one stroke with an explicit pen, ignoring the stroke's own.
   ///
   /// The centerline goes through the stroke's points as a Catmull-Rom spline, which rounds the
   /// corners that sampling leaves on fast curves; the width follows pressure. The ink is one
-  /// filled outline, so a stroke costs a single fill however long it is.
+  /// filled outline, so a stroke costs a single fill however long it is, dashes included.
+  /// A fill, if the pen has one, is painted first, under the line.
   ///
   /// - Parameters:
   ///   - stroke: The stroke to draw.
-  ///   - pen: The pen that gives its color and width.
+  ///   - pen: The pen that gives its style.
   ///   - context: The context to draw into.
   public static func draw(_ stroke: Stroke, pen: Pen, in context: CGContext) {
-    guard let path = outlinePath(of: stroke, pen: pen) else { return }
-    context.setFillColor(
-      red: pen.color[0], green: pen.color[1], blue: pen.color[2], alpha: pen.color[3])
-    context.addPath(path)
+    let samples = smoothedSamples(of: stroke, pen: pen)
+    guard !samples.isEmpty else { return }
+    context.saveGState()
+    defer { context.restoreGState() }
+    // Multiply keeps what is under a highlighter visible, like a marker on printed text.
+    if pen.kind == .highlighter { context.setBlendMode(.multiply) }
+    let color = pen.renderedColor
+
+    if let area = fillArea(of: samples, pen: pen) {
+      context.setFillColor(red: color[0], green: color[1], blue: color[2], alpha: pen.fill)
+      context.addPath(area)
+      context.fillPath(using: .winding)
+    }
+
+    context.setFillColor(red: color[0], green: color[1], blue: color[2], alpha: color[3])
+    context.addPath(outline(of: samples, pen: pen))
     context.fillPath(using: .winding)
   }
 
-  /// The filled outline of a stroke, in page coordinates, or `nil` for an empty stroke.
+  /// Draws one stroke with its own pen.
   ///
-  /// It is the shape ``draw(_:pen:in:)`` fills, so vector exports match the screen.
+  /// - Parameters:
+  ///   - stroke: The stroke to draw.
+  ///   - context: The context to draw into.
+  public static func draw(_ stroke: Stroke, in context: CGContext) {
+    draw(stroke, pen: stroke.pen, in: context)
+  }
+
+  /// The filled outline of a stroke's line, dashes included, in page coordinates, or `nil`
+  /// for an empty stroke.
+  ///
+  /// It is the shape ``draw(_:pen:in:)`` fills with the ink, so vector exports match the screen.
   static func outlinePath(of stroke: Stroke, pen: Pen) -> CGPath? {
     let samples = smoothedSamples(of: stroke, pen: pen)
     guard !samples.isEmpty else { return nil }
-    return outline(of: samples)
+    return outline(of: samples, pen: pen)
   }
 
-  /// Draws strokes, skipping those that cannot touch a region.
+  /// The area a stroke's fill covers, in page coordinates, or `nil` when the pen has no fill
+  /// or the stroke encloses nothing.
+  static func fillAreaPath(of stroke: Stroke, pen: Pen) -> CGPath? {
+    fillArea(of: smoothedSamples(of: stroke, pen: pen), pen: pen)
+  }
+
+  /// The ink outline of a centerline: whole, or cut into the pen's dashes.
+  private static func outline(of samples: [Sample], pen: Pen) -> CGPath {
+    guard let pattern = pen.dash.pattern else { return outline(of: samples) }
+    let unit = max(pen.width, 1)
+    let path = CGMutablePath()
+    for run in dashRuns(of: samples, pattern: pattern.map { $0 * unit }) {
+      path.addPath(outline(of: run))
+    }
+    return path
+  }
+
+  /// The centerline closed by a straight line from its end to its start, when the pen fills.
+  private static func fillArea(of samples: [Sample], pen: Pen) -> CGPath? {
+    guard pen.fill > 0, samples.count >= 3 else { return nil }
+    let area = CGMutablePath()
+    area.addLines(between: samples.map { CGPoint(x: $0.x, y: $0.y) })
+    area.closeSubpath()
+    return area
+  }
+
+  /// Draws strokes with one pen, skipping those that cannot touch a region.
   ///
   /// - Parameters:
   ///   - strokes: The strokes, in drawing order.
-  ///   - pen: The pen that gives their color and width.
+  ///   - pen: The pen that gives all their styles.
   ///   - context: The context to draw into.
   ///   - dirtyRect: The region being redrawn, or `nil` to draw everything.
   public static func draw(
     _ strokes: [Stroke], pen: Pen, in context: CGContext, dirtyRect: CGRect? = nil
   ) {
-    for stroke in strokes {
-      if let dirtyRect, let bounds = stroke.bounds {
-        let reach = pen.width / 2
-        let box = CGRect(
-          x: bounds.minX - reach, y: bounds.minY - reach,
-          width: bounds.width + 2 * reach, height: bounds.height + 2 * reach)
-        guard box.intersects(dirtyRect) else { continue }
-      }
+    for stroke in strokes where mayTouch(stroke, pen: pen, dirtyRect: dirtyRect) {
       draw(stroke, pen: pen, in: context)
     }
+  }
+
+  /// Draws strokes, each with its own pen, skipping those that cannot touch a region.
+  ///
+  /// - Parameters:
+  ///   - strokes: The strokes, in drawing order.
+  ///   - context: The context to draw into.
+  ///   - dirtyRect: The region being redrawn, or `nil` to draw everything.
+  public static func draw(_ strokes: [Stroke], in context: CGContext, dirtyRect: CGRect? = nil) {
+    for stroke in strokes where mayTouch(stroke, pen: stroke.pen, dirtyRect: dirtyRect) {
+      draw(stroke, pen: stroke.pen, in: context)
+    }
+  }
+
+  private static func mayTouch(_ stroke: Stroke, pen: Pen, dirtyRect: CGRect?) -> Bool {
+    guard let dirtyRect, let bounds = stroke.bounds else { return true }
+    let reach = pen.width / 2
+    let box = CGRect(
+      x: bounds.minX - reach, y: bounds.minY - reach,
+      width: bounds.width + 2 * reach, height: bounds.height + 2 * reach)
+    return box.intersects(dirtyRect)
   }
 
   /// Draws strokes on a white page into a bitmap, for tests and export.
@@ -126,12 +189,56 @@ public enum StrokeRenderer {
         let t = Double(step) / Double(steps)
         samples.append(
           Sample(
-            x: catmullRom(p0.x, p1.x, p2.x, p3.x, t),
-            y: catmullRom(p0.y, p1.y, p2.y, p3.y, t),
+            x: stroke.isPolyline ? p1.x + (p2.x - p1.x) * t : catmullRom(p0.x, p1.x, p2.x, p3.x, t),
+            y: stroke.isPolyline ? p1.y + (p2.y - p1.y) * t : catmullRom(p0.y, p1.y, p2.y, p3.y, t),
             radius: radii[i] + (radii[i + 1] - radii[i]) * t))
       }
     }
     return samples
+  }
+
+  /// Cuts the centerline into the "drawn" parts of a dash pattern.
+  ///
+  /// - Parameters:
+  ///   - samples: The smoothed centerline.
+  ///   - pattern: Alternating drawn and skipped lengths in points, starting with a drawn one.
+  /// - Returns: One run of samples per drawn part. A drawn length of 0 gives a run of a single
+  ///   sample, which the outline turns into a round dot.
+  private static func dashRuns(of samples: [Sample], pattern: [Double]) -> [[Sample]] {
+    guard pattern.reduce(0, +) > 0 else { return [samples] }
+    var runs: [[Sample]] = []
+    var current = [samples[0]]
+    var index = 0
+    var remaining = pattern[0]
+    var drawing = true
+    for i in 0..<(samples.count - 1) {
+      let a = samples[i]
+      let b = samples[i + 1]
+      let length = ((b.x - a.x) * (b.x - a.x) + (b.y - a.y) * (b.y - a.y)).squareRoot()
+      guard length > 0 else { continue }
+      var position = 0.0
+      while length - position > remaining {
+        position += remaining
+        let t = position / length
+        let split = Sample(
+          x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t,
+          radius: a.radius + (b.radius - a.radius) * t)
+        if drawing {
+          current.append(split)
+          runs.append(current)
+          current = []
+        } else {
+          current = [split]
+        }
+        drawing.toggle()
+        index = (index + 1) % pattern.count
+        remaining = pattern[index]
+      }
+      remaining -= length - position
+      if drawing { current.append(b) }
+    }
+    if drawing && !current.isEmpty { runs.append(current) }
+    return runs
   }
 
   private static func catmullRom(
@@ -175,7 +282,16 @@ public enum StrokeRenderer {
       left.append(CGPoint(x: s.x - tangent.y * s.radius, y: s.y + tangent.x * s.radius))
       right.append(CGPoint(x: s.x + tangent.y * s.radius, y: s.y - tangent.x * s.radius))
     }
-    path.addLines(between: left + right.reversed())
+    var ring = left + right.reversed()
+    // The caps wind counter-clockwise; a ring that winds the other way would cancel them where
+    // they overlap and leave a hole at each end of a straight line.
+    var area = 0.0
+    for i in ring.indices {
+      let next = ring[(i + 1) % ring.count]
+      area += ring[i].x * next.y - next.x * ring[i].y
+    }
+    if area < 0 { ring.reverse() }
+    path.addLines(between: ring)
     path.closeSubpath()
     return path
   }

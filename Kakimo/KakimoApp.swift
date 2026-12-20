@@ -6,6 +6,7 @@ import SwiftUI
 struct KakimoApp: App {
   @FocusedValue(\.zoomActions) private var zoomActions
   @FocusedValue(\.pageActions) private var pageActions
+  @FocusedValue(\.selectionActions) private var selectionActions
   @FocusedValue(\.textActions) private var textActions
   @FocusedValue(\.navigationActions) private var navigationActions
   @FocusedValue(\.exportActions) private var exportActions
@@ -53,12 +54,19 @@ struct KakimoApp: App {
           .disabled(exportActions == nil)
       }
       CommandGroup(after: .pasteboard) {
+        Button("Duplicate") { selectionActions?.duplicate() }
+          .keyboardShortcut("d", modifiers: .command)
+          .disabled(!(selectionActions?.hasSelection ?? false))
+        Divider()
         Button("Copy Selected Text") { textActions?.copy() }
           .keyboardShortcut("c", modifiers: [.command, .shift])
           .disabled(!(textActions?.hasSelection ?? false))
         Button("Highlight Selected Text") { textActions?.highlight() }
           .keyboardShortcut("h", modifiers: [.command, .shift])
           .disabled(!(textActions?.hasSelection ?? false))
+      }
+      CommandMenu("Arrange") {
+        ArrangeCommands(actions: selectionActions)
       }
       CommandMenu("Go") {
         Button("Back") { navigationActions?.back() }

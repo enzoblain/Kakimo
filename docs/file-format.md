@@ -1,6 +1,6 @@
 # Kakimo file format
 
-Format version: **4**.
+Format version: **5**.
 
 A Kakimo document is a package: a folder with the `.kakimo` extension that macOS shows as a single file. It holds the document as one JSON file and its attachments as plain files, so it can be read without Kakimo and diffs reasonably under version control.
 
@@ -88,6 +88,8 @@ Readers clamp a color component outside 0 to 1 and a spacing under 2 to the near
 | Key | Type | Description |
 |---|---|---|
 | `points` | array of numbers | The points of the stroke in drawing order, flat, six numbers per point (see below). Its length is a multiple of 6; it may be empty. |
+| `pen` | [pen](#pen) | The stroke's style. Required from version 5; a stroke of an earlier version has none and opens with the standard pen (thin black ink, solid, no fill). |
+| `polyline` | boolean | Whether the points are joined by straight segments (shapes: lines, rectangles, arrows…) instead of a smooth curve (freehand ink). Required from version 5; a stroke of an earlier version has none and opens as freehand. |
 
 Each point is six consecutive numbers, all finite:
 
@@ -100,9 +102,22 @@ Each point is six consecutive numbers, all finite:
 | 4 | `tiltY`: tilt along the vertical axis, -1 leaning up, 1 leaning down, 0 upright | -1 to 1 |
 | 5 | `time`: seconds since the stroke's first point, never decreasing | 0 or more |
 
-A flat array keeps files about half the size of one object per point. Strokes store raw pen input only: their width and color come from the pen settings, which are not part of the document.
+A flat array keeps files about half the size of one object per point. The points are raw pen input; the stroke's look comes from its `pen`, so restyling a stroke never changes its points.
 
 Readers normalize points as live input is: pressure and tilt are clamped to their ranges, a time earlier than the previous point's takes that point's time, and a point at the same position as the previous one is merged into it, keeping its pressure and tilt. A file written by Kakimo is unchanged by this.
+
+### Pen
+
+| Key | Type | Description |
+|---|---|---|
+| `kind` | string | What the stroke is: `"pen"` (ink whose width follows pressure), `"highlighter"` (translucent marker that darkens what is under it) or `"whiteout"` (opaque white that hides what is under it, whatever `color` says). Any other value makes the file corrupted. |
+| `color` | array of 4 numbers | The ink color: red, green, blue and alpha, each from 0 to 1. The alpha is the stroke's opacity. |
+| `width` | number | The width at full pressure, in points. 0 or more. |
+| `minimumPressureWidth` | number | The share of `width` kept at zero pressure, from 0 to 1. |
+| `dash` | string | How the line is broken up: `"solid"`, `"dashed"`, `"dotted"` or `"dashDot"`. Any other value makes the file corrupted. |
+| `fill` | number | The opacity, from 0 (no fill) to 1, of the stroke's color filling the area its path encloses once closed by a straight line from its end to its start. |
+
+Readers clamp a color component, `minimumPressureWidth` or `fill` outside 0 to 1 and a negative `width` to the nearest valid value, as the app does for any value it is given. A file written by Kakimo is unchanged by this.
 
 ### Example
 
@@ -126,7 +141,18 @@ A one-page US Letter document on ruled paper, with one layer and a two-point str
           "id": "6F1C2A4E-0B7D-4E8A-9C3F-2D5B8E1A7C40",
           "name": "Ink",
           "strokes": [
-            { "points": [10, 20, 0.5, -0.25, 0.75, 0, 30.5, 40, 1, 0, 0, 0.125] }
+            {
+              "pen": {
+                "color": [0, 0, 0, 1],
+                "dash": "solid",
+                "fill": 0,
+                "kind": "pen",
+                "minimumPressureWidth": 0.25,
+                "width": 1.41
+              },
+              "points": [10, 20, 0.5, -0.25, 0.75, 0, 30.5, 40, 1, 0, 0, 0.125],
+              "polyline": false
+            }
           ],
           "visible": true
         }
@@ -134,7 +160,39 @@ A one-page US Letter document on ruled paper, with one layer and a two-point str
       "width": 612
     }
   ],
-  "version": 4
+  "version": 5
+}
+```
+
+A page annotating the first page of an attached `lecture.pdf`, with one highlight, looks like this; the package then holds `attachments/lecture.pdf`:
+
+```json
+{
+  "activeLayer": "6F1C2A4E-0B7D-4E8A-9C3F-2D5B8E1A7C40",
+  "background": {
+    "lineColor": [0, 0, 0, 1],
+    "paperColor": [1, 1, 1, 1],
+    "spacing": 20,
+    "style": "plain"
+  },
+  "height": 792,
+  "highlights": [
+    {
+      "color": [1, 0.9, 0.2, 0.4],
+      "id": "0C2E8B5A-3F1D-4A7C-9E6B-5D4A3C2B1A09",
+      "rects": [[72, 100, 240, 14]]
+    }
+  ],
+  "layers": [
+    {
+      "id": "6F1C2A4E-0B7D-4E8A-9C3F-2D5B8E1A7C40",
+      "name": "Ink",
+      "strokes": [],
+      "visible": true
+    }
+  ],
+  "pdf": { "attachment": "lecture.pdf", "page": 0 },
+  "width": 612
 }
 ```
 
@@ -143,7 +201,7 @@ A one-page US Letter document on ruled paper, with one layer and a two-point str
 - A reader reads every version up to its own and refuses a file with a later `version`, reporting it as written by a newer Kakimo, rather than opening it and dropping what it does not know on the next save. It reads `format` and `version` before the rest, so a later version is reported as such even when its body no longer fits this schema.
 - Readers ignore keys they do not know.
 - Adding an element that older readers could ignore without losing data on save is still a new version, since they would drop it when saving: every change to what a document holds increases `version`, and this file describes each version's additions.
-- A reader refuses, as corrupted, a file that breaks a rule above: missing or mistyped keys, no page, a page without layers or with two layers sharing an `id`, a non-positive or non-finite page size, a page of version 2 or later without `background`, a `pdf` with a negative `page` or an invalid `attachment` name, a highlight rectangle without four numbers or a color without four, a background `style` this version does not know, a color without exactly four components, a `points` length that is not a multiple of 6, a non-finite number, or an `attachments` entry that is not a folder or holds a subfolder.
+- A reader refuses, as corrupted, a file that breaks a rule above: missing or mistyped keys, no page, a page without layers or with two layers sharing an `id`, a non-positive or non-finite page size, a page of version 2 or later without `background`, a `pdf` with a negative `page` or an invalid `attachment` name, a highlight rectangle without four numbers, a stroke of version 5 or later without `pen` or `polyline`, a background `style`, pen `kind` or `dash` this version does not know, a color without exactly four components, a `points` length that is not a multiple of 6, a non-finite number, or an `attachments` entry that is not a folder or holds a subfolder.
 
 ## History
 
@@ -153,3 +211,4 @@ A one-page US Letter document on ruled paper, with one layer and a two-point str
 | 2 | Page `background`: pattern, paper color, line color and spacing. Version 1 pages open on plain white paper. |
 | 3 | Page `pdf`: the page of an attached PDF drawn as the paper. Older pages have none. |
 | 4 | Page `highlights`: highlights over the page's text. Older pages have none. |
+| 5 | Stroke `pen` (kind, color and opacity, width, pressure share, dash, fill) and `polyline`. Strokes of earlier versions open with the standard pen, as freehand. |

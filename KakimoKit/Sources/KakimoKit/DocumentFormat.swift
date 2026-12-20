@@ -8,7 +8,7 @@ public enum DocumentFormat {
 
   /// The format version this build writes. It reads every version up to this one and refuses
   /// later ones, which may hold elements it would silently drop on the next save.
-  public static let currentVersion = 4
+  public static let currentVersion = 5
 
   /// The name of the JSON file inside the package.
   static let contentsName = "document.json"
@@ -135,7 +135,7 @@ extension DocumentContents {
   }
 }
 
-/// The JSON representation of a document, version 4.
+/// The JSON representation of a document, version 5.
 struct DocumentFile: Codable {
   /// The keys every version keeps, read before the rest of the file.
   struct Header: Decodable {
@@ -186,6 +186,28 @@ struct DocumentFile: Codable {
     /// Six values per point, flat, which keeps the file about half the size of an array of
     /// objects with repeated keys.
     var points: [Double]
+    /// Required from version 5; older strokes have none and open with the standard pen.
+    var pen: PenFile?
+    /// Required from version 5; older strokes have none and open as freehand strokes.
+    var polyline: Bool?
+  }
+
+  struct PenFile: Codable {
+    var kind: Pen.Kind
+    var color: [Double]
+    var width: Double
+    var minimumPressureWidth: Double
+    var dash: Pen.Dash
+    var fill: Double
+
+    init(_ pen: Pen) {
+      kind = pen.kind
+      color = pen.color
+      width = pen.width
+      minimumPressureWidth = pen.minimumPressureWidth
+      dash = pen.dash
+      fill = pen.fill
+    }
   }
 
   var format: String
@@ -205,7 +227,8 @@ struct DocumentFile: Codable {
               StrokeFile(
                 points: stroke.points.flatMap {
                   [$0.x, $0.y, $0.pressure, $0.tiltX, $0.tiltY, $0.time]
-                }
+                },
+                pen: PenFile(stroke.pen), polyline: stroke.isPolyline
               )
             })
         },
@@ -230,7 +253,7 @@ extension DocumentFile.PageFile {
   /// Builds the page, checking the rules the JSON schema alone does not enforce.
   ///
   /// - Parameter version: The format version of the file, which says whether the page must
-  ///   have a background.
+  ///   have a background and its strokes a pen and a polyline flag.
   /// - Returns: The page, on plain paper when a version 1 file gives no background.
   /// - Throws: ``DocumentFormatError/corrupted(_:)`` if the page breaks a rule of the format.
   func page(version: Int) throws -> DocumentContents.PageContents {
@@ -244,7 +267,7 @@ extension DocumentFile.PageFile {
     let layers = try layers.map { layer in
       Layer(
         id: layer.id, name: layer.name, isVisible: layer.visible,
-        strokes: try layer.strokes.map { try $0.stroke() })
+        strokes: try layer.strokes.map { try $0.stroke(version: version) })
     }
     let pageBackground: PageBackground
     if let background {
@@ -306,9 +329,35 @@ extension DocumentFile.BackgroundFile {
   }
 }
 
+extension DocumentFile.PenFile {
+  /// Builds the pen. Components, the pressure share and the fill outside 0...1 and a negative
+  /// width are clamped as ``Pen`` does for any value.
+  ///
+  /// - Returns: The pen.
+  /// - Throws: ``DocumentFormatError/corrupted(_:)`` if the color does not have four
+  ///   components or a value is not a finite number.
+  func pen() throws -> Pen {
+    guard color.count == 4 else {
+      throw DocumentFormatError.corrupted("pen color without four components")
+    }
+    guard (color + [width, minimumPressureWidth, fill]).allSatisfy(\.isFinite) else {
+      throw DocumentFormatError.corrupted("pen with a value that is not a finite number")
+    }
+    return Pen(
+      kind: kind, color: color, width: width, minimumPressureWidth: minimumPressureWidth,
+      dash: dash, fill: fill)
+  }
+}
+
 extension DocumentFile.StrokeFile {
   /// Builds the stroke; its points get the same normalization as live input.
-  func stroke() throws -> Stroke {
+  ///
+  /// - Parameter version: The format version of the file, which says whether the stroke must
+  ///   have a pen and a polyline flag.
+  /// - Returns: The stroke, with the standard pen and drawn freehand when a file older than
+  ///   version 5 gives no style.
+  /// - Throws: ``DocumentFormatError/corrupted(_:)`` if the stroke breaks a rule of the format.
+  func stroke(version: Int) throws -> Stroke {
     let stride = DocumentFormat.valuesPerPoint
     guard points.count.isMultiple(of: stride) else {
       throw DocumentFormatError.corrupted("stroke with \(points.count) values")
@@ -316,11 +365,15 @@ extension DocumentFile.StrokeFile {
     guard points.allSatisfy(\.isFinite) else {
       throw DocumentFormatError.corrupted("stroke with a value that is not a finite number")
     }
+    if version >= 5, pen == nil || polyline == nil {
+      throw DocumentFormatError.corrupted("stroke without pen or polyline")
+    }
     return Stroke(
       points: Swift.stride(from: 0, to: points.count, by: stride).map { index in
         StrokePoint(
           x: points[index], y: points[index + 1], pressure: points[index + 2],
           tiltX: points[index + 3], tiltY: points[index + 4], time: points[index + 5])
-      })
+      },
+      pen: try pen?.pen() ?? .standard, isPolyline: polyline ?? false)
   }
 }
