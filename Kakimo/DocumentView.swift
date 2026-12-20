@@ -6,8 +6,10 @@ struct DocumentView: View {
   /// The margin around the page, in points.
   private let margin: CGFloat = 24
 
-  /// The page's strokes and their undo history.
-  @State private var page = Page()
+  /// The pages and their undo history, owned by the `NSDocument` behind the window.
+  let document: KakimoKit.Document
+  /// The page the page commands act on: the last one drawn on or added.
+  @State private var currentIndex = 0
   /// The window's undo manager, which the Edit menu's Undo and Redo drive.
   @Environment(\.undoManager) private var undoManager
   /// The selected tool.
@@ -22,6 +24,8 @@ struct DocumentView: View {
   @State private var snapsAngles = false
   /// Whether the style popover is open.
   @State private var showsStyle = false
+  /// Whether the layers panel is shown.
+  @State private var showsLayers = false
   /// The latest input sample, shown by the debug overlay.
   @State private var lastSample: InputSample?
   /// The zoom factor, 1 being 100 %.
@@ -33,7 +37,11 @@ struct DocumentView: View {
   /// The scroll offset and visible size, tracked for anchored zooming.
   @State private var viewport = Viewport()
 
-  private let pageSize = PageSize.a4
+  /// The page the page commands act on, kept in range after deletions and undo.
+  private var current: Int { min(currentIndex, document.pages.count - 1) }
+
+  /// The size zoom-to-fit measures: the current page's.
+  private var pageSize: PageSize { document.pages[current].size }
 
   private struct Viewport: Equatable {
     var offset: CGPoint = .zero
@@ -42,12 +50,29 @@ struct DocumentView: View {
 
   var body: some View {
     ScrollView([.horizontal, .vertical]) {
-      PageView(
-        size: pageSize, zoom: zoom, strokes: page.strokes, tool: tool, pen: activePen,
-        snapsToGrid: snapsToGrid, snapsAngles: snapsAngles, onSample: recordSample,
-        onStroke: { page.add($0) }, onEraseStart: { page.beginErasure() },
-        onErase: { page.erase(leaving: $0) }, onEraseEnd: { page.endErasure() }
-      )
+      VStack(spacing: margin) {
+        ForEach(Array(document.pages.enumerated()), id: \.element.id) { index, page in
+          PageView(
+            size: page.size, background: page.background, zoom: zoom,
+            // A hidden active layer shows nothing, so the eraser has nothing to touch in it.
+            strokes: page.activeLayer.isVisible ? page.strokes : [],
+            strokesBelow: page.visibleStrokesBelow, strokesAbove: page.visibleStrokesAbove,
+            tool: tool, pen: activePen, snapsToGrid: snapsToGrid, snapsAngles: snapsAngles,
+            onSample: { sample in
+              if index != currentIndex { currentIndex = index }
+              recordSample(sample)
+            },
+            onStroke: { page.add($0) }, onEraseStart: { page.beginErasure() },
+            onErase: { page.erase(leaving: $0) }, onEraseEnd: { page.endErasure() }
+          )
+          .overlay(alignment: .bottom) {
+            Text("\(index + 1)")
+              .font(.caption).foregroundStyle(.secondary)
+              .offset(y: 18)
+              .accessibilityHidden(true)
+          }
+        }
+      }
       .padding(margin)
       // At least the viewport, so a page smaller than the window stays centered.
       .frame(
@@ -117,6 +142,14 @@ struct DocumentView: View {
         }
         .help("Back to the default pen: thin black ink")
       }
+      ToolbarItem {
+        Toggle("Layers", systemImage: "square.3.layers.3d", isOn: $showsLayers)
+          .help("Show or hide the layers panel")
+      }
+    }
+    .inspector(isPresented: $showsLayers) {
+      LayersPanel(page: document.pages[current])
+        .inspectorColumnWidth(min: 180, ideal: 220, max: 320)
     }
     .scrollPosition($scrollPosition)
     .onScrollGeometryChange(for: Viewport.self) {
@@ -144,15 +177,50 @@ struct DocumentView: View {
         fit: { setZoom(Zoom.fit(page: pageSize, in: viewport.size, margin: margin)) }
       )
     )
-    .onAppear { page.undoManager = undoManager }
-    .onChange(of: undoManager) { page.undoManager = undoManager }
+    .focusedSceneValue(\.pageActions, pageActions)
+    .onAppear { document.undoManager = undoManager }
+    .onChange(of: undoManager) { document.undoManager = undoManager }
     .background(Color(nsColor: .underPageBackgroundColor))
     #if DEBUG
       .overlay(alignment: .topTrailing) {
-        InputDebugOverlay(sample: lastSample, strokeCount: page.strokes.count)
+        InputDebugOverlay(sample: lastSample, strokeCount: document.pages[current].strokes.count)
         .padding(margin)
       }
     #endif
+  }
+
+  /// The Page menu's commands, acting on the current page.
+  private var pageActions: PageActions {
+    PageActions(
+      add: {
+        // Without a chosen default, a new page keeps the paper format of the last one.
+        if pageTemplates.defaultID == nil {
+          document.addPage()
+        } else {
+          document.addPage(template: pageTemplates.defaultTemplate)
+        }
+        currentIndex = document.pages.count - 1
+      },
+      duplicate: {
+        if document.duplicatePage(at: current) != nil { currentIndex = current + 1 }
+      },
+      delete: { document.deletePage(at: current) },
+      moveUp: {
+        if document.movePage(from: current, to: current - 1) { currentIndex = current - 1 }
+      },
+      moveDown: {
+        if document.movePage(from: current, to: current + 1) { currentIndex = current + 1 }
+      },
+      paper: document.pages[current].background,
+      setPaper: { document.pages[current].setBackground($0) },
+      pageSize: document.pages[current].size,
+      setPageSize: { document.pages[current].setSize($0) },
+      makeTemplate: { document.pages[current].template(named: $0) },
+      applyTemplate: { document.pages[current].apply($0) },
+      canDelete: document.pages.count > 1,
+      canMoveUp: current > 0,
+      canMoveDown: current < document.pages.count - 1
+    )
   }
 
   /// Sets the zoom and scrolls so the point under `anchor` (the viewport center by default)
@@ -183,10 +251,16 @@ struct DocumentView: View {
 struct PageView: View {
   /// The page size.
   let size: PageSize
+  /// The paper.
+  var background: PageBackground = .plain
   /// The zoom factor, 1 being 100 %.
   var zoom: Double = 1
   /// The finished strokes to draw.
   var strokes: [Stroke] = []
+  /// The strokes of the visible layers below the active one.
+  var strokesBelow: [Stroke] = []
+  /// The strokes of the visible layers above the active one.
+  var strokesAbove: [Stroke] = []
   /// The selected tool.
   var tool: DrawingTool = .pen
   /// The style of the strokes drawn by the selected tool.
@@ -208,13 +282,20 @@ struct PageView: View {
 
   var body: some View {
     Rectangle()
-      // Paper stays white in dark mode, as on printed pages; night mode is task 6.4.
-      .fill(.white)
+      // Paper keeps its color in dark mode, as on printed pages; night mode is task 6.4.
+      // The input view draws the pattern; this fill gives the page its shadow.
+      .fill(
+        Color(
+          .sRGB, red: background.paperColor[0], green: background.paperColor[1],
+          blue: background.paperColor[2], opacity: background.paperColor[3])
+      )
       .frame(width: size.width * zoom, height: size.height * zoom)
       .shadow(color: .black.opacity(0.2), radius: 3, y: 1)
       .overlay {
         StrokeInput(
-          pageSize: CGSize(width: size.width, height: size.height), strokes: strokes,
+          pageSize: CGSize(width: size.width, height: size.height), background: background,
+          strokes: strokes,
+          strokesBelow: strokesBelow, strokesAbove: strokesAbove,
           tool: tool, pen: pen, snapsToGrid: snapsToGrid, snapsAngles: snapsAngles,
           onSample: onSample, onStroke: onStroke, onErase: onErase,
           onEraseStart: onEraseStart, onEraseEnd: onEraseEnd)
@@ -225,7 +306,7 @@ struct PageView: View {
 }
 
 #Preview {
-  DocumentView()
+  DocumentView(document: KakimoKit.Document())
 }
 
 /// The zoom commands of the focused document window, called by the View menu.
@@ -245,5 +326,35 @@ extension FocusedValues {
   var zoomActions: ZoomActions? {
     get { self[ZoomActionsKey.self] }
     set { self[ZoomActionsKey.self] = newValue }
+  }
+}
+
+/// The page commands of the focused document window, called by the Page menu.
+struct PageActions {
+  var add: () -> Void
+  var duplicate: () -> Void
+  var delete: () -> Void
+  var moveUp: () -> Void
+  var moveDown: () -> Void
+  var paper: PageBackground
+  var setPaper: (PageBackground) -> Void
+  var pageSize: PageSize
+  var setPageSize: (PageSize) -> Void
+  var makeTemplate: (String) -> PageTemplate
+  var applyTemplate: (PageTemplate) -> Void
+  var canDelete: Bool
+  var canMoveUp: Bool
+  var canMoveDown: Bool
+}
+
+private struct PageActionsKey: FocusedValueKey {
+  typealias Value = PageActions
+}
+
+extension FocusedValues {
+  /// The focused window's page commands, `nil` when no document is focused.
+  var pageActions: PageActions? {
+    get { self[PageActionsKey.self] }
+    set { self[PageActionsKey.self] = newValue }
   }
 }

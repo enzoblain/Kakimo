@@ -86,8 +86,14 @@ struct InputSample: Equatable {
 struct StrokeInput: NSViewRepresentable {
   /// The page size, in points: the view's bounds, whatever its zoomed frame.
   var pageSize: CGSize
+  /// The paper drawn under the strokes.
+  var background: PageBackground = .plain
   /// The finished strokes of the page, drawn under the one in progress.
   var strokes: [Stroke] = []
+  /// The strokes of the visible layers below the active one, drawn under `strokes`.
+  var strokesBelow: [Stroke] = []
+  /// The strokes of the visible layers above the active one, drawn over `strokes`.
+  var strokesAbove: [Stroke] = []
   /// The selected tool. The eraser end of a tablet pen erases whatever tool is selected.
   var tool: DrawingTool = .pen
   /// The style of the strokes drawn by the selected tool.
@@ -110,7 +116,10 @@ struct StrokeInput: NSViewRepresentable {
   func makeNSView(context: Context) -> StrokeInputView {
     let view = StrokeInputView()
     view.pageSize = pageSize
+    view.background = background
     view.strokes = strokes
+    view.strokesBelow = strokesBelow
+    view.strokesAbove = strokesAbove
     view.tool = tool
     view.pen = pen
     view.snapsToGrid = snapsToGrid
@@ -125,7 +134,10 @@ struct StrokeInput: NSViewRepresentable {
 
   func updateNSView(_ view: StrokeInputView, context: Context) {
     view.pageSize = pageSize
+    view.background = background
     view.strokes = strokes
+    view.strokesBelow = strokesBelow
+    view.strokesAbove = strokesAbove
     view.tool = tool
     view.pen = pen
     view.snapsToGrid = snapsToGrid
@@ -149,10 +161,28 @@ final class StrokeInputView: NSView {
       if strokes != oldValue { needsDisplay = true }
     }
   }
+  /// The strokes of the visible layers below the active one; they cannot be erased.
+  var strokesBelow: [Stroke] = [] {
+    didSet {
+      if strokesBelow != oldValue { needsDisplay = true }
+    }
+  }
+  /// The strokes of the visible layers above the active one; they cannot be erased.
+  var strokesAbove: [Stroke] = [] {
+    didSet {
+      if strokesAbove != oldValue { needsDisplay = true }
+    }
+  }
   /// The page size, in points. Setting it keeps the bounds on the page, so a zoomed frame
   /// scales the drawing instead of changing the coordinates of input.
   var pageSize: CGSize = .zero {
     didSet { fitBoundsToPage() }
+  }
+  /// The paper drawn under the strokes.
+  var background: PageBackground = .plain {
+    didSet {
+      if background != oldValue { needsDisplay = true }
+    }
   }
   /// Called for every sample of the stroke being drawn.
   var onSample: (InputSample) -> Void = { _ in }
@@ -367,8 +397,16 @@ final class StrokeInputView: NSView {
 
   override func draw(_ dirtyRect: NSRect) {
     guard let context = NSGraphicsContext.current?.cgContext else { return }
+    // The frame grows with the zoom while the bounds stay the page, so their ratio is the zoom.
+    let zoom = pageSize.width > 0 ? frame.width / pageSize.width : 1
+    BackgroundRenderer.draw(
+      background, size: PageSize(width: pageSize.width, height: pageSize.height), in: context,
+      zoom: zoom, dirtyRect: dirtyRect)
     if snapsToGrid { drawGrid(in: context, dirtyRect: dirtyRect) }
+    // Each stroke carries its own style, so every layer is drawn with its strokes' pens.
+    StrokeRenderer.draw(strokesBelow, in: context, dirtyRect: dirtyRect)
     StrokeRenderer.draw(strokes, in: context, dirtyRect: dirtyRect)
+    StrokeRenderer.draw(strokesAbove, in: context, dirtyRect: dirtyRect)
     if let stroke {
       StrokeRenderer.draw([stroke], in: context, dirtyRect: dirtyRect)
     }
