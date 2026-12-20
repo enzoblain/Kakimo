@@ -16,6 +16,9 @@ struct DisplaySettings: View {
 
   @AppStorage(DisplayDefaults.nightMode) private var nightMode = false
   @AppStorage(DisplayDefaults.screenPointsPerInch) private var screenPointsPerInch: Double = 0
+  /// The longest calibration bar, in screen points.
+  private static let maxBarLength: Double = 800
+
   /// The bar length being adjusted, in screen points.
   @State private var barLength: Double = 0
 
@@ -27,7 +30,7 @@ struct DisplaySettings: View {
 
       Section("Real Scale") {
         Text("Hold a ruler to the screen and adjust the bar until it measures 10 cm.")
-        Slider(value: $barLength, in: 200...800) { Text("Bar Length") }
+        Slider(value: $barLength, in: 200...Self.maxBarLength) { Text("Bar Length") }
         Rectangle().fill(.tint).frame(width: barLength, height: 8)
           .accessibilityLabel("Calibration bar, 10 centimetres")
         HStack {
@@ -51,7 +54,8 @@ struct DisplaySettings: View {
       }
     }
     .formStyle(.grouped)
-    .frame(width: 460)
+    // Wide enough for the longest calibration bar plus the form's padding, so both ends show.
+    .frame(width: Self.maxBarLength + 120)
     .onAppear {
       barLength =
         screenPointsPerInch > 0
