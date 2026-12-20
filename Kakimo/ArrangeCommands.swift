@@ -35,7 +35,7 @@ struct ArrangeCommands: View {
 
   var body: some View {
     Group {
-      // Keynote's shortcuts: ⌘[ is Go > Back, as in Preview and Safari.
+      // Keynote's shortcuts, since ⌘[ is Go > Back, as in Preview and Safari.
       Button("Bring to Front") { actions?.reorder(.toFront) }
         .keyboardShortcut("f", modifiers: [.command, .shift])
       Button("Bring Forward") { actions?.reorder(.forward) }

@@ -253,7 +253,7 @@ extension DocumentFile.PageFile {
   /// Builds the page, checking the rules the JSON schema alone does not enforce.
   ///
   /// - Parameter version: The format version of the file, which says whether the page must
-  ///   have a background.
+  ///   have a background and its strokes a pen and a polyline flag.
   /// - Returns: The page, on plain paper when a version 1 file gives no background.
   /// - Throws: ``DocumentFormatError/corrupted(_:)`` if the page breaks a rule of the format.
   func page(version: Int) throws -> DocumentContents.PageContents {
