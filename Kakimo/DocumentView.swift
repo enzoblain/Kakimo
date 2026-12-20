@@ -339,13 +339,8 @@ struct DocumentView: View {
       onPress: { if index != currentIndex { currentIndex = index } },
       highlights: page.highlights,
       textBoxes: page.textBoxes, textStyle: textStyle,
-      onTextCommit: { box in
-        if box.text.isEmpty {
-          page.removeTextBox(box.id)
-        } else if !page.update(box) {
-          page.add(box)
-        }
-      },
+      onTextCommit: { page.commitText($0, replacing: $1) },
+      onTextPreview: { page.previewTextBox($0) },
       textSelection: textSelection?.page === page ? textSelection?.selection.rects ?? [] : [],
       onSelectText: { drag in
         guard let drag else {
@@ -505,7 +500,9 @@ struct PageView: View {
   /// The style of new text boxes.
   var textStyle = TextBox(x: 0, y: 0)
   /// Called with a text box once its editing ends.
-  var onTextCommit: (TextBox) -> Void = { _ in }
+  var onTextCommit: (TextBox, TextBox?) -> Void = { _, _ in }
+  /// Called as the text is typed.
+  var onTextPreview: (TextBox) -> Void = { _ in }
   /// The areas of the selected text.
   var textSelection: [CGRect] = []
   /// Called as a text selection drag moves, `nil` when a click cleared the selection.
@@ -551,7 +548,7 @@ struct PageView: View {
           layers: layers, selection: selection,
           tool: tool, pen: pen, snapsToGrid: snapsToGrid, snapsAngles: snapsAngles,
           onPress: onPress, highlights: highlights, textBoxes: textBoxes, textStyle: textStyle,
-          onTextCommit: onTextCommit, textSelection: textSelection,
+          onTextCommit: onTextCommit, onTextPreview: onTextPreview, textSelection: textSelection,
           onSelectText: onSelectText, links: links, matches: matches,
           onLink: onLink, onSample: onSample, onStroke: onStroke, onErase: onErase,
           onEraseStart: onEraseStart, onEraseEnd: onEraseEnd, onSelect: onSelect,

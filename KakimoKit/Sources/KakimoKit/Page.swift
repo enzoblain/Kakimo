@@ -242,6 +242,35 @@ public final class Page: Identifiable {
     return true
   }
 
+  /// Shows a text box as it is typed, without recording an undo step, so a save made
+  /// mid-edit still holds the text. The edit ends with ``commitText(_:replacing:)``.
+  ///
+  /// - Parameter box: The box as typed; added if the page does not have it yet. An empty new
+  ///   box is not added.
+  public func previewTextBox(_ box: TextBox) {
+    if let index = textBoxes.firstIndex(where: { $0.id == box.id }) {
+      textBoxes[index] = box
+    } else if !box.text.isEmpty {
+      textBoxes.append(box)
+    }
+  }
+
+  /// Ends a text edit as one undo step, whatever ``previewTextBox(_:)`` showed meanwhile.
+  ///
+  /// - Parameters:
+  ///   - box: The box as edited; an empty one removes the box.
+  ///   - original: The box as it was before the edit, `nil` for a box that was new.
+  public func commitText(_ box: TextBox, replacing original: TextBox?) {
+    // Back to the state before the edit, unrecorded, so the step below spans the whole edit.
+    textBoxes.removeAll { $0.id == box.id }
+    if let original { textBoxes.append(original) }
+    if box.text.isEmpty {
+      removeTextBox(box.id)
+    } else if !update(box) {
+      add(box)
+    }
+  }
+
   /// Removes a text box, as one undo step.
   ///
   /// - Parameter id: The box's identity.

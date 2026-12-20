@@ -69,3 +69,24 @@ struct TextBoxTests {
     #expect(pdf.string?.contains("Hello Kakimo") == true)
   }
 }
+
+@MainActor
+struct TextEditTests {
+  @Test func previewIsSavedButTheEditIsOneUndoStep() throws {
+    let undo = UndoManager()
+    undo.groupsByEvent = false
+    let page = Page(undoManager: undo)
+    var box = TextBox(text: "H", x: 0, y: 0)
+    page.previewTextBox(box)
+    box.text = "Hello"
+    page.previewTextBox(box)
+    #expect(page.textBoxes.first?.text == "Hello")
+    #expect(!undo.canUndo)
+    undo.beginUndoGrouping()
+    page.commitText(box, replacing: nil)
+    undo.endUndoGrouping()
+    #expect(page.textBoxes.count == 1)
+    undo.undo()
+    #expect(page.textBoxes.isEmpty)
+  }
+}

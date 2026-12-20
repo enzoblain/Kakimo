@@ -142,9 +142,11 @@ struct StrokeInput: NSViewRepresentable {
   var textBoxes: [TextBox] = []
   /// The font, size, alignment and color given to each new text box.
   var textStyle = TextBox(x: 0, y: 0)
-  /// Called with a text box once its editing ends, new or changed; the owner adds, updates or
-  /// (when its text is empty) removes it.
-  var onTextCommit: (TextBox) -> Void = { _ in }
+  /// Called with a text box once its editing ends, with the box as it was before (`nil` if
+  /// new); the owner adds, updates or (when its text is empty) removes it.
+  var onTextCommit: (TextBox, TextBox?) -> Void = { _, _ in }
+  /// Called as the text is typed, so the page holds it if the document is saved mid-edit.
+  var onTextPreview: (TextBox) -> Void = { _ in }
   /// The areas of the selected text, drawn over the paper.
   var textSelection: [CGRect] = []
   /// Called as a text selection drag moves, with where it began and where it is; `nil` ends a
@@ -206,6 +208,7 @@ struct StrokeInput: NSViewRepresentable {
     view.textBoxes = textBoxes
     view.textStyle = textStyle
     view.onTextCommit = onTextCommit
+    view.onTextPreview = onTextPreview
     view.textSelection = textSelection
     view.onSelectText = onSelectText
     view.onSample = onSample
@@ -242,6 +245,7 @@ struct StrokeInput: NSViewRepresentable {
     view.textBoxes = textBoxes
     view.textStyle = textStyle
     view.onTextCommit = onTextCommit
+    view.onTextPreview = onTextPreview
     view.textSelection = textSelection
     view.onSelectText = onSelectText
     view.onSample = onSample
@@ -343,9 +347,19 @@ final class StrokeInputView: NSView, NSUserInterfaceValidations {
     }
   }
   /// Called with a text box once its editing ends.
-  var onTextCommit: (TextBox) -> Void = { _ in }
+  var onTextCommit: (TextBox, TextBox?) -> Void = { _, _ in }
+  /// Called as the text is typed.
+  var onTextPreview: (TextBox) -> Void = { _ in }
   /// The text box being edited and the text view that edits it.
   private var editing: (box: TextBox, view: TextEditorView)?
+  /// The edited box as it was before the edit, `nil` for a new box.
+  private var editingOriginal: TextBox?
+  /// A view that leaves its window ends the edit, so closing the document keeps the text.
+  override func viewWillMove(toWindow newWindow: NSWindow?) {
+    if newWindow == nil { endTextEditing() }
+    super.viewWillMove(toWindow: newWindow)
+  }
+
   /// The highlights over the page's text.
   var highlights: [Highlight] = [] {
     didSet {
@@ -524,6 +538,7 @@ final class StrokeInputView: NSView, NSUserInterfaceValidations {
       // A click outside the box being edited ends that edit; it then edits or places another.
       endTextEditing()
       let hit = textBoxes.last { $0.bounds.contains(location) }
+      editingOriginal = hit
       beginTextEditing(hit ?? newTextBox(at: location))
       return
     }
@@ -1259,6 +1274,7 @@ extension StrokeInputView {
       box.text = text
       self.editing?.box = box
       self.editing?.view.fit(box)
+      self.onTextPreview(box)
     }
     view.onEscape = { [weak self] in self?.endTextEditing() }
     // The resignation is reported later in the run loop, by when another box may be open: it
@@ -1278,7 +1294,9 @@ extension StrokeInputView {
     editing = nil
     view.removeFromSuperview()
     window?.makeFirstResponder(self)
-    onTextCommit(box)
+    let original = editingOriginal
+    editingOriginal = nil
+    onTextCommit(box, original)
     needsDisplay = true
   }
 }
@@ -1343,6 +1361,11 @@ final class TextEditorView: NSTextView {
     super.didChangeText()
     onChange(string)
   }
+
+  /// The editor keeps its typing steps to itself: the page records the edit as one step, and
+  /// the document's undo stack must not fill with steps of a view that is gone.
+  private let ownUndoManager = UndoManager()
+  override var undoManager: UndoManager? { ownUndoManager }
 
   override func cancelOperation(_ sender: Any?) { onEscape() }
 
