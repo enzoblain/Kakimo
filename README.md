@@ -58,6 +58,8 @@ swift format lint --recursive --strict .
 
 Formatting follows [`.swift-format`](.swift-format); `swift format --recursive --in-place .` fixes it.
 
+Releases are built by CI from a `vX.Y.Z` tag: a Developer ID signed, notarized DMG attached to a GitHub release. [`docs/release.md`](docs/release.md) covers the one-time setup, cutting a release and running `scripts/release.sh` locally.
+
 ### Project structure
 
 ```
@@ -68,8 +70,9 @@ KakimoTests/        app tests, hosted in the running app (documents through NSDo
 KakimoKit/          Swift package: document model and drawing engine, no UI code
   Sources/KakimoKit/
   Tests/KakimoKitTests/
-docs/               roadmap, file format specification and contribution guidelines
-.github/workflows/  CI: commit titles, secret scan, format, tests and app build
+docs/               roadmap, file format specification, release guide and contribution guidelines
+scripts/            release.sh: signed, notarized DMG build
+.github/workflows/  CI (commit titles, secret scan, format, tests and app build) and the tag-triggered release
 .githooks/          local git hooks (commit messages, secrets, branch rules)
 ```
 

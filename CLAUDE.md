@@ -35,6 +35,7 @@ Personal project, built to be published as a signed and notarized Mac app. No de
 - Test the core: `swift test --package-path KakimoKit`
 - Build the app: `xcodebuild -project Kakimo.xcodeproj -scheme Kakimo -destination 'platform=macOS' build`
 - Test the app (hosted tests in `KakimoTests/`): `xcodebuild -project Kakimo.xcodeproj -scheme Kakimo -destination 'platform=macOS' test`
+- Release: push a `vX.Y.Z` tag (CI runs `scripts/release.sh`); see [`docs/release.md`](docs/release.md).
 - Run: open the project in Xcode and run the `Kakimo` scheme, or launch the built app.
 
 ## Rules
