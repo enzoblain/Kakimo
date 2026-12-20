@@ -395,7 +395,8 @@ struct DocumentView: View {
       y: viewport.offset.y + viewport.size.height / 2)
     guard
       let page = PageNavigation.page(
-        at: probe, rows: rows, sizes: sizes, zoom: zoom, margin: Double(contentMargin),
+        at: probe, rows: rows, sizes: sizes, zoom: zoom, margin: Double(margin),
+        outerMargin: Double(contentMargin),
         canvasWidth: max(Double(viewport.size.width), widest + 2 * Double(contentMargin)),
         horizontal: layout.scrollsHorizontally),
       page != current

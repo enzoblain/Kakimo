@@ -113,3 +113,14 @@ struct PageNavigationTests {
     #expect(InputSettings().assignment(for: .mouseMiddle) == .hand)
   }
 }
+
+struct PageNavigationOuterMarginTests {
+  @Test func extraOuterMarginDoesNotChangeTheGapBetweenRows() {
+    let size = PageSize(width: 100, height: 100)
+    // Two rows; outer 524, gap 24: the second page starts at 524 + 100 + 24 = 648.
+    let page = PageNavigation.page(
+      at: CGPoint(x: 600, y: 660), rows: [[0], [1]], sizes: [size, size], zoom: 1, margin: 24,
+      outerMargin: 524, canvasWidth: 1248, horizontal: false)
+    #expect(page == 1)
+  }
+}

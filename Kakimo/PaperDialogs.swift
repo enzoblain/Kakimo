@@ -68,10 +68,12 @@ enum PaperDialogs {
     alert.accessoryView = stack
     alert.addButton(withTitle: String(localized: "Set Size"))
     alert.addButton(withTitle: String(localized: "Cancel"))
-    withExtendedLifetime(converter) {}
-    guard alert.runModal() == .alertFirstButtonReturn else { return nil }
-    return PageSize(
-      width: width.doubleValue, height: height.doubleValue, unit: units[unit.indexOfSelectedItem])
+    // The popup holds its target weakly: keep the converter alive until the result is read.
+    return withExtendedLifetime(converter) {
+      guard alert.runModal() == .alertFirstButtonReturn else { return nil }
+      return PageSize(
+        width: width.doubleValue, height: height.doubleValue, unit: units[unit.indexOfSelectedItem])
+    }
   }
 
   private static func row(_ title: String, _ control: NSView) -> NSStackView {
