@@ -22,7 +22,35 @@ enum StrokePasteboard {
   static func write(_ clipboard: StrokeClipboard, to pasteboard: NSPasteboard = .general) -> Bool {
     guard let data = try? JSONEncoder().encode(clipboard) else { return false }
     pasteboard.clearContents()
-    return pasteboard.setData(data, forType: type)
+    guard pasteboard.setData(data, forType: type) else { return false }
+    // Other apps get the ink as a picture, as Xournal++ offers its selection as an image.
+    if let png = png(of: clipboard.strokes) { pasteboard.setData(png, forType: .png) }
+    return true
+  }
+
+  /// The strokes drawn on white at twice their size, cropped to their ink.
+  ///
+  /// - Parameter strokes: The strokes, in drawing order.
+  /// - Returns: PNG data, or `nil` for no visible ink.
+  static func png(of strokes: [Stroke]) -> Data? {
+    var box: StrokeBounds?
+    for stroke in strokes {
+      guard let bounds = stroke.bounds else { continue }
+      let margin = stroke.pen.width / 2
+      let widened = StrokeBounds(
+        minX: bounds.minX - margin, minY: bounds.minY - margin, maxX: bounds.maxX + margin,
+        maxY: bounds.maxY + margin)
+      box = box.map { $0.union(widened) } ?? widened
+    }
+    guard let box, box.width > 0, box.height > 0,
+      let image = StrokeRenderer.makeImage(
+        size: PageSize(width: box.width, height: box.height), scale: 2,
+        draw: { context in
+          context.translateBy(x: -box.minX, y: -box.minY)
+          for stroke in strokes { StrokeRenderer.draw(stroke, pen: stroke.pen, in: context) }
+        })
+    else { return nil }
+    return NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])
   }
 
   /// Reads the strokes and objects on the clipboard. A bare list of strokes, as earlier

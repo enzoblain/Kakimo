@@ -551,6 +551,17 @@
         }
       }
     },
+    "Copy": {
+      "extractionState": "manual",
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copier"
+          }
+        }
+      }
+    },
     "Copy Selected Text": {
       "localizations": {
         "fr": {
@@ -1697,6 +1708,28 @@
         }
       }
     },
+    "Move to Layer Above": {
+      "extractionState": "manual",
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Déplacer vers le calque au-dessus"
+          }
+        }
+      }
+    },
+    "Move to Layer Below": {
+      "extractionState": "manual",
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Déplacer vers le calque en dessous"
+          }
+        }
+      }
+    },
     "Name": {
       "localizations": {
         "fr": {
@@ -2332,6 +2365,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Recherche"
+          }
+        }
+      }
+    },
+    "Select All": {
+      "extractionState": "manual",
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tout sélectionner"
           }
         }
       }
