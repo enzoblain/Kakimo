@@ -103,7 +103,7 @@ Feature branch: `feature/distribution`.
 
 | # | Task | Depends on | Branch | Files | Done when | Status |
 |---|------|------------|--------|-------|-----------|--------|
-| 8.1 | Bundled command-line tool for export | 3.2, 3.3, 3.4, 3.5 | `feat/distribution-cli` | CLI target | `kakimo export doc.kakimo --pdf out.pdf` works from the app bundle | 🔄 |
+| 8.1 | Bundled command-line tool for export | 3.2, 3.3, 3.4, 3.5 | `feat/distribution-cli` | CLI target | `kakimo export doc.kakimo --pdf out.pdf` works from the app bundle | ✅ |
 | 8.2 | Signing, notarization and release workflow in CI (hard) | 8.1 | `ci/distribution-release` | release workflow, `.env.example`, `docs/release.md` | A tag builds a notarized DMG attached to a GitHub release; `spctl -a -v` accepts the app | ⬜ |
 
 ## Later
