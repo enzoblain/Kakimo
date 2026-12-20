@@ -74,6 +74,8 @@ jobs:
   # targets macOS 26, so it needs that SDK (Xcode 26 or later).
   app:
     runs-on: macos-26
+    # A document test that deadlocks blocks the app's main thread; fail instead of hanging.
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - name: Show the toolchain
@@ -85,6 +87,10 @@ jobs:
       # CI has no signing identity; the build only checks that the app compiles.
       - name: Build the app
         run: xcodebuild -project Kakimo.xcodeproj -scheme Kakimo -destination 'platform=macOS' build CODE_SIGNING_ALLOWED=NO
+      # The app tests run inside the app, which must be signed to run sandboxed: the project
+      # signs ad hoc ("Sign to Run Locally"), which needs no identity.
+      - name: Test the app
+        run: xcodebuild -project Kakimo.xcodeproj -scheme Kakimo -destination 'platform=macOS' test
 
   # The only required status check. Fails if any job above failed or was
   # cancelled; skipped jobs (unchanged components, pr-title on push) pass.

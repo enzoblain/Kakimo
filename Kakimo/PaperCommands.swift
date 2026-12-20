@@ -1,0 +1,79 @@
+import KakimoKit
+import SwiftUI
+
+/// The Page menu's paper settings: pattern, color and size of the current page.
+struct PaperCommands: View {
+  /// The focused window's page commands, `nil` when no document is focused.
+  let actions: PageActions?
+
+  /// A paper color offered in the menu.
+  private struct PaperColor: Identifiable {
+    let name: String
+    let components: [Double]
+    var id: String { name }
+  }
+
+  private static let colors = [
+    PaperColor(name: "White", components: [1, 1, 1, 1]),
+    PaperColor(name: "Cream", components: [1, 0.97, 0.84, 1]),
+    PaperColor(name: "Light Yellow", components: [1, 0.99, 0.7, 1]),
+    PaperColor(name: "Light Blue", components: [0.85, 0.92, 1, 1]),
+    PaperColor(name: "Light Gray", components: [0.93, 0.93, 0.93, 1]),
+  ]
+
+  private static let sizes: [(name: String, size: PageSize)] = [
+    ("A4", .a4), ("A5", .a5), ("US Letter", .letter),
+  ]
+
+  private static func name(of style: PageBackground.Style) -> String {
+    switch style {
+    case .plain: "Plain"
+    case .ruled: "Ruled"
+    case .ruledWithMargin: "Ruled with Margin"
+    case .grid: "Grid"
+    case .dots: "Dots"
+    case .isometric: "Isometric"
+    }
+  }
+
+  var body: some View {
+    Picker("Paper Style", selection: paper(\.style)) {
+      ForEach(PageBackground.Style.allCases, id: \.self) { Text(Self.name(of: $0)).tag($0) }
+    }
+    .disabled(actions == nil)
+    Picker("Paper Color", selection: paper(\.paperColor)) {
+      ForEach(Self.colors) { Text($0.name).tag($0.components) }
+    }
+    .disabled(actions == nil)
+    Picker("Page Size", selection: pageSize) {
+      ForEach(Self.sizes, id: \.name) { Text($0.name).tag($0.size) }
+    }
+    .disabled(actions == nil)
+    Button("Rotate Page") { actions?.setPageSize(actions?.pageSize.rotated ?? .a4) }
+      .disabled(actions == nil)
+  }
+
+  /// A binding to one paper setting of the current page.
+  private func paper<Value>(_ keyPath: WritableKeyPath<PageBackground, Value>) -> Binding<Value> {
+    Binding(
+      get: { (actions?.paper ?? .plain)[keyPath: keyPath] },
+      set: { value in
+        guard var paper = actions?.paper else { return }
+        paper[keyPath: keyPath] = value
+        actions?.setPaper(paper)
+      })
+  }
+
+  /// A binding to the page size, matching a preset in either orientation.
+  private var pageSize: Binding<PageSize> {
+    Binding(
+      get: {
+        let size = actions?.pageSize ?? .a4
+        return Self.sizes.first { $0.size == size || $0.size.rotated == size }?.size ?? size
+      },
+      set: { preset in
+        let landscape = (actions?.pageSize.width ?? 0) > (actions?.pageSize.height ?? 0)
+        actions?.setPageSize(landscape ? preset.rotated : preset)
+      })
+  }
+}

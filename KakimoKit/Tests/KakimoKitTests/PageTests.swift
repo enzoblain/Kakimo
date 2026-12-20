@@ -115,3 +115,40 @@ struct PageTests {
     #expect(changes.count == 1)
   }
 }
+
+@MainActor
+struct PageSettingsTests {
+  @Test func backgroundChangeUndoesAndRedoes() {
+    let manager = UndoManager()
+    manager.groupsByEvent = false
+    let page = Page(undoManager: manager)
+    manager.beginUndoGrouping()
+    page.setBackground(PageBackground(style: .grid))
+    manager.endUndoGrouping()
+    #expect(page.background.style == .grid)
+    manager.undo()
+    #expect(page.background == .plain)
+    manager.redo()
+    #expect(page.background.style == .grid)
+  }
+
+  @Test func sizeChangeUndoesAndKeepsStrokes() {
+    let manager = UndoManager()
+    manager.groupsByEvent = false
+    let stroke = Stroke(points: [StrokePoint(x: 1, y: 2)])
+    let page = Page(strokes: [stroke], undoManager: manager)
+    manager.beginUndoGrouping()
+    page.setSize(.letter)
+    manager.endUndoGrouping()
+    #expect(page.size == .letter && page.strokes == [stroke])
+    manager.undo()
+    #expect(page.size == .a4)
+  }
+
+  @Test func settingTheSameBackgroundRecordsNothing() {
+    let manager = UndoManager()
+    let page = Page(undoManager: manager)
+    page.setBackground(.plain)
+    #expect(!manager.canUndo)
+  }
+}
