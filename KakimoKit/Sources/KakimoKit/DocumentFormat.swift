@@ -8,7 +8,7 @@ public enum DocumentFormat {
 
   /// The format version this build writes. It reads every version up to this one and refuses
   /// later ones, which may hold elements it would silently drop on the next save.
-  public static let currentVersion = 1
+  public static let currentVersion = 2
 
   /// The name of the JSON file inside the package.
   static let contentsName = "document.json"
@@ -124,7 +124,7 @@ extension Document {
 
     guard !file.pages.isEmpty else { throw DocumentFormatError.corrupted("no page") }
     self.init(
-      pages: try file.pages.map { try $0.page() }, attachments: attachments,
+      pages: try file.pages.map { try $0.page(version: header.version) }, attachments: attachments,
       undoManager: undoManager)
   }
 
@@ -135,7 +135,7 @@ extension Document {
   }
 }
 
-/// The JSON representation of a document, version 1.
+/// The JSON representation of a document, version 2.
 struct DocumentFile: Codable {
   /// The keys every version keeps, read before the rest of the file.
   struct Header: Decodable {
@@ -148,6 +148,15 @@ struct DocumentFile: Codable {
     var height: Double
     var activeLayer: UUID
     var layers: [LayerFile]
+    /// Required from version 2; version 1 files have none and open on plain white paper.
+    var background: BackgroundFile?
+  }
+
+  struct BackgroundFile: Codable {
+    var style: PageBackground.Style
+    var paperColor: [Double]
+    var lineColor: [Double]
+    var spacing: Double
   }
 
   struct LayerFile: Codable {
@@ -183,14 +192,22 @@ struct DocumentFile: Codable {
                 }
               )
             })
-        })
+        },
+        background: BackgroundFile(
+          style: page.background.style, paperColor: page.background.paperColor,
+          lineColor: page.background.lineColor, spacing: page.background.spacing))
     }
   }
 }
 
 extension DocumentFile.PageFile {
   /// Builds the page, checking the rules the JSON schema alone does not enforce.
-  @MainActor func page() throws -> Page {
+  ///
+  /// - Parameter version: The format version of the file, which says whether the page must
+  ///   have a background.
+  /// - Returns: The page, on plain paper when a version 1 file gives no background.
+  /// - Throws: ``DocumentFormatError/corrupted(_:)`` if the page breaks a rule of the format.
+  @MainActor func page(version: Int) throws -> Page {
     guard width.isFinite, height.isFinite, width > 0, height > 0 else {
       throw DocumentFormatError.corrupted("page size \(width) × \(height) is not positive")
     }
@@ -203,8 +220,36 @@ extension DocumentFile.PageFile {
         id: layer.id, name: layer.name, isVisible: layer.visible,
         strokes: try layer.strokes.map { try $0.stroke() })
     }
+    let pageBackground: PageBackground
+    if let background {
+      pageBackground = try background.background()
+    } else if version >= 2 {
+      throw DocumentFormatError.corrupted("page without background")
+    } else {
+      pageBackground = .plain
+    }
     return Page(
-      size: PageSize(width: width, height: height), layers: layers, activeLayerID: activeLayer)
+      size: PageSize(width: width, height: height), background: pageBackground, layers: layers,
+      activeLayerID: activeLayer)
+  }
+}
+
+extension DocumentFile.BackgroundFile {
+  /// Builds the background. Components outside 0...1 and a spacing under 2 points are clamped
+  /// as ``PageBackground`` does for any value.
+  ///
+  /// - Returns: The background.
+  /// - Throws: ``DocumentFormatError/corrupted(_:)`` if a color does not have four components
+  ///   or a value is not a finite number.
+  func background() throws -> PageBackground {
+    guard paperColor.count == 4, lineColor.count == 4 else {
+      throw DocumentFormatError.corrupted("background color without four components")
+    }
+    guard (paperColor + lineColor + [spacing]).allSatisfy(\.isFinite) else {
+      throw DocumentFormatError.corrupted("background with a value that is not a finite number")
+    }
+    return PageBackground(
+      style: style, paperColor: paperColor, lineColor: lineColor, spacing: spacing)
   }
 }
 

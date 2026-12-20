@@ -2,7 +2,7 @@
 
 > A native Mac app to handwrite and annotate PDFs with a stylus, with the full toolset of Xournal++ and a modern macOS interface.
 
-**Status: early development.** The drawing engine prototype (milestone M1) is done: a document window holds one page you can write on, erase, undo and zoom. Documents are not saved yet; saving comes next (M2), see the [roadmap](docs/roadmap.md).
+**Status: early development.** The drawing engine (milestone M1) and the document model (M2) are done: documents have pages, layers, paper backgrounds and templates, and save as `.kakimo` packages with autosave, versions and crash recovery. PDF annotation and export come next (M3), see the [roadmap](docs/roadmap.md).
 
 ## Why
 
@@ -32,7 +32,8 @@ Not released yet. Kakimo will require macOS 26 or later and ship as a signed and
 
 - **App** (`Kakimo.xcodeproj`): SwiftUI, with AppKit for the drawing view and tablet events; documents are SwiftUI `DocumentGroup` documents, which SwiftUI backs with `NSDocument` (autosave, versions, crash recovery). `Info.plist` declares the `.kakimo` package type.
 - **KakimoKit** (`KakimoKit/`): a Swift package with the document model and the drawing engine, independent of the UI.
-- **Input**: the page's AppKit view turns `NSEvent`s from a tablet pen, a mouse or a Force Touch trackpad into `KakimoKit` strokes, whose points keep position, pressure, tilt and time; `StrokeRenderer` (Core Graphics) `BackgroundRenderer` draws each page's paper under them at any zoom, keeping lines at least one device pixel wide; `StrokeRenderer` draws them as one filled outline per stroke, smoothed with a Catmull-Rom spline and widened by pressure, while drawing and after. Debug builds show the latest sample in an overlay.
+- **Input**: the page's AppKit view turns `NSEvent`s from a tablet pen, a mouse or a Force Touch trackpad into `KakimoKit` strokes, whose points keep position, pressure, tilt and time; debug builds show the latest sample in an overlay.
+- **Rendering** (Core Graphics): `BackgroundRenderer` draws each page's paper at any zoom, keeping lines at least one device pixel wide; `StrokeRenderer` draws the strokes over it as one filled outline per stroke, smoothed with a Catmull-Rom spline and widened by pressure, while drawing and after.
 - **PDF**: PDFKit for rendering, outline, links, search and text selection; annotations live in Kakimo's layers and are flattened on export.
 - **File format**: an open, documented package format: a `.kakimo` folder holding the document as JSON and its attachments as plain files, specified in [`docs/file-format.md`](docs/file-format.md).
 
