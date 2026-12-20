@@ -25,7 +25,10 @@ extension UTType {
 /// Nothing ever waits for the main thread, which may itself be waiting for the file access a
 /// read or write holds.
 final class KakimoDocument: ReferenceFileDocument {
-  static let readableContentTypes: [UTType] = [.kakimo]
+  static let readableContentTypes: [UTType] = [.kakimo, .pdf]
+
+  /// A PDF is opened as a new document and saved as a package, never written back as a PDF.
+  static let writableContentTypes: [UTType] = [.kakimo]
 
   /// What the document holds, as seen from any thread.
   private enum State: Sendable {
@@ -54,12 +57,19 @@ final class KakimoDocument: ReferenceFileDocument {
     state = Mutex(.new)
   }
 
-  /// Opens a document package on whatever thread AppKit reads it, without touching the main
-  /// actor.
+  /// Opens a document package or a PDF on whatever thread AppKit reads it, without touching the
+  /// main actor. A PDF becomes a document whose pages show its pages, with the PDF attached.
   ///
-  /// - Throws: ``DocumentFormatError`` if the package is not a readable Kakimo document.
+  /// - Throws: ``DocumentFormatError`` if the file is not a readable Kakimo document or PDF.
   required init(configuration: ReadConfiguration) throws {
-    state = Mutex(.read(try DocumentContents(fileWrapper: configuration.file)))
+    if configuration.contentType.conforms(to: .pdf) {
+      guard let data = configuration.file.regularFileContents else {
+        throw DocumentFormatError.notAPDF
+      }
+      state = Mutex(.read(try DocumentContents(pdf: data)))
+    } else {
+      state = Mutex(.read(try DocumentContents(fileWrapper: configuration.file)))
+    }
   }
 
   /// The document model the window edits, built on first use.

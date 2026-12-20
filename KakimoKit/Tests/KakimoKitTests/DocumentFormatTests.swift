@@ -174,7 +174,7 @@ struct DocumentFormatTests {
         "background":{"lineColor":[0,0,0,1],"paperColor":[1,1,1,1],"spacing":20,\
         "style":"ruled"},"height":792,"layers":[{"id":"6F1C2A4E-0B7D-4E8A-9C3F-2D5B8E1A7C40",\
         "name":"Ink","strokes":[{"points":[10,20,0.5,-0.25,0.75,0,30.5,40,1,0,0,0.125]}],\
-        "visible":true}],"width":612}],"version":2}
+        "visible":true}],"width":612}],"version":4}
         """)
   }
 
@@ -246,8 +246,8 @@ struct DocumentFormatTests {
 
   @Test func refusesALaterVersion() {
     expectError(
-      .unsupportedVersion(3),
-      opening: package(json: #"{"format":"kakimo","version":3,"pages":"anything"}"#))
+      .unsupportedVersion(5),
+      opening: package(json: #"{"format":"kakimo","version":5,"pages":"anything"}"#))
   }
 
   @Test func refusesWhatIsNotAKakimoDocument() {

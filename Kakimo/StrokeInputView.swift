@@ -20,11 +20,15 @@ enum DrawingTool: Hashable {
   case partialEraser
   /// Erases every stroke the tip touches.
   case strokeEraser
+  /// Selects the text of a PDF page, to copy or highlight.
+  case selectText
+  /// Draws nothing: a click follows the link under it.
+  case hand
 
   /// The eraser mode of this tool, or `nil` for the pen.
   var eraserMode: Eraser.Mode? {
     switch self {
-    case .pen: nil
+    case .pen, .selectText, .hand: nil
     case .partialEraser: .partial
     case .strokeEraser: .stroke
     }
@@ -51,14 +55,29 @@ struct StrokeInput: NSViewRepresentable {
   var pageSize: CGSize
   /// The paper drawn under the strokes.
   var background: PageBackground = .plain
+  /// The PDF page drawn as the paper in place of the pattern.
+  var pdfPage: CGPDFPage?
   /// The finished strokes of the page, drawn under the one in progress.
   var strokes: [Stroke] = []
   /// The strokes of the visible layers below the active one, drawn under `strokes`.
   var strokesBelow: [Stroke] = []
   /// The strokes of the visible layers above the active one, drawn over `strokes`.
   var strokesAbove: [Stroke] = []
+  /// The highlights over the page's text, drawn under the strokes.
+  var highlights: [Highlight] = []
+  /// The areas of the selected text, drawn over the paper.
+  var selection: [CGRect] = []
   /// The selected tool. The eraser end of a tablet pen erases whatever tool is selected.
   var tool: DrawingTool = .pen
+  /// Called as a text selection drag moves, with where it began and where it is; `nil` ends a
+  /// selection that a plain click cleared.
+  var onSelectText: ((CGPoint, CGPoint)?) -> Void = { _ in }
+  /// The PDF page's links, followed by a click with the hand tool or a ⌘-click.
+  var links: [PDFLink] = []
+  /// The areas of the search results to highlight, in page coordinates.
+  var matches: [CGRect] = []
+  /// Called with the target of a link that was clicked.
+  var onLink: (PDFLinkTarget) -> Void = { _ in }
   /// Called for every sample of the stroke being drawn.
   var onSample: (InputSample) -> Void
   /// Called with each finished stroke.
@@ -74,10 +93,17 @@ struct StrokeInput: NSViewRepresentable {
     let view = StrokeInputView()
     view.pageSize = pageSize
     view.background = background
+    view.pdfPage = pdfPage
+    view.links = links
+    view.matches = matches
+    view.onLink = onLink
     view.strokes = strokes
     view.strokesBelow = strokesBelow
     view.strokesAbove = strokesAbove
+    view.highlights = highlights
+    view.selection = selection
     view.tool = tool
+    view.onSelectText = onSelectText
     view.onSample = onSample
     view.onStroke = onStroke
     view.onErase = onErase
@@ -89,10 +115,17 @@ struct StrokeInput: NSViewRepresentable {
   func updateNSView(_ view: StrokeInputView, context: Context) {
     view.pageSize = pageSize
     view.background = background
+    view.pdfPage = pdfPage
+    view.links = links
+    view.matches = matches
+    view.onLink = onLink
     view.strokes = strokes
     view.strokesBelow = strokesBelow
     view.strokesAbove = strokesAbove
+    view.highlights = highlights
+    view.selection = selection
     view.tool = tool
+    view.onSelectText = onSelectText
     view.onSample = onSample
     view.onStroke = onStroke
     view.onErase = onErase
@@ -135,6 +168,38 @@ final class StrokeInputView: NSView {
       if background != oldValue { needsDisplay = true }
     }
   }
+  /// The highlights over the page's text.
+  var highlights: [Highlight] = [] {
+    didSet {
+      if highlights != oldValue { needsDisplay = true }
+    }
+  }
+  /// The areas of the selected text.
+  var selection: [CGRect] = [] {
+    didSet {
+      if selection != oldValue { needsDisplay = true }
+    }
+  }
+  /// Called as a text selection drag moves; `nil` when a click cleared the selection.
+  var onSelectText: ((CGPoint, CGPoint)?) -> Void = { _ in }
+  /// Where the text selection drag in progress began.
+  private var selectionStart: CGPoint?
+  /// The PDF page drawn as the paper in place of the pattern.
+  var pdfPage: CGPDFPage? {
+    didSet {
+      if pdfPage !== oldValue { needsDisplay = true }
+    }
+  }
+  /// The PDF page's links, followed by a click with the hand tool or a ⌘-click.
+  var links: [PDFLink] = []
+  /// The areas of the search results to highlight, in page coordinates.
+  var matches: [CGRect] = [] {
+    didSet {
+      if matches != oldValue { needsDisplay = true }
+    }
+  }
+  /// Called with the target of a link that was clicked.
+  var onLink: (PDFLinkTarget) -> Void = { _ in }
   /// Called for every sample of the stroke being drawn.
   var onSample: (InputSample) -> Void = { _ in }
   /// Called with each finished stroke.
@@ -201,12 +266,23 @@ final class StrokeInputView: NSView {
   override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
   override func mouseDown(with event: NSEvent) {
+    let location = convert(event.locationInWindow, from: nil)
+    if tool == .hand || event.modifierFlags.contains(.command) {
+      if let link = links.last(where: { $0.rect.contains(location) }) { onLink(link.target) }
+      if tool == .hand { return }
+      // A ⌘-click that missed every link draws like any other click.
+      if links.contains(where: { $0.rect.contains(location) }) { return }
+    }
     // The mode is fixed for the whole gesture, so lifting the pen mid-way cannot switch it.
     // A pen flipped to its eraser end uses the selected eraser, or the partial one.
+    if tool == .selectText {
+      selectionStart = convert(event.locationInWindow, from: nil)
+      onSelectText(nil)
+      return
+    }
     erasing = tabletDevice == .eraser ? (tool.eraserMode ?? .partial) : tool.eraserMode
     if let mode = erasing {
       onEraseStart()
-      let location = convert(event.locationInWindow, from: nil)
       eraserPosition = (location.x, location.y)
       erase(mode: mode, to: eraserPosition)
       return
@@ -218,6 +294,10 @@ final class StrokeInputView: NSView {
   }
 
   override func mouseDragged(with event: NSEvent) {
+    if let start = selectionStart {
+      onSelectText((start, convert(event.locationInWindow, from: nil)))
+      return
+    }
     if let mode = erasing {
       onEraseStart()
       let location = convert(event.locationInWindow, from: nil)
@@ -231,18 +311,36 @@ final class StrokeInputView: NSView {
     guard let context = NSGraphicsContext.current?.cgContext else { return }
     // The frame grows with the zoom while the bounds stay the page, so their ratio is the zoom.
     let zoom = pageSize.width > 0 ? frame.width / pageSize.width : 1
-    BackgroundRenderer.draw(
-      background, size: PageSize(width: pageSize.width, height: pageSize.height), in: context,
-      zoom: zoom, dirtyRect: dirtyRect)
+    let size = PageSize(width: pageSize.width, height: pageSize.height)
+    if let pdfPage {
+      // The PDF brings its own ruling; only the paper color shows through its transparency.
+      BackgroundRenderer.draw(.plain, size: size, in: context, zoom: zoom, dirtyRect: dirtyRect)
+      PDFBackground.draw(pdfPage, size: size, in: context, dirtyRect: dirtyRect)
+    } else {
+      BackgroundRenderer.draw(background, size: size, in: context, zoom: zoom, dirtyRect: dirtyRect)
+    }
+    HighlightRenderer.draw(highlights, in: context)
+    if !selection.isEmpty {
+      context.setFillColor(NSColor.selectedTextBackgroundColor.withAlphaComponent(0.4).cgColor)
+      context.fill(selection)
+    }
     StrokeRenderer.draw(strokesBelow, pen: pen, in: context, dirtyRect: dirtyRect)
     StrokeRenderer.draw(strokes, pen: pen, in: context, dirtyRect: dirtyRect)
     StrokeRenderer.draw(strokesAbove, pen: pen, in: context, dirtyRect: dirtyRect)
+    if !matches.isEmpty {
+      context.setFillColor(NSColor.systemYellow.withAlphaComponent(0.4).cgColor)
+      for rect in matches where rect.intersects(dirtyRect) { context.fill(rect) }
+    }
     if let stroke {
       StrokeRenderer.draw([stroke], pen: pen, in: context, dirtyRect: dirtyRect)
     }
   }
 
   override func mouseUp(with event: NSEvent) {
+    if selectionStart != nil {
+      selectionStart = nil
+      return
+    }
     if erasing != nil {
       erasing = nil
       onEraseEnd()

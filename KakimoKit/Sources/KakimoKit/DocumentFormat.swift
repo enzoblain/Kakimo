@@ -8,7 +8,7 @@ public enum DocumentFormat {
 
   /// The format version this build writes. It reads every version up to this one and refuses
   /// later ones, which may hold elements it would silently drop on the next save.
-  public static let currentVersion = 2
+  public static let currentVersion = 4
 
   /// The name of the JSON file inside the package.
   static let contentsName = "document.json"
@@ -33,6 +33,8 @@ public enum DocumentFormatError: Error, Equatable, Sendable {
   case corrupted(String)
   /// An attachment's name is not a valid file name in the package.
   case invalidAttachmentName(String)
+  /// The data is not a readable PDF with at least one page.
+  case notAPDF
   /// A value cannot be written as JSON, such as a coordinate that is not a number.
   case unencodableValue
 }
@@ -133,7 +135,7 @@ extension DocumentContents {
   }
 }
 
-/// The JSON representation of a document, version 2.
+/// The JSON representation of a document, version 4.
 struct DocumentFile: Codable {
   /// The keys every version keeps, read before the rest of the file.
   struct Header: Decodable {
@@ -148,6 +150,22 @@ struct DocumentFile: Codable {
     var layers: [LayerFile]
     /// Required from version 2; version 1 files have none and open on plain white paper.
     var background: BackgroundFile?
+    /// Version 3 and later; absent on a page without a PDF background.
+    var pdf: PDFFile?
+    /// Version 4 and later; absent on a page without highlights.
+    var highlights: [HighlightFile]?
+  }
+
+  struct HighlightFile: Codable {
+    var id: UUID
+    /// Each rectangle as x, y, width, height.
+    var rects: [[Double]]
+    var color: [Double]
+  }
+
+  struct PDFFile: Codable {
+    var attachment: String
+    var page: Int
   }
 
   struct BackgroundFile: Codable {
@@ -193,7 +211,17 @@ struct DocumentFile: Codable {
         },
         background: BackgroundFile(
           style: page.background.style, paperColor: page.background.paperColor,
-          lineColor: page.background.lineColor, spacing: page.background.spacing))
+          lineColor: page.background.lineColor, spacing: page.background.spacing),
+        pdf: page.pdf.map { PDFFile(attachment: $0.attachment, page: $0.index) },
+        highlights: page.highlights.isEmpty
+          ? nil
+          : page.highlights.map { highlight in
+            HighlightFile(
+              id: highlight.id,
+              rects: highlight.rects.map {
+                [$0.origin.x, $0.origin.y, $0.size.width, $0.size.height]
+              }, color: highlight.color)
+          })
     }
   }
 }
@@ -226,9 +254,36 @@ extension DocumentFile.PageFile {
     } else {
       pageBackground = .plain
     }
+    var pdfReference: PDFPageReference?
+    if let pdf {
+      guard pdf.page >= 0 else { throw DocumentFormatError.corrupted("negative PDF page") }
+      guard DocumentContents.isValidAttachmentName(pdf.attachment) else {
+        throw DocumentFormatError.corrupted("PDF attachment name \(pdf.attachment) is invalid")
+      }
+      pdfReference = PDFPageReference(attachment: pdf.attachment, index: pdf.page)
+    }
+    let highlights = try (self.highlights ?? []).map { try $0.highlight() }
     return DocumentContents.PageContents(
       size: PageSize(width: width, height: height), background: pageBackground, layers: layers,
-      activeLayerID: activeLayer)
+      activeLayerID: activeLayer, pdf: pdfReference, highlights: highlights)
+  }
+}
+
+extension DocumentFile.HighlightFile {
+  /// Builds the highlight.
+  ///
+  /// - Throws: ``DocumentFormatError/corrupted(_:)`` if a rectangle does not have four
+  ///   components, the color does not have four, or a value is not a finite number.
+  func highlight() throws -> Highlight {
+    guard rects.allSatisfy({ $0.count == 4 }), color.count == 4 else {
+      throw DocumentFormatError.corrupted("highlight with a malformed rectangle or color")
+    }
+    guard (rects.flatMap { $0 } + color).allSatisfy(\.isFinite) else {
+      throw DocumentFormatError.corrupted("highlight with a value that is not a finite number")
+    }
+    return Highlight(
+      id: id, rects: rects.map { CGRect(x: $0[0], y: $0[1], width: $0[2], height: $0[3]) },
+      color: color)
   }
 }
 
