@@ -7,6 +7,7 @@ struct KakimoApp: App {
   @FocusedValue(\.zoomActions) private var zoomActions
   @FocusedValue(\.pageActions) private var pageActions
   @AppStorage(DisplayDefaults.nightMode) private var nightMode = false
+  @FocusedValue(\.layoutActions) private var layoutActions
 
   var body: some Scene {
     // SwiftUI backs each document with an `NSDocument`, which brings the Open Recent menu,
@@ -52,6 +53,7 @@ struct KakimoApp: App {
         Divider()
         Toggle("Night Mode", isOn: $nightMode)
           .keyboardShortcut("n", modifiers: [.command, .option])
+        LayoutCommands(actions: layoutActions)
       }
     }
     Settings { DisplaySettings() }

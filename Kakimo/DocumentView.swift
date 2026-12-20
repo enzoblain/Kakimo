@@ -26,6 +26,8 @@ struct DocumentView: View {
   @State private var pinchStartZoom: Double?
   /// The scroll position, driven by code so zooming can keep its anchor still.
   @State private var scrollPosition = ScrollPosition(edge: .top)
+  /// How the pages are arranged on the canvas.
+  @State private var layout: PageLayout = .single
   /// The scroll offset and visible size, tracked for anchored zooming.
   @State private var viewport = Viewport()
   /// Whether pages are shown inverted.
@@ -36,8 +38,18 @@ struct DocumentView: View {
   /// The page the page commands act on, kept in range after deletions and undo.
   private var current: Int { min(currentIndex, document.pages.count - 1) }
 
-  /// The size zoom-to-fit measures: the current page's.
-  private var pageSize: PageSize { document.pages[current].size }
+  /// The size zoom-to-fit and anchored zoom measure: the row holding the current page.
+  private var pageSize: PageSize {
+    let row =
+      layout.rows(pageCount: document.pages.count).first { $0.contains(current) } ?? [current]
+    return PageLayout.rowSize(of: row.map { document.pages[$0].size }, spacing: margin)
+  }
+
+  /// The size Zoom to Fit measures: the current row, except in the horizontal strip, where
+  /// fitting every page would shrink them all and the current page is what the user wants to see.
+  private var fitSize: PageSize {
+    layout.scrollsHorizontally ? document.pages[current].size : pageSize
+  }
 
   /// The zoom that shows pages at their printed size, `nil` until calibrated.
   private var realSizeZoom: Double? {
@@ -52,25 +64,10 @@ struct DocumentView: View {
   var body: some View {
     ScrollView([.horizontal, .vertical]) {
       VStack(spacing: margin) {
-        ForEach(Array(document.pages.enumerated()), id: \.element.id) { index, page in
-          PageView(
-            size: page.size, background: page.background, zoom: zoom, inverted: nightMode,
-            // A hidden active layer shows nothing, so the eraser has nothing to touch in it.
-            strokes: page.activeLayer.isVisible ? page.strokes : [],
-            strokesBelow: page.visibleStrokesBelow, strokesAbove: page.visibleStrokesAbove,
-            tool: tool,
-            onSample: { sample in
-              if index != currentIndex { currentIndex = index }
-              recordSample(sample)
-            },
-            onStroke: { page.add($0) }, onEraseStart: { page.beginErasure() },
-            onErase: { page.erase(leaving: $0) }, onEraseEnd: { page.endErasure() }
-          )
-          .overlay(alignment: .bottom) {
-            Text("\(index + 1)")
-              .font(.caption).foregroundStyle(.secondary)
-              .offset(y: 18)
-              .accessibilityHidden(true)
+        ForEach(layout.rows(pageCount: document.pages.count), id: \.self) { row in
+          // Pages of different sizes line up on their top edge, as in a book spread.
+          HStack(alignment: .top, spacing: margin) {
+            ForEach(row, id: \.self) { index in pageView(at: index) }
           }
         }
       }
@@ -147,10 +144,11 @@ struct DocumentView: View {
         zoomIn: { setZoom(Zoom.stepped(from: zoom, zoomingIn: true)) },
         zoomOut: { setZoom(Zoom.stepped(from: zoom, zoomingIn: false)) },
         actualSize: { setZoom(realSizeZoom ?? 1) },
-        fit: { setZoom(Zoom.fit(page: pageSize, in: viewport.size, margin: margin)) }
+        fit: { setZoom(Zoom.fit(page: fitSize, in: viewport.size, margin: margin)) }
       )
     )
     .focusedSceneValue(\.pageActions, pageActions)
+    .focusedSceneValue(\.layoutActions, LayoutActions(layout: layout, setLayout: { layout = $0 }))
     .onAppear { document.undoManager = undoManager }
     .onChange(of: undoManager) { document.undoManager = undoManager }
     .background(Color(nsColor: .underPageBackgroundColor))
@@ -160,6 +158,30 @@ struct DocumentView: View {
         .padding(margin)
       }
     #endif
+  }
+
+  private func pageView(at index: Int) -> some View {
+    let page = document.pages[index]
+    return PageView(
+      size: page.size, background: page.background, zoom: zoom, inverted: nightMode,
+      // A hidden active layer shows nothing, so the eraser has nothing to touch in it.
+      strokes: page.activeLayer.isVisible ? page.strokes : [],
+      strokesBelow: page.visibleStrokesBelow, strokesAbove: page.visibleStrokesAbove,
+      tool: tool,
+      onSample: { sample in
+        if index != currentIndex { currentIndex = index }
+        recordSample(sample)
+      },
+      onStroke: { page.add($0) }, onEraseStart: { page.beginErasure() },
+      onErase: { page.erase(leaving: $0) }, onEraseEnd: { page.endErasure() }
+    )
+    .overlay(alignment: .bottom) {
+      Text("\(index + 1)")
+        .font(.caption).foregroundStyle(.secondary)
+        .offset(y: 18)
+        .accessibilityHidden(true)
+    }
+    .id(page.id)
   }
 
   /// The Page menu's commands, acting on the current page.
@@ -332,5 +354,23 @@ private struct NightMode: ViewModifier {
 
   func body(content: Content) -> some View {
     if isOn { content.colorInvert() } else { content }
+  }
+}
+
+/// The page layout of the focused document window, driven by the View menu.
+struct LayoutActions {
+  var layout: PageLayout
+  var setLayout: (PageLayout) -> Void
+}
+
+private struct LayoutActionsKey: FocusedValueKey {
+  typealias Value = LayoutActions
+}
+
+extension FocusedValues {
+  /// The focused window's layout commands, `nil` when no document is focused.
+  var layoutActions: LayoutActions? {
+    get { self[LayoutActionsKey.self] }
+    set { self[LayoutActionsKey.self] = newValue }
   }
 }
