@@ -31,12 +31,20 @@ public enum StrokeRenderer {
   ///   - pen: The pen that gives its color and width.
   ///   - context: The context to draw into.
   public static func draw(_ stroke: Stroke, pen: Pen, in context: CGContext) {
-    let samples = smoothedSamples(of: stroke, pen: pen)
-    guard !samples.isEmpty else { return }
+    guard let path = outlinePath(of: stroke, pen: pen) else { return }
     context.setFillColor(
       red: pen.color[0], green: pen.color[1], blue: pen.color[2], alpha: pen.color[3])
-    context.addPath(outline(of: samples))
+    context.addPath(path)
     context.fillPath(using: .winding)
+  }
+
+  /// The filled outline of a stroke, in page coordinates, or `nil` for an empty stroke.
+  ///
+  /// It is the shape ``draw(_:pen:in:)`` fills, so vector exports match the screen.
+  static func outlinePath(of stroke: Stroke, pen: Pen) -> CGPath? {
+    let samples = smoothedSamples(of: stroke, pen: pen)
+    guard !samples.isEmpty else { return nil }
+    return outline(of: samples)
   }
 
   /// Draws strokes, skipping those that cannot touch a region.

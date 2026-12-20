@@ -7,6 +7,8 @@ import UniformTypeIdentifiers
 /// The File menu's export and print commands of the focused document window.
 struct ExportActions {
   var exportPDF: () -> Void
+  var exportPNG: () -> Void
+  var exportSVG: () -> Void
   var printDocument: () -> Void
 }
 
@@ -40,6 +42,67 @@ enum DocumentExport {
     } catch {
       showFailure("Kakimo could not save the PDF: \(error.localizedDescription)")
     }
+  }
+
+  /// The image formats of an image export.
+  enum ImageFormat {
+    case png, svg
+
+    var fileExtension: String { self == .png ? "png" : "svg" }
+  }
+
+  /// Asks for a folder, then writes one image per page, or one per layer of each page when the
+  /// user ticks "Layer by layer".
+  static func saveImages(of document: KakimoKit.Document, format: ImageFormat) {
+    let panel = NSOpenPanel()
+    panel.canChooseFiles = false
+    panel.canChooseDirectories = true
+    panel.canCreateDirectories = true
+    panel.prompt = "Export"
+    panel.message = "Choose the folder that will receive one image per page."
+    let layerBox = NSButton(checkboxWithTitle: "Layer by layer", target: nil, action: nil)
+    panel.accessoryView = layerBox
+    guard panel.runModal() == .OK, let folder = panel.url else { return }
+    let byLayer = layerBox.state == .on
+
+    do {
+      for (index, page) in document.pages.enumerated() {
+        let pdfPage = document.pdfPage(of: page)
+        let stem = "Page \(index + 1)"
+        let jobs: [(name: String, scope: ImageExportScope)] =
+          byLayer
+          ? page.layers.enumerated().map {
+            ("\(stem) - \($0.offset + 1) \(safeName($0.element.name))", .layer($0.element.id))
+          } : [(stem, .page)]
+        for job in jobs {
+          let url = folder.appendingPathComponent(job.name).appendingPathExtension(
+            format.fileExtension)
+          switch format {
+          case .png:
+            guard let data = ImageExporter.png(of: page, pdfPage: pdfPage, scope: job.scope)
+            else { throw ExportError.render(job.name) }
+            try data.write(to: url, options: .atomic)
+          case .svg:
+            guard let text = ImageExporter.svg(of: page, pdfPage: pdfPage, scope: job.scope)
+            else { throw ExportError.render(job.name) }
+            try text.write(to: url, atomically: true, encoding: .utf8)
+          }
+        }
+      }
+    } catch ExportError.render(let name) {
+      showFailure("Kakimo could not create the image for \(name).")
+    } catch {
+      showFailure("Kakimo could not save the images: \(error.localizedDescription)")
+    }
+  }
+
+  private enum ExportError: Error {
+    case render(String)
+  }
+
+  /// A layer name that is safe to use in a file name.
+  private static func safeName(_ name: String) -> String {
+    name.replacingOccurrences(of: "/", with: "-").replacingOccurrences(of: ":", with: "-")
   }
 
   /// Opens the print panel on the flattened document, one sheet per page at its own size.
