@@ -79,6 +79,25 @@ extension Page {
     return editSelection(name: "Change Stroke Width") { $0.pen.width = width }
   }
 
+  /// Gives the selected strokes a line style, as one undo step.
+  ///
+  /// - Parameter dash: The new line style.
+  /// - Returns: Whether a stroke changed.
+  @discardableResult
+  public func setSelectionDash(_ dash: Pen.Dash) -> Bool {
+    editSelection(name: "Change Line Style") { $0.pen.dash = dash }
+  }
+
+  /// Gives the selected strokes a fill opacity, as one undo step.
+  ///
+  /// - Parameter fill: The opacity of the fill, from 0 (no fill) to 1.
+  /// - Returns: Whether a stroke changed.
+  @discardableResult
+  public func setSelectionFill(_ fill: Double) -> Bool {
+    guard fill.isFinite else { return false }
+    return editSelection(name: "Change Fill") { $0.pen.fill = min(max(fill, 0), 1) }
+  }
+
   /// Copies the selected strokes and objects.
   ///
   /// - Returns: The clipboard, or `nil` if nothing is selected. It names the attachments of
