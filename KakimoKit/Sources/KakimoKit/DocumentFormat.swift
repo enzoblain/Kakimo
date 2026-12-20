@@ -37,8 +37,8 @@ public enum DocumentFormatError: Error, Equatable, Sendable {
   case unencodableValue
 }
 
-extension Document {
-  /// Writes the document as a package.
+extension DocumentContents {
+  /// Writes the contents as a package. Needs no actor, so a save can run on any thread.
   ///
   /// The result is meant for `NSDocument.fileWrapper(ofType:)` or
   /// `FileWrapper.write(to:options:originalContentsURL:)`.
@@ -68,16 +68,15 @@ extension Document {
     return FileWrapper(directoryWithFileWrappers: children)
   }
 
-  /// Opens a document from a package.
+  /// Reads and checks a package. Needs no actor, so a document can be read on any thread and
+  /// handed to the main actor afterwards with ``Document/init(contents:undoManager:)``.
   ///
-  /// - Parameters:
-  ///   - fileWrapper: The package, as `NSDocument.read(from:ofType:)` or
-  ///     `FileWrapper(url:options:)` give it.
-  ///   - undoManager: Where edits are recorded for undo.
+  /// - Parameter fileWrapper: The package, as `NSDocument.read(from:ofType:)` or
+  ///   `FileWrapper(url:options:)` give it.
   /// - Throws: ``DocumentFormatError/notADocument`` if it is not a Kakimo package,
   ///   ``DocumentFormatError/unsupportedVersion(_:)`` if a later version wrote it,
   ///   ``DocumentFormatError/corrupted(_:)`` if its contents break the format.
-  public convenience init(fileWrapper: FileWrapper, undoManager: UndoManager? = nil) throws {
+  public init(fileWrapper: FileWrapper) throws {
     guard fileWrapper.isDirectory,
       let json = fileWrapper.fileWrappers?[DocumentFormat.contentsName]?.regularFileContents
     else { throw DocumentFormatError.notADocument }
@@ -124,8 +123,7 @@ extension Document {
 
     guard !file.pages.isEmpty else { throw DocumentFormatError.corrupted("no page") }
     self.init(
-      pages: try file.pages.map { try $0.page(version: header.version) }, attachments: attachments,
-      undoManager: undoManager)
+      pages: try file.pages.map { try $0.page(version: header.version) }, attachments: attachments)
   }
 
   /// Whether a name can be an attachment's file name: one path component, not hidden.
@@ -176,10 +174,10 @@ struct DocumentFile: Codable {
   var version: Int
   var pages: [PageFile]
 
-  @MainActor init(_ document: Document) {
+  init(_ contents: DocumentContents) {
     format = DocumentFormat.formatIdentifier
     version = DocumentFormat.currentVersion
-    pages = document.pages.map { page in
+    pages = contents.pages.map { page in
       PageFile(
         width: page.size.width, height: page.size.height, activeLayer: page.activeLayerID,
         layers: page.layers.map { layer in
@@ -207,7 +205,7 @@ extension DocumentFile.PageFile {
   ///   have a background.
   /// - Returns: The page, on plain paper when a version 1 file gives no background.
   /// - Throws: ``DocumentFormatError/corrupted(_:)`` if the page breaks a rule of the format.
-  @MainActor func page(version: Int) throws -> Page {
+  func page(version: Int) throws -> DocumentContents.PageContents {
     guard width.isFinite, height.isFinite, width > 0, height > 0 else {
       throw DocumentFormatError.corrupted("page size \(width) × \(height) is not positive")
     }
@@ -228,7 +226,7 @@ extension DocumentFile.PageFile {
     } else {
       pageBackground = .plain
     }
-    return Page(
+    return DocumentContents.PageContents(
       size: PageSize(width: width, height: height), background: pageBackground, layers: layers,
       activeLayerID: activeLayer)
   }
