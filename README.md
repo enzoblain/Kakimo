@@ -17,6 +17,7 @@ What works now:
 - **Undo and redo**: unlimited, for strokes and erasures, with ⌘Z and ⇧⌘Z.
 - **Layers**: the toolbar's Layers button opens a panel to add a layer above the active one, pick the active layer (new strokes and erasers work on it), show or hide a layer, rename it (double-click) and merge it into the layer below; every layer operation can be undone.
 - **Pages**: the Page menu adds a page at the end (⇧⌘N), duplicates, deletes or moves the current page (⌥⌘↑ and ⌥⌘↓); every page operation can be undone.
+- **Thumbnails**: the toolbar's Thumbnails button opens a sidebar with a picture of every page, which follows each edit and undo; click one to go to that page, drag one to reorder the pages (undoable).
 - **Paper**: the Page menu sets the current page's pattern (plain, ruled, ruled with margin, grid, dots, isometric), paper color (white, cream, yellow, blue, gray) and size (A4, A5, US Letter, portrait or landscape), undoably.
 - **Templates**: the Page menu saves the current page's size and paper as a named template, applies a template to the page, opens a new window from one, and picks the template new pages and documents start from. Templates are kept across launches.
 - **Zoom and scroll**: pinch on a trackpad, scroll with the trackpad or mouse, and use the View menu's Zoom In (⌘+), Zoom Out (⌘-), Actual Size (⌘0) and Zoom to Fit (⌘9), from 25 % to 400 %.

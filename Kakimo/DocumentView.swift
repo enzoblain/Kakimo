@@ -14,6 +14,8 @@ struct DocumentView: View {
   @Environment(\.undoManager) private var undoManager
   /// The selected tool.
   @State private var tool: DrawingTool = .pen
+  /// Whether the thumbnails sidebar is shown.
+  @State private var showsThumbnails = false
   /// Whether the layers panel is shown.
   @State private var showsLayers = false
   /// The latest input sample, shown by the debug overlay.
@@ -66,9 +68,30 @@ struct DocumentView: View {
       .padding(margin)
       // At least the viewport, so a page smaller than the window stays centered.
       .frame(
-        minWidth: viewport.size.width, minHeight: viewport.size.height)
+        minWidth: viewport.size.width, minHeight: viewport.size.height
+      )
+      .scrollTargetLayout()
+    }
+    .safeAreaInset(edge: .leading, spacing: 0) {
+      if showsThumbnails {
+        HStack(spacing: 0) {
+          ThumbnailsSidebar(
+            document: document, current: current,
+            onSelect: { index in
+              currentIndex = index
+              withAnimation { scrollPosition.scrollTo(id: document.pages[index].id) }
+            },
+            onMove: { currentIndex = $0 })
+          Divider()
+        }
+        .background(.regularMaterial)
+      }
     }
     .toolbar {
+      ToolbarItem {
+        Toggle("Thumbnails", systemImage: "sidebar.leading", isOn: $showsThumbnails)
+          .help("Show or hide the page thumbnails")
+      }
       ToolbarItem {
         Picker("Tool", selection: $tool) {
           Label("Pen", systemImage: "pencil.tip").tag(DrawingTool.pen)
