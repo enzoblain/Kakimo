@@ -43,3 +43,37 @@ public struct GeneralSettings: Codable, Equatable, Sendable {
       nightInk: try values.decodeIfPresent([Double].self, forKey: .nightInk) ?? base.nightInk)
   }
 }
+
+/// How night mode maps a page to the chosen paper and ink colors with the compositing steps a
+/// view can apply: invert, multiply by a color, blend a color with "difference", then add a
+/// color. A pixel of inverted value `v` (0 for white paper, 1 for black ink) becomes
+/// `paper + (ink - paper) × v` in every channel, whichever of the two colors is lighter.
+public struct NightRecolor: Equatable, Sendable {
+  /// The color the inverted page is multiplied by: `|ink - paper|` per channel.
+  public var multiply: [Double]
+  /// The color blended with "difference": the paper where the ink is darker, 0 elsewhere.
+  public var difference: [Double]
+  /// The color added last: the paper where the ink is lighter, 0 elsewhere.
+  public var add: [Double]
+
+  /// Works out the steps for a paper and an ink color.
+  ///
+  /// - Parameters:
+  ///   - paper: Red, green and blue of the paper, from 0 to 1.
+  ///   - ink: Red, green and blue of the ink, from 0 to 1.
+  public init(paper: [Double], ink: [Double]) {
+    multiply = (0..<3).map { abs(ink[$0] - paper[$0]) }
+    difference = (0..<3).map { ink[$0] < paper[$0] ? paper[$0] : 0 }
+    add = (0..<3).map { ink[$0] < paper[$0] ? 0 : paper[$0] }
+  }
+
+  /// The color a channel value becomes, as the compositing steps compute it.
+  ///
+  /// - Parameters:
+  ///   - value: The channel's value after inversion, from 0 to 1.
+  ///   - channel: 0, 1 or 2 for red, green or blue.
+  /// - Returns: The displayed value.
+  public func apply(_ value: Double, channel: Int) -> Double {
+    min(abs(difference[channel] - multiply[channel] * value) + add[channel], 1)
+  }
+}

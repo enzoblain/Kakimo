@@ -48,4 +48,22 @@ struct GeneralSettingsTests {
     #expect(PageLayout(storageKey: "bogus") == nil)
     #expect(PageLayout(storageKey: "columns:x") == nil)
   }
+
+  @Test func nightRecolorInterpolatesBetweenPaperAndInk() {
+    let cases: [([Double], [Double])] = [
+      ([0, 0, 0], [1, 1, 1]),  // plain inversion
+      ([0.9, 0.85, 0.7], [0.1, 0.1, 0.2]),  // light sepia paper, dark ink
+      ([0.1, 0.1, 0.2], [0.9, 0.8, 0.3]),  // dark paper, light ink
+      ([0.2, 0.8, 0.5], [0.7, 0.3, 0.5]),  // mixed per channel
+    ]
+    for (paper, ink) in cases {
+      let recolor = NightRecolor(paper: paper, ink: ink)
+      for channel in 0..<3 {
+        for v in [0.0, 0.25, 0.5, 1] {
+          let expected = paper[channel] + (ink[channel] - paper[channel]) * v
+          #expect(abs(recolor.apply(v, channel: channel) - expected) < 1e-9)
+        }
+      }
+    }
+  }
 }

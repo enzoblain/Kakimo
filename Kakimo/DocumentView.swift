@@ -1561,11 +1561,13 @@ struct NightMode: ViewModifier {
   func body(content: Content) -> some View {
     if isOn {
       let settings = GeneralSettingsStore.shared.settings
-      // Inversion makes the paper black and the ink white; multiplying tints the ink and adding
-      // lifts the paper to the chosen colors.
+      // Inversion makes the paper black and the ink white; the steps of `NightRecolor` then map
+      // black to the paper color and white to the ink color, whichever is lighter.
+      let recolor = NightRecolor(paper: settings.nightPaper, ink: settings.nightInk)
       content.colorInvert()
-        .colorMultiply(Self.color(settings.nightInk))
-        .overlay(Self.color(settings.nightPaper).blendMode(.plusLighter).allowsHitTesting(false))
+        .colorMultiply(Self.color(recolor.multiply))
+        .overlay(Self.color(recolor.difference).blendMode(.difference).allowsHitTesting(false))
+        .overlay(Self.color(recolor.add).blendMode(.plusLighter).allowsHitTesting(false))
         .compositingGroup()
     } else {
       content

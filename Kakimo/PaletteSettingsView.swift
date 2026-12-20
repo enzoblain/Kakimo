@@ -13,25 +13,25 @@ struct PaletteSettingsView: View {
   var body: some View {
     VStack(spacing: 0) {
       List {
-        ForEach(store.swatches.indices, id: \.self) { index in
+        ForEach($store.entries) { $entry in
           HStack {
-            ColorPicker("", selection: color(of: $store.swatches[index]), supportsOpacity: false)
+            ColorPicker("", selection: color(of: $entry.swatch), supportsOpacity: false)
               .labelsHidden()
-            TextField("Name", text: name(of: $store.swatches[index]))
+            TextField("Name", text: name(of: $entry.swatch))
             Button("Remove", systemImage: "minus.circle") {
-              store.swatches.remove(at: index)
+              store.entries.removeAll { $0.id == entry.id }
             }
             .labelStyle(.iconOnly)
             .buttonStyle(.borderless)
-            .disabled(store.swatches.count <= 1)
+            .disabled(store.entries.count <= 1)
           }
         }
-        .onMove { store.swatches.move(fromOffsets: $0, toOffset: $1) }
+        .onMove { store.entries.move(fromOffsets: $0, toOffset: $1) }
       }
       HStack {
         Button("Add Color", systemImage: "plus") {
-          store.swatches.append(
-            .init(name: String(localized: "New Color"), color: [0.5, 0.5, 0.5, 1]))
+          store.entries.append(
+            PaletteEntry(.init(name: String(localized: "New Color"), color: [0.5, 0.5, 0.5, 1])))
         }
         Button("Import…") { importPalette() }
         Button("Export…") { exportPalette() }

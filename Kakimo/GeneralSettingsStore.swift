@@ -31,6 +31,18 @@ final class GeneralSettingsStore {
   }
 }
 
+/// One color of the editable palette, with an identity that survives edits, moves and
+/// duplicates, so list rows never point at a removed index.
+struct PaletteEntry: Identifiable, Equatable {
+  let id: UUID
+  var swatch: ColorPalette.Swatch
+
+  init(_ swatch: ColorPalette.Swatch, id: UUID = UUID()) {
+    self.id = id
+    self.swatch = swatch
+  }
+}
+
 /// The editable color palette, saved in the user defaults as it changes.
 @MainActor
 @Observable
@@ -40,14 +52,20 @@ final class PaletteStore {
 
   private static let key = "colorPalette"
 
-  /// The palette; every change is saved. It is never empty.
-  var swatches: [ColorPalette.Swatch] {
+  /// The palette rows; every change is saved. It is never empty.
+  var entries: [PaletteEntry] {
     didSet {
-      if swatches.isEmpty { swatches = ColorPalette.defaults }
+      if entries.isEmpty { entries = ColorPalette.defaults.map { PaletteEntry($0) } }
       if let data = try? JSONEncoder().encode(swatches) {
         defaults.set(data, forKey: Self.key)
       }
     }
+  }
+
+  /// The palette's colors, in order.
+  var swatches: [ColorPalette.Swatch] {
+    get { entries.map(\.swatch) }
+    set { entries = newValue.map { PaletteEntry($0) } }
   }
 
   private let defaults: UserDefaults
@@ -56,6 +74,8 @@ final class PaletteStore {
     self.defaults = defaults
     let saved = defaults.data(forKey: Self.key)
       .flatMap { try? JSONDecoder().decode([ColorPalette.Swatch].self, from: $0) }
-    swatches = saved.flatMap { $0.isEmpty ? nil : $0 } ?? ColorPalette.defaults
+    entries = (saved.flatMap { $0.isEmpty ? nil : $0 } ?? ColorPalette.defaults).map {
+      PaletteEntry($0)
+    }
   }
 }

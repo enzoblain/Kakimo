@@ -80,7 +80,8 @@ struct StyleControls: View {
   private var palette: some View {
     VStack(alignment: .leading, spacing: 8) {
       LazyVGrid(columns: Array(repeating: GridItem(.fixed(22), spacing: 6), count: 6), spacing: 6) {
-        ForEach(PaletteStore.shared.swatches, id: \.self) { swatch in
+        ForEach(PaletteStore.shared.entries) { entry in
+          let swatch = entry.swatch
           Button {
             pen.color = [swatch.color[0], swatch.color[1], swatch.color[2], pen.opacity]
           } label: {
@@ -162,7 +163,8 @@ struct QuickColors: View {
 
   var body: some View {
     HStack(spacing: 4) {
-      ForEach(QuickStyle.swatches, id: \.name) { swatch in
+      // By position: an edited palette may hold two swatches with the same name and color.
+      ForEach(Array(QuickStyle.swatches.enumerated()), id: \.offset) { _, swatch in
         let isChosen =
           selected.map { Array($0.prefix(3)) == Array(swatch.color.prefix(3)) } ?? false
         Button {
