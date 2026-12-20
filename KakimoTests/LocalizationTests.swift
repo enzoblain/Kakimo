@@ -38,7 +38,8 @@ struct LocalizationTests {
     for key in [
       "Previous Page", "First Page", "Last Page", "Go to Page…", "Image", "Fine", "Medium",
       "Thick", "Colors", "Widths", "Delete", "Cut", "%@ (%@)",
-      "Enter a page number from 1 to %lld.",
+      "Enter a page number from 1 to %lld.", "Rename Layer…", "Keyboard Shortcuts",
+      "Sidebar Position",
     ] {
       #expect(fr(key) != "MISSING", "\(key) has no French translation")
     }

@@ -24,7 +24,11 @@ struct LayerCommands: View {
     Button("Move Layer Down") { actions?.moveDown() }
       .disabled(actions.map { $0.activeIndex <= 0 } ?? true)
     Button("Merge Layer Down") { actions?.mergeDown() }
+      .shortcut(.mergeLayerDown)
       .disabled(actions.map { $0.activeIndex <= 0 } ?? true)
+    Button("Rename Layer…") { actions?.rename() }
+      .shortcut(.renameLayer)
+      .disabled(actions == nil)
     Divider()
     Button("Show All Layers") { actions?.showAll() }
       .disabled(actions == nil)

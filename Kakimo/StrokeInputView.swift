@@ -190,6 +190,8 @@ struct StrokeInput: NSViewRepresentable {
   var eraserDiameter = ToolSizes.defaultEraser
   /// Called with the index of a palette color when its number key is pressed.
   var onPaletteColor: (Int) -> Void = { _ in }
+  /// Called with -1 or 1 when Shift-Up or Shift-Down asks for the previous or next page.
+  var onStepPage: (Int) -> Void = { _ in }
   /// Whether shape endpoints snap to the grid, which is then drawn.
   var snapsToGrid = false
   /// Whether shape directions snap to multiples of 15° and the set square turns in 15° steps.
@@ -307,6 +309,7 @@ struct StrokeInput: NSViewRepresentable {
     view.penToolStyle = penToolStyle
     view.eraserDiameter = eraserDiameter
     view.onPaletteColor = onPaletteColor
+    view.onStepPage = onStepPage
     view.snapsToGrid = snapsToGrid
     view.snapsAngles = snapsAngles
     view.showsSetSquare = showsSetSquare
@@ -640,6 +643,8 @@ final class StrokeInputView: NSView, NSUserInterfaceValidations {
   }
   /// Called with the index of a palette color when its number key is pressed.
   var onPaletteColor: (Int) -> Void = { _ in }
+  /// Called with -1 or 1 when Shift-Up or Shift-Down asks for the previous or next page.
+  var onStepPage: (Int) -> Void = { _ in }
   /// Whether shape endpoints snap to the grid.
   var snapsToGrid = false {
     didSet { if snapsToGrid != oldValue { needsDisplay = true } }
@@ -1191,8 +1196,9 @@ final class StrokeInputView: NSView, NSUserInterfaceValidations {
   }
 
   override func resetCursorRects() {
-    if tool == .hand { addCursorRect(visibleRect, cursor: .openHand) }
-    if let cursor = toolCursor { addCursorRect(visibleRect, cursor: cursor) }
+    if let cursor = toolCursor ?? Self.systemCursor(for: tool) {
+      addCursorRect(visibleRect, cursor: cursor)
+    }
     guard tool.selects, let box = selectionBounds else { return }
     // Inside the box the selection moves; each handle shows what dragging it does.
     addCursorRect(
@@ -1220,6 +1226,19 @@ final class StrokeInputView: NSView, NSUserInterfaceValidations {
     let color = NSColor(
       srgbRed: pen.color[0], green: pen.color[1], blue: pen.color[2], alpha: max(pen.color[3], 0.6))
     return Self.cursor(dotDiameter: min(max(pen.width * zoom, 5), 32), color: color)
+  }
+
+  /// The system cursor of a tool that does not draw, as Xournal++ shows one per tool: a hand
+  /// to scroll, an I-beam for text, up and down arrows for vertical space, a crosshair to
+  /// place or frame something; `nil` keeps the arrow.
+  private static func systemCursor(for tool: DrawingTool) -> NSCursor? {
+    switch tool {
+    case .hand: .openHand
+    case .text, .selectText: .iBeam
+    case .verticalSpace: .resizeUpDown
+    case .selectRectangle, .selectLasso, .latex, .image: .crosshair
+    default: nil
+    }
   }
 
   private static let hiddenCursor = NSCursor(
@@ -1335,9 +1354,31 @@ final class StrokeInputView: NSView, NSUserInterfaceValidations {
       }
     } else if plain, event.keyCode == escape {
       cancelOperation(nil)
+    } else if plain, !hasSelection, handleScrollKey(event) {
+      return
     } else {
       super.keyDown(with: event)
     }
+  }
+
+  /// Xournal++'s scrolling keys that the scroll view does not know: Shift-Up and Shift-Down
+  /// show the previous and next page, and H, J, K and L scroll like the arrows. The arrows,
+  /// Page Up, Page Down, Space and Shift-Space go on to the scroll view.
+  private func handleScrollKey(_ event: NSEvent) -> Bool {
+    let shift = event.modifierFlags.contains(.shift)
+    if shift, event.keyCode == 125 || event.keyCode == 126 {
+      onStepPage(event.keyCode == 125 ? 1 : -1)
+      return true
+    }
+    let letters: [Character: (x: Double, y: Double)] = [
+      "h": (-1, 0), "j": (0, 1), "k": (0, -1), "l": (1, 0),
+    ]
+    guard !shift, let key = event.charactersIgnoringModifiers?.first,
+      let direction = letters[key], let scrollView = enclosingScrollView
+    else { return false }
+    let line = scrollView.verticalLineScroll > 0 ? scrollView.verticalLineScroll * 4 : 40
+    pan(byX: -direction.x * line, y: direction.y * line)
+    return true
   }
 
   /// Keys of the spline being placed, as in Xournal++: Return ends it, Delete removes the last

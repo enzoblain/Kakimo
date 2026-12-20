@@ -4424,6 +4424,36 @@
           }
         }
       }
+    },
+    "Sidebar Position": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Position des barres latérales"
+          }
+        }
+      }
+    },
+    "Rename Layer…": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Renommer le calque…"
+          }
+        }
+      }
+    },
+    "Keyboard Shortcuts": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Raccourcis clavier"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

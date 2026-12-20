@@ -103,10 +103,6 @@ struct PluginCommands: View {
     alert.alertStyle = .warning
     alert.messageText = message
     alert.informativeText = details
-    if let window = NSApp.keyWindow {
-      alert.beginSheetModal(for: window)
-    } else {
-      alert.runModal()
-    }
+    alert.present()
   }
 }

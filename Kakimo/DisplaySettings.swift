@@ -9,6 +9,8 @@ enum DisplayDefaults {
   static let screenPointsPerInch = "displayScreenPointsPerInch"
   /// The zoom a window opens at.
   static let openingZoom = "displayOpeningZoom"
+  /// Whether the thumbnails and the outline sidebars sit on the right of the window.
+  static let sidebarsOnRight = "displaySidebarsOnRight"
 }
 
 /// The zoom a document window opens at.
@@ -34,6 +36,7 @@ struct DisplaySettings: View {
 
   @AppStorage(DisplayDefaults.nightMode) private var nightMode = false
   @AppStorage(DisplayDefaults.openingZoom) private var openingZoom = OpeningZoom.actualSize
+  @AppStorage(DisplayDefaults.sidebarsOnRight) private var sidebarsOnRight = false
   @AppStorage(DisplayDefaults.screenPointsPerInch) private var screenPointsPerInch: Double = 0
   /// The longest calibration bar, in screen points.
   private static let maxBarLength: Double = 800
@@ -49,6 +52,11 @@ struct DisplaySettings: View {
 
       Picker("Open Documents at", selection: $openingZoom) {
         ForEach(OpeningZoom.allCases) { Text($0.title).tag($0) }
+      }
+
+      Picker("Sidebar Position", selection: $sidebarsOnRight) {
+        Text("Left").tag(false)
+        Text("Right").tag(true)
       }
 
       Section("Real Scale") {

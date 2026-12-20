@@ -117,6 +117,8 @@ extension ShortcutCommand {
     case .deleteLayer: "Delete Layer"
     case .nextLayer: "Next Layer"
     case .previousLayer: "Previous Layer"
+    case .mergeLayerDown: "Merge Layer Down"
+    case .renameLayer: "Rename Layer…"
     case .insertImage: "Insert Image…"
     case .screenshot: "Screenshot of Area…"
     case .editLink: "Link…"
