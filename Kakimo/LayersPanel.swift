@@ -38,6 +38,8 @@ struct LayersPanel: View {
       }
       .onDeleteCommand { page.removeLayer(page.activeLayerID) }
       Divider()
+      backgroundRow
+      Divider()
       HStack {
         Button("Add Layer", systemImage: "plus") { page.addLayer() }
           .help("Add a layer above the active one")
@@ -67,6 +69,28 @@ struct LayersPanel: View {
       .buttonStyle(.borderless)
       .padding(8)
     }
+  }
+
+  /// The Background pseudo-layer: the paper and the PDF page under every layer, which can be
+  /// hidden but not renamed, moved or deleted.
+  private var backgroundRow: some View {
+    HStack {
+      Button(
+        page.background.isHidden ? "Show Background" : "Hide Background",
+        systemImage: page.background.isHidden ? "eye.slash" : "eye"
+      ) {
+        var paper = page.background
+        paper.isHidden.toggle()
+        page.setBackground(paper)
+      }
+      .labelStyle(.iconOnly)
+      .buttonStyle(.borderless)
+      Text("Background")
+        .foregroundStyle(page.background.isHidden ? .secondary : .primary)
+      Spacer()
+    }
+    .padding(.horizontal, 10)
+    .padding(.vertical, 6)
   }
 
   private func row(for layer: Layer) -> some View {

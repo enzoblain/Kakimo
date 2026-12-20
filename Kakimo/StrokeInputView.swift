@@ -1906,13 +1906,8 @@ final class StrokeInputView: NSView, NSUserInterfaceValidations {
     // The frame grows with the zoom while the bounds stay the page, so their ratio is the zoom.
     let zoom = pageSize.width > 0 ? frame.width / pageSize.width : 1
     let size = PageSize(width: pageSize.width, height: pageSize.height)
-    if let pdfPage {
-      // The PDF brings its own ruling; only the paper color shows through its transparency.
-      BackgroundRenderer.draw(.plain, size: size, in: context, zoom: zoom, dirtyRect: dirtyRect)
-      PDFBackground.draw(pdfPage, size: size, in: context, dirtyRect: dirtyRect)
-    } else {
-      BackgroundRenderer.draw(background, size: size, in: context, zoom: zoom, dirtyRect: dirtyRect)
-    }
+    BackgroundRenderer.drawPaper(
+      background, pdfPage: pdfPage, size: size, in: context, zoom: zoom, dirtyRect: dirtyRect)
     if snapsToGrid { drawGrid(in: context, dirtyRect: dirtyRect) }
     HighlightRenderer.draw(highlights, in: context)
     ImageRenderer.draw(spaced(displayedImages), source: imageSource, in: context)

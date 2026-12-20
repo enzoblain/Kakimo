@@ -233,6 +233,39 @@ struct CommandLineToolTests {
     #expect(result.error.contains("cannot be written"))
   }
 
+  @Test func exportsImagesOfARangeAtAResolution() throws {
+    let folder = try makeFolder()
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let document = Document()
+    document.addPage()
+    document.addPage()
+    let input = try save(document, in: folder)
+    let out = folder.appendingPathComponent("images")
+    let result = run([
+      "export", input.path, "--png", out.path, "--svg", out.path, "--range", "2-3",
+      "--png-dpi", "72", "--no-ruling",
+    ])
+    #expect(result.status == .success)
+    let names = try FileManager.default.contentsOfDirectory(atPath: out.path).sorted()
+    #expect(names == ["Page 2.png", "Page 2.svg", "Page 3.png", "Page 3.svg"])
+    let source = try #require(
+      CGImageSourceCreateWithURL(out.appendingPathComponent("Page 2.png") as CFURL, nil))
+    #expect(
+      try #require(CGImageSourceCreateImageAtIndex(source, 0, nil)).width
+        == Int(document.pages[0].size.width.rounded(.up)))
+  }
+
+  @Test func rejectsAPageRangeOutsideTheDocument() throws {
+    let folder = try makeFolder()
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let input = try save(Document(), in: folder)
+    let result = run([
+      "export", input.path, "--pdf", folder.appendingPathComponent("o.pdf").path, "--range", "3",
+    ])
+    #expect(result.status == .failure)
+    #expect(result.error.contains("page range"))
+  }
+
   @Test(arguments: [
     [],
     ["print"],
@@ -240,7 +273,10 @@ struct CommandLineToolTests {
     ["export", "doc.kakimo"],
     ["export", "--pdf", "out.pdf"],
     ["export", "doc.kakimo", "--pdf"],
-    ["export", "doc.kakimo", "--png", "out.png"],
+    ["export", "doc.kakimo", "--png"],
+    ["export", "doc.kakimo", "--range", "1-2"],
+    ["export", "doc.kakimo", "--pdf", "a.pdf", "--png-dpi", "0"],
+    ["export", "doc.kakimo", "--pdf", "a.pdf", "--frobnicate"],
     ["export", "a.kakimo", "b.kakimo", "--pdf", "out.pdf"],
     ["export", "doc.kakimo", "--pdf", "a.pdf", "--pdf", "b.pdf"],
   ])
@@ -256,7 +292,7 @@ struct CommandLineToolTests {
   func printsTheHelp(arguments: [String]) {
     let result = run(arguments)
     #expect(result.status == .success)
-    #expect(result.output.contains("Usage: kakimo export <document.kakimo> --pdf <output.pdf>"))
+    #expect(result.output.contains("Usage: kakimo export <document.kakimo> [--pdf <file.pdf>]"))
     #expect(result.error.isEmpty)
   }
 }

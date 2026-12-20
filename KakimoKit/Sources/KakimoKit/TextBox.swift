@@ -132,6 +132,41 @@ public enum TextRenderer {
     return size.height.rounded(.up)
   }
 
+  /// One laid-out line of a box: its text and where its baseline starts, measured from the
+  /// box's top-left corner downward.
+  public struct Line: Hashable, Sendable {
+    /// The line's text, without the line break.
+    public let text: String
+    /// The horizontal offset of the line's start from the box's left edge.
+    public let x: Double
+    /// The vertical offset of the baseline from the box's top edge.
+    public let baseline: Double
+  }
+
+  /// The lines of a box as wrapped in its width, for writers that cannot use Core Text, such as
+  /// SVG.
+  ///
+  /// - Parameter box: The box.
+  /// - Returns: The lines from top to bottom; empty for an empty box.
+  public static func lines(of box: TextBox) -> [Line] {
+    guard !box.text.isEmpty else { return [] }
+    let height = Self.height(of: box)
+    let setter = CTFramesetterCreateWithAttributedString(attributed(box))
+    let path = CGPath(rect: CGRect(x: 0, y: 0, width: box.width, height: height), transform: nil)
+    let frame = CTFramesetterCreateFrame(setter, CFRange(location: 0, length: 0), path, nil)
+    let lines = CTFrameGetLines(frame) as? [CTLine] ?? []
+    var origins = [CGPoint](repeating: .zero, count: lines.count)
+    CTFrameGetLineOrigins(frame, CFRange(location: 0, length: 0), &origins)
+    let text = box.text as NSString
+    return zip(lines, origins).map { line, origin in
+      let range = CTLineGetStringRange(line)
+      let content = text.substring(with: NSRange(location: range.location, length: range.length))
+      return Line(
+        text: content.trimmingCharacters(in: .newlines), x: origin.x,
+        baseline: height - origin.y)
+    }
+  }
+
   /// Draws text boxes. In a PDF context the text stays text: selectable and searchable.
   ///
   /// - Parameters:
