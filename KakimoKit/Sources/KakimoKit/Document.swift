@@ -92,6 +92,31 @@ public final class Document {
     return page
   }
 
+  /// Appends the pages of a PDF at the end, each showing its PDF page as the paper and sized
+  /// like it, as one undo step. The PDF is stored as a new attachment.
+  ///
+  /// - Parameter pdf: The bytes of the PDF file.
+  /// - Returns: The number of pages added.
+  /// - Throws: ``DocumentFormatError/notAPDF`` if the data is not a readable PDF.
+  @discardableResult
+  public func appendPDF(_ pdf: Data) throws -> Int {
+    guard let source = PDFBackground.open(pdf) else { throw DocumentFormatError.notAPDF }
+    var number = 1
+    var name = "appended-\(number).pdf"
+    while attachments[name] != nil {
+      number += 1
+      name = "appended-\(number).pdf"
+    }
+    attachments[name] = pdf
+    let added = (1...source.numberOfPages).map { number in
+      Page(
+        size: source.page(at: number).map(PDFBackground.size(of:)) ?? .a4, layers: [],
+        pdf: PDFPageReference(attachment: name, index: number - 1), undoManager: undoManager)
+    }
+    replace(with: pages + added, actionName: "Append PDF Pages")
+    return added.count
+  }
+
   /// Gives every page the same paper, as one undo step.
   ///
   /// - Parameter background: The paper: its color and pattern.
@@ -370,9 +395,34 @@ extension Document {
   ///   - page: A page of this document.
   ///   - start: Where the drag began, in page coordinates.
   ///   - end: Where the drag is, in page coordinates.
-  /// - Returns: The selection, or `nil` if the page has no PDF or the drag covers no text.
-  public func selectText(on page: Page, from start: CGPoint, to end: CGPoint) -> PDFTextSelection? {
-    guard let reference = page.pdf, let drawing = pdfPage(of: page) else { return nil }
+  ///   - rectangle: Whether to take the text inside the rectangle the points span.
+  /// - Returns: The selected text, or `nil` if the page has no PDF or the drag covers no text.
+  public func selectText(
+    on page: Page, from start: CGPoint, to end: CGPoint, rectangle: Bool = false
+  ) -> PDFTextSelection? {
+    guard let drawing = pdfPage(of: page), let text = textPage(of: page) else { return nil }
+    return PDFText.select(
+      on: text, drawing: drawing, size: page.size, from: start, to: end, rectangle: rectangle)
+  }
+
+  /// Selects the word or the line of a page's PDF under a point.
+  ///
+  /// - Parameters:
+  ///   - page: A page of this document.
+  ///   - point: Where the click is, in page coordinates.
+  ///   - unit: Whether to take the word or the line.
+  /// - Returns: The selected text, or `nil` if the page has no PDF or no text is under the point.
+  public func selectText(on page: Page, at point: CGPoint, unit: PDFText.Unit)
+    -> PDFTextSelection?
+  {
+    guard let drawing = pdfPage(of: page), let text = textPage(of: page) else { return nil }
+    return PDFText.select(on: text, drawing: drawing, size: page.size, at: point, unit: unit)
+  }
+
+  /// The PDF page of a page in PDFKit's model, which knows the text. The PDF is opened once
+  /// and kept until the attachments change.
+  private func textPage(of page: Page) -> PDFPage? {
+    guard let reference = page.pdf else { return nil }
     let source: PDFDocument
     if let cached = textDocuments[reference.attachment] {
       source = cached
@@ -382,7 +432,6 @@ extension Document {
     } else {
       return nil
     }
-    guard let text = source.page(at: reference.index) else { return nil }
-    return PDFText.select(on: text, drawing: drawing, size: page.size, from: start, to: end)
+    return source.page(at: reference.index)
   }
 }
