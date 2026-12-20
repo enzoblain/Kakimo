@@ -21,6 +21,7 @@ What works now:
 - **Paper**: the Page menu sets the current page's pattern (plain, ruled, ruled with margin, grid, dots, isometric), paper color (white, cream, yellow, blue, gray) and size (A4, A5, US Letter, portrait or landscape), undoably.
 - **Templates**: the Page menu saves the current page's size and paper as a named template, applies a template to the page, opens a new window from one, and picks the template new pages and documents start from. Templates are kept across launches.
 - **Zoom and scroll**: pinch on a trackpad, scroll with the trackpad or mouse, and use the View menu's Zoom In (⌘+), Zoom Out (⌘-), Actual Size (⌘0) and Zoom to Fit (⌘9), from 25 % to 400 %.
+- **Night mode and real scale**: View > Night Mode (⌥⌘N) inverts the pages on screen only; exports are never inverted. In Settings, match the calibration bar to a ruler, and Actual Size then shows pages at their printed size with a centimetre ruler.
 - **Files**: documents open and save as `.kakimo` packages, with File > Open Recent, autosave in place, Revert To > Browse All Versions, and recovery of unsaved work after a crash or force quit.
 
 Planned, in order (see the [roadmap](docs/roadmap.md)): PDF annotation and export, selection, shapes and geometry tools (set square, compass, grid snapping), text, images and LaTeX, display modes and presentation, customizable toolbars and shortcuts.

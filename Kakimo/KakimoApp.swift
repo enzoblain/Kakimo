@@ -6,6 +6,7 @@ import SwiftUI
 struct KakimoApp: App {
   @FocusedValue(\.zoomActions) private var zoomActions
   @FocusedValue(\.pageActions) private var pageActions
+  @AppStorage(DisplayDefaults.nightMode) private var nightMode = false
 
   var body: some Scene {
     // SwiftUI backs each document with an `NSDocument`, which brings the Open Recent menu,
@@ -48,7 +49,11 @@ struct KakimoApp: App {
         Button("Zoom to Fit") { zoomActions?.fit() }
           .keyboardShortcut("9", modifiers: .command)
           .disabled(zoomActions == nil)
+        Divider()
+        Toggle("Night Mode", isOn: $nightMode)
+          .keyboardShortcut("n", modifiers: [.command, .option])
       }
     }
+    Settings { DisplaySettings() }
   }
 }
