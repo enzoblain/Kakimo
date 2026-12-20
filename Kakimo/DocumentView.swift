@@ -599,7 +599,8 @@ struct DocumentView: View {
       strokes: page.activeLayer.isVisible ? page.strokes : [],
       strokesBelow: page.visibleStrokesBelow, strokesAbove: page.visibleStrokesAbove,
       layers: page.layers, selection: page.selection,
-      tool: tool, pen: activePen, snapsToGrid: snapsToGrid, snapsAngles: snapsAngles,
+      tool: tool, pen: activePen, penToolStyle: pens[.pen] ?? .standard,
+      snapsToGrid: snapsToGrid, snapsAngles: snapsAngles,
       // Any press makes this the current page, whatever the tool, so the page and layer
       // commands act on the page last worked on.
       onPress: { if index != currentIndex { currentIndex = index } },
@@ -874,7 +875,8 @@ struct PageView: View {
           strokes: strokes,
           strokesBelow: strokesBelow, strokesAbove: strokesAbove,
           layers: layers, selection: selection,
-          tool: tool, pen: pen, snapsToGrid: snapsToGrid, snapsAngles: snapsAngles,
+          tool: tool, pen: pen, penToolStyle: penToolStyle, snapsToGrid: snapsToGrid,
+          snapsAngles: snapsAngles,
           onPress: onPress, highlights: highlights, textBoxes: textBoxes, textStyle: textStyle,
           onTextCommit: onTextCommit, onTextPreview: onTextPreview,
           onTextEditStart: onTextEditStart, textSelection: textSelection,
