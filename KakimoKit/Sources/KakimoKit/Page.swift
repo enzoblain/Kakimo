@@ -40,9 +40,21 @@ public final class Page: Identifiable {
   /// The highlights over the page's text, in the order they were made.
   public private(set) var highlights: [Highlight]
 
+  /// The text boxes, in the order they were made; later ones draw over earlier ones.
+  public private(set) var textBoxes: [TextBox]
+  /// The pictures on the page, bottom first. They sit over the paper and the highlights, under
+  /// the strokes.
+  public private(set) var images: [PageImage]
+  /// The LaTeX formulas on the page, bottom first. They draw with the pictures.
+  public private(set) var formulas: [PageFormula]
+
   /// Where edits are recorded. The window's manager makes ⌘Z and ⇧⌘Z work through the Edit
   /// menu; with `nil`, edits apply but cannot be undone.
   @ObservationIgnored public var undoManager: UndoManager?
+
+  /// The text boxes as they were when the open text edit first changed them, `nil` between
+  /// edits.
+  @ObservationIgnored private var textEditStart: [TextBox]?
 
   /// The layers as they were when the open erasure gesture started, `nil` between gestures.
   @ObservationIgnored private var erasureStart: [Layer]?
@@ -72,14 +84,21 @@ public final class Page: Identifiable {
   ///   - activeLayerID: The active layer; the top layer if it is `nil` or not among `layers`.
   ///   - pdf: The PDF page shown as the paper, if any.
   ///   - highlights: The highlights over the page's text.
+  ///   - textBoxes: The text boxes on the page.
+  ///   - images: The pictures on the page.
+  ///   - formulas: The LaTeX formulas on the page.
   ///   - undoManager: Where edits are recorded for undo.
   public init(
     size: PageSize = .a4, background: PageBackground = .plain, layers: [Layer],
     activeLayerID: Layer.ID? = nil, pdf: PDFPageReference? = nil,
-    highlights: [Highlight] = [], undoManager: UndoManager? = nil
+    highlights: [Highlight] = [], textBoxes: [TextBox] = [],
+    images: [PageImage] = [], formulas: [PageFormula] = [], undoManager: UndoManager? = nil
   ) {
     self.pdf = pdf
     self.highlights = highlights
+    self.textBoxes = textBoxes
+    self.images = images
+    self.formulas = formulas
     let layers = layers.isEmpty ? [Layer()] : layers
     self.size = size
     self.background = background
@@ -208,6 +227,222 @@ public final class Page: Identifiable {
     recordSetting(old: old, new: highlights, actionName: "Remove Highlight") {
       $0.highlights = $1
     }
+    return true
+  }
+
+  // MARK: Text boxes
+
+  /// Adds a text box, as one undo step.
+  ///
+  /// - Parameter box: The box to add.
+  public func add(_ box: TextBox) {
+    let old = textBoxes
+    textBoxes.append(box)
+    recordSetting(old: old, new: textBoxes, actionName: "Add Text") { $0.textBoxes = $1 }
+  }
+
+  /// Replaces a text box with an edited copy, as one undo step. An edit that changes nothing
+  /// records nothing.
+  ///
+  /// - Parameter box: The box with its new text or style; it is found by its identity.
+  /// - Returns: Whether the page had that box.
+  @discardableResult
+  public func update(_ box: TextBox) -> Bool {
+    guard let index = textBoxes.firstIndex(where: { $0.id == box.id }) else { return false }
+    guard textBoxes[index] != box else { return true }
+    let old = textBoxes
+    textBoxes[index] = box
+    recordSetting(old: old, new: textBoxes, actionName: "Edit Text") { $0.textBoxes = $1 }
+    return true
+  }
+
+  /// Shows a text box as it is typed, so a save made mid-edit holds the text.
+  ///
+  /// The first change of an edit registers one undo step for the whole edit, which marks the
+  /// document edited so autosave and closing save the text; later changes only update the
+  /// page. Undoing restores the boxes as they were before the edit, redoing as they were when
+  /// undone. The edit ends with ``commitText(_:replacing:)``.
+  ///
+  /// - Parameter box: The box as typed; added if the page does not have it yet. An empty new
+  ///   box is not added.
+  public func previewTextBox(_ box: TextBox) {
+    var new = textBoxes
+    if let index = new.firstIndex(where: { $0.id == box.id }) {
+      new[index] = box
+    } else if !box.text.isEmpty {
+      new.append(box)
+    }
+    guard new != textBoxes else { return }
+    if textEditStart == nil {
+      textEditStart = textBoxes
+      registerTextEditUndo(restoring: textBoxes)
+    }
+    textBoxes = new
+  }
+
+  /// Registers the undo of a text edit; it reads the boxes when it runs, so it covers every
+  /// change made after it was registered.
+  private func registerTextEditUndo(restoring old: [TextBox]) {
+    guard let undoManager else { return }
+    undoManager.registerUndo(withTarget: self) { page in
+      MainActor.assumeIsolated {
+        let current = page.textBoxes
+        page.textEditStart = nil
+        page.textBoxes = old
+        page.recordSetting(old: current, new: old, actionName: "Edit Text") { $0.textBoxes = $1 }
+      }
+    }
+    if !undoManager.isUndoing && !undoManager.isRedoing {
+      undoManager.setActionName("Edit Text")
+    }
+  }
+
+  /// Ends a text edit. An edit that ``previewTextBox(_:)`` already registered keeps that one
+  /// undo step; one that changed nothing before, such as a style change alone, is recorded now.
+  ///
+  /// - Parameters:
+  ///   - box: The box as edited; an empty one removes the box.
+  ///   - original: The box as it was before the edit, `nil` for a box that was new.
+  public func commitText(_ box: TextBox, replacing original: TextBox?) {
+    if textEditStart != nil {
+      textEditStart = nil
+      if box.text.isEmpty {
+        textBoxes.removeAll { $0.id == box.id }
+      } else if let index = textBoxes.firstIndex(where: { $0.id == box.id }) {
+        textBoxes[index] = box
+      } else {
+        textBoxes.append(box)
+      }
+      return
+    }
+    if box.text.isEmpty {
+      removeTextBox(box.id)
+    } else if !update(box) {
+      add(box)
+    }
+  }
+
+  /// Removes a text box, as one undo step.
+  ///
+  /// - Parameter id: The box's identity.
+  /// - Returns: Whether the page had that box.
+  @discardableResult
+  public func removeTextBox(_ id: TextBox.ID) -> Bool {
+    guard textBoxes.contains(where: { $0.id == id }) else { return false }
+    let old = textBoxes
+    textBoxes.removeAll { $0.id == id }
+    recordSetting(old: old, new: textBoxes, actionName: "Remove Text") { $0.textBoxes = $1 }
+    return true
+  }
+
+  // MARK: Images
+
+  /// Adds a picture on top of the others, as one undo step.
+  ///
+  /// - Parameter image: The picture to add.
+  public func add(_ image: PageImage) {
+    let old = images
+    images.append(image)
+    recordSetting(old: old, new: images, actionName: "Insert Image") { $0.images = $1 }
+  }
+
+  /// Moves or resizes a picture, as one undo step. A side under ``ImageRenderer/minimumSide``
+  /// is raised to it.
+  ///
+  /// - Parameters:
+  ///   - rect: The new rectangle, in page coordinates.
+  ///   - id: The picture's identity.
+  /// - Returns: Whether the picture changed.
+  @discardableResult
+  public func setImageRect(_ rect: CGRect, for id: PageImage.ID) -> Bool {
+    guard let index = images.firstIndex(where: { $0.id == id }), rect.isFiniteRect else {
+      return false
+    }
+    var rect = rect.standardized
+    rect.size.width = max(rect.width, ImageRenderer.minimumSide)
+    rect.size.height = max(rect.height, ImageRenderer.minimumSide)
+    guard images[index].rect != rect else { return false }
+    let old = images
+    images[index].rect = rect
+    recordSetting(old: old, new: images, actionName: "Resize Image") { $0.images = $1 }
+    return true
+  }
+
+  /// Removes a picture, as one undo step. Its file stays in the document's attachments, so
+  /// undo can bring it back.
+  ///
+  /// - Parameter id: The picture's identity.
+  /// - Returns: Whether the page had that picture.
+  @discardableResult
+  public func removeImage(_ id: PageImage.ID) -> Bool {
+    guard images.contains(where: { $0.id == id }) else { return false }
+    let old = images
+    images.removeAll { $0.id == id }
+    recordSetting(old: old, new: images, actionName: "Delete Image") { $0.images = $1 }
+    return true
+  }
+
+  /// Sets or clears the link of a picture, as one undo step.
+  ///
+  /// - Parameters:
+  ///   - link: The address to open, `nil` to remove the link. A string that
+  ///     ``ObjectLink/normalized(_:)`` rejects is refused.
+  ///   - id: The picture's identity.
+  /// - Returns: Whether the picture changed.
+  @discardableResult
+  public func setImageLink(_ link: String?, for id: PageImage.ID) -> Bool {
+    guard let index = images.firstIndex(where: { $0.id == id }) else { return false }
+    var stored: String?
+    if let link {
+      guard let normalized = ObjectLink.normalized(link) else { return false }
+      stored = normalized
+    }
+    guard images[index].link != stored else { return false }
+    let old = images
+    images[index].link = stored
+    recordSetting(old: old, new: images, actionName: "Edit Link") { $0.images = $1 }
+    return true
+  }
+
+  // MARK: Formulas
+
+  /// Adds a formula on top of the others, as one undo step.
+  ///
+  /// - Parameter formula: The formula to add.
+  public func add(_ formula: PageFormula) {
+    let old = formulas
+    formulas.append(formula)
+    recordSetting(old: old, new: formulas, actionName: "Insert Formula") { $0.formulas = $1 }
+  }
+
+  /// Replaces a formula with an edited copy, as one undo step. An edit that changes nothing
+  /// records nothing.
+  ///
+  /// - Parameter formula: The formula with its new source or style; found by its identity.
+  /// - Returns: Whether the page had that formula.
+  @discardableResult
+  public func update(_ formula: PageFormula) -> Bool {
+    guard let index = formulas.firstIndex(where: { $0.id == formula.id }),
+      formula.rect.isFiniteRect
+    else { return false }
+    guard formulas[index] != formula else { return true }
+    let old = formulas
+    formulas[index] = formula
+    recordSetting(old: old, new: formulas, actionName: "Edit Formula") { $0.formulas = $1 }
+    return true
+  }
+
+  /// Removes a formula, as one undo step. Its cached PDF stays in the document's attachments,
+  /// so undo can bring it back.
+  ///
+  /// - Parameter id: The formula's identity.
+  /// - Returns: Whether the page had that formula.
+  @discardableResult
+  public func removeFormula(_ id: PageFormula.ID) -> Bool {
+    guard formulas.contains(where: { $0.id == id }) else { return false }
+    let old = formulas
+    formulas.removeAll { $0.id == id }
+    recordSetting(old: old, new: formulas, actionName: "Delete Formula") { $0.formulas = $1 }
     return true
   }
 

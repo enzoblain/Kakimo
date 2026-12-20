@@ -13,6 +13,10 @@ struct DocumentView: View {
   let document: KakimoKit.Document
   /// The page the page commands act on: the last one drawn on or added.
   @State private var currentIndex = 0
+  /// The selected picture and the page it is on; selecting strokes or another page clears it.
+  @State private var selectedImage: (page: Page, id: PageImage.ID)?
+  /// The formula the LaTeX sheet is open for, `nil` when it is closed.
+  @State private var formulaRequest: FormulaRequest?
   /// The window's undo manager, which the Edit menu's Undo and Redo drive.
   @Environment(\.undoManager) private var undoManager
   /// The selected tool.
@@ -21,6 +25,10 @@ struct DocumentView: View {
   @State private var pens: [DrawingTool: Pen] = [
     .pen: .standard, .highlighter: .highlighter, .whiteout: .whiteout,
   ]
+  /// The font, size, alignment and color of text boxes.
+  @State private var textStyle = TextBox(x: 0, y: 0)
+  /// Changes when editing starts on a box, so the style popover shows that box's values.
+  @State private var styleVersion = 0
   /// Whether shape endpoints snap to the grid.
   @State private var snapsToGrid = false
   /// Whether shape directions and the set square snap to 15° steps.
@@ -98,11 +106,13 @@ struct DocumentView: View {
           Label("Laser Pointer", systemImage: "dot.radiowaves.left.and.right")
             .tag(DrawingTool.laser)
           Label("Select Text", systemImage: "text.cursor").tag(DrawingTool.selectText)
+          Label("Text", systemImage: "textformat").tag(DrawingTool.text)
+          Label("Formula", systemImage: "function").tag(DrawingTool.latex)
           Label("Hand", systemImage: "hand.point.up").tag(DrawingTool.hand)
         }
         .pickerStyle(.segmented)
         .help(
-          "Choose a drawing tool, an eraser, the laser pointer, text selection or the hand, which follows links"
+          "Choose a drawing tool, an eraser, the laser pointer, text selection, text boxes or the hand, which follows links"
         )
       }
       ToolbarItem {
@@ -164,11 +174,15 @@ struct DocumentView: View {
       }
       ToolbarItem {
         Button("Style", systemImage: "paintpalette") { showsStyle.toggle() }
-          .disabled(!tool.drawsStrokes)
-          .help("Color, opacity, width, dashes and fill")
+          .disabled(!tool.drawsStrokes && tool != .text)
+          .help("Color, opacity, width, dashes and fill; font, size and alignment for text")
           .popover(isPresented: $showsStyle) {
-            StyleControls(
-              pen: Binding(get: { activePen }, set: { pens[tool.styleTool] = $0 }), tool: tool)
+            if tool == .text {
+              TextStyleControls(style: $textStyle).id(styleVersion)
+            } else {
+              StyleControls(
+                pen: Binding(get: { activePen }, set: { pens[tool.styleTool] = $0 }), tool: tool)
+            }
           }
       }
       ToolbarItem {
@@ -230,6 +244,20 @@ struct DocumentView: View {
     .focusedSceneValue(\.selectionActions, selectionActions)
     .focusedSceneValue(\.textActions, textActions)
     .focusedSceneValue(\.exportActions, exportActions)
+    .focusedSceneValue(\.imageActions, imageActions)
+    .sheet(item: $formulaRequest) { request in
+      FormulaEditor(
+        request: request,
+        onDone: { edit in
+          commit(edit, for: request)
+          formulaRequest = nil
+        },
+        onDelete: {
+          if let formula = request.formula { request.page.removeFormula(formula.id) }
+          formulaRequest = nil
+        },
+        onCancel: { formulaRequest = nil })
+    }
     .onChange(of: tool) { textSelection = nil }
     .onAppear { document.undoManager = undoManager }
     .onChange(of: undoManager) { document.undoManager = undoManager }
@@ -249,8 +277,76 @@ struct DocumentView: View {
 
   /// Pastes the strokes on the system clipboard onto the page, a little off the original.
   private func paste(into page: Page) {
-    guard let clipboard = StrokePasteboard.read() else { return }
-    page.paste(clipboard, dx: Self.pasteOffset, dy: Self.pasteOffset)
+    if let clipboard = StrokePasteboard.read() {
+      page.paste(clipboard, dx: Self.pasteOffset, dy: Self.pasteOffset)
+    } else if let data = ImageSource.image(on: .general) {
+      place(data, on: page)
+    }
+  }
+
+  /// Puts a formula the sheet finished on its page, or updates the one it edited.
+  private func commit(_ edit: FormulaEdit, for request: FormulaRequest) {
+    if let formula = request.formula {
+      document.updateFormula(
+        formula.id, with: edit.rendering, source: edit.source, packages: edit.packages,
+        color: edit.color, fontSize: edit.fontSize, on: request.page)
+    } else {
+      document.insertFormula(
+        edit.rendering, source: edit.source, packages: edit.packages, color: edit.color,
+        fontSize: edit.fontSize, on: request.page, centeredAt: request.point)
+    }
+  }
+
+  /// Puts a picture on a page and selects it, so it can be resized right away.
+  ///
+  /// - Parameters:
+  ///   - data: The bytes of the picture.
+  ///   - page: The page to put it on.
+  ///   - center: Where its center goes, in page coordinates; the page's center by default.
+  private func place(_ data: Data, on page: Page, centeredAt center: CGPoint? = nil) {
+    guard let placed = document.insertImage(data: data, on: page, centeredAt: center) else {
+      NSSound.beep()
+      return
+    }
+    page.clearSelection()
+    selectedImage = (page, placed.id)
+  }
+
+  /// The File menu's image commands, acting on the current page.
+  private var imageActions: ImageActions {
+    ImageActions(
+      insert: {
+        guard let data = ImageSource.chooseFile() else { return }
+        place(data, on: document.pages[current])
+      },
+      screenshot: {
+        let page = document.pages[current]
+        ImageSource.captureArea { data in
+          if let data { place(data, on: page) }
+        }
+      },
+      editLink: selectedImage.map { selected in { editLink(of: selected.id, on: selected.page) } })
+  }
+
+  /// Asks for the address a picture opens; an empty answer removes the link.
+  private func editLink(of id: PageImage.ID, on page: Page) {
+    let alert = NSAlert()
+    alert.messageText = "Link"
+    alert.informativeText = "Opens when you ⌘-click the picture."
+    let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 300, height: 24))
+    field.placeholderString = "https://…"
+    field.stringValue = page.images.first { $0.id == id }?.link ?? ""
+    alert.accessoryView = field
+    alert.addButton(withTitle: "Set Link")
+    alert.addButton(withTitle: "Cancel")
+    alert.window.initialFirstResponder = field
+    guard alert.runModal() == .alertFirstButtonReturn else { return }
+    let text = field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+    if text.isEmpty {
+      page.setImageLink(nil, for: id)
+    } else if !page.setImageLink(text, for: id), ObjectLink.normalized(text) == nil {
+      NSSound.beep()
+    }
   }
 
   /// The Edit and Arrange menus' commands, acting on the current page's selection.
@@ -332,6 +428,28 @@ struct DocumentView: View {
       // commands act on the page last worked on.
       onPress: { if index != currentIndex { currentIndex = index } },
       highlights: page.highlights,
+      textBoxes: page.textBoxes, textStyle: textStyle,
+      onTextCommit: { page.commitText($0, replacing: $1) },
+      onTextPreview: { page.previewTextBox($0) },
+      onTextEditStart: { box in
+        textStyle = box
+        styleVersion += 1
+      },
+      images: page.images, imageSource: document.image(named:),
+      selectedImage: selectedImage?.page === page ? selectedImage?.id : nil,
+      onSelectImage: { id in selectedImage = id.map { (page, $0) } },
+      onChangeImage: { page.setImageRect($1, for: $0) },
+      onDeleteImage: {
+        page.removeImage($0)
+        selectedImage = nil
+      },
+      onDropImage: { place($0, on: page, centeredAt: $1) },
+      formulas: page.formulas, formulaSource: document.formulaPage(named:),
+      onFormulaTap: { id, point in
+        formulaRequest = FormulaRequest(
+          page: page, formula: page.formulas.first { $0.id == id }, point: point,
+          color: textStyle.color)
+      },
       textSelection: textSelection?.page === page ? textSelection?.selection.rects ?? [] : [],
       onSelectText: { drag in
         guard let drag else {
@@ -488,6 +606,37 @@ struct PageView: View {
   var onPress: () -> Void = {}
   /// The highlights over the page's text.
   var highlights: [Highlight] = []
+  /// The text boxes of the page.
+  var textBoxes: [TextBox] = []
+  /// The style of new text boxes.
+  var textStyle = TextBox(x: 0, y: 0)
+  /// Called with a text box once its editing ends.
+  var onTextCommit: (TextBox, TextBox?) -> Void = { _, _ in }
+  /// Called as the text is typed.
+  var onTextPreview: (TextBox) -> Void = { _ in }
+  /// Called with the box when an edit starts, so the style controls show its values.
+  var onTextEditStart: (TextBox) -> Void = { _ in }
+  /// The pictures on the page.
+  var images: [PageImage] = []
+  /// Finds the decoded picture of an attachment name.
+  var imageSource: (String) -> CGImage? = { _ in nil }
+  /// The selected picture.
+  var selectedImage: PageImage.ID?
+  /// Called with the picture a press selected, `nil` when it cleared the selection.
+  var onSelectImage: (PageImage.ID?) -> Void = { _ in }
+  /// Called with a picture and the rectangle a drag moved or resized it to.
+  var onChangeImage: (PageImage.ID, CGRect) -> Void = { _, _ in }
+  /// Called when the Delete key removes the selected picture.
+  var onDeleteImage: (PageImage.ID) -> Void = { _ in }
+  /// Called with the bytes of a picture dropped on the page and the drop position.
+  var onDropImage: (Data, CGPoint) -> Void = { _, _ in }
+  /// The LaTeX formulas on the page.
+  var formulas: [PageFormula] = []
+  /// Finds the cached PDF page of a formula's attachment name.
+  var formulaSource: (String) -> CGPDFPage? = { _ in nil }
+  /// Called with the formula a click with the LaTeX tool hit, `nil` for empty paper, and the
+  /// position of the click.
+  var onFormulaTap: (PageFormula.ID?, CGPoint) -> Void = { _, _ in }
   /// The areas of the selected text.
   var textSelection: [CGRect] = []
   /// Called as a text selection drag moves, `nil` when a click cleared the selection.
@@ -533,12 +682,17 @@ struct PageView: View {
           layers: layers, selection: selection,
           tool: tool, pen: pen, penToolStyle: penToolStyle, snapsToGrid: snapsToGrid,
           snapsAngles: snapsAngles,
-          onPress: onPress, highlights: highlights, textSelection: textSelection,
+          onPress: onPress, highlights: highlights, textBoxes: textBoxes, textStyle: textStyle,
+          onTextCommit: onTextCommit, onTextPreview: onTextPreview,
+          onTextEditStart: onTextEditStart, textSelection: textSelection,
           onSelectText: onSelectText, links: links, matches: matches,
           onLink: onLink, onSample: onSample, onStroke: onStroke, onErase: onErase,
           onEraseStart: onEraseStart, onEraseEnd: onEraseEnd, onSelect: onSelect,
           onInsertSpace: onInsertSpace, onTransform: onTransform, onCopy: onCopy,
-          onPaste: onPaste)
+          onPaste: onPaste, images: images, imageSource: imageSource,
+          selectedImage: selectedImage, onSelectImage: onSelectImage,
+          onChangeImage: onChangeImage, onDeleteImage: onDeleteImage, onDropImage: onDropImage,
+          formulas: formulas, formulaSource: formulaSource, onFormulaTap: onFormulaTap)
       }
       .accessibilityElement(children: .ignore)
       .accessibilityLabel("Page")

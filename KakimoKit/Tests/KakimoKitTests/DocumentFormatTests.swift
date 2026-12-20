@@ -202,7 +202,7 @@ struct DocumentFormatTests {
         "name":"Ink","strokes":[{"pen":{"color":[0,0,0,1],"dash":"solid","fill":0,"kind":"pen",\
         "minimumPressureWidth":0.25,"width":1.41},\
         "points":[10,20,0.5,-0.25,0.75,0,30.5,40,1,0,0,0.125],"polyline":false}],\
-        "visible":true}],"width":612}],"version":5}
+        "visible":true}],"width":612}],"version":6}
         """)
   }
 
@@ -380,8 +380,8 @@ struct DocumentFormatTests {
 
   @Test func refusesALaterVersion() {
     expectError(
-      .unsupportedVersion(6),
-      opening: package(json: #"{"format":"kakimo","version":6,"pages":"anything"}"#))
+      .unsupportedVersion(7),
+      opening: package(json: #"{"format":"kakimo","version":7,"pages":"anything"}"#))
   }
 
   @Test func refusesBrokenStrokeStyles() {
