@@ -41,7 +41,9 @@ What works now:
 - **Input settings**: in Settings > Input, give each stylus barrel button, the stylus eraser end and the mouse's right and middle buttons a tool (selected tool, pen, eraser, stroke eraser or nothing); the assignment applies whatever tool is selected. Palm rejection ignores the trackpad and mouse while a pen is near the tablet, so a resting palm does not draw, select or follow a link. Two-finger trackpad scrolling keeps scrolling the pages.
 - **Keyboard shortcuts**: in Settings > Shortcuts, click a menu command's shortcut and press new keys; it takes effect at once and is kept across launches. A combination already used by another command, or reserved by macOS or a standard menu, is refused with a message; Delete removes a shortcut and Reset restores the default.
 
-Planned, in order (see the [roadmap](docs/roadmap.md)): plugins and localization.
+- **Localization**: the app, its menus, dialogs, undo names and error messages are available in English and French, following the system language. The translations live in one String Catalog, `Kakimo/Localizable.xcstrings`; the packages look their sentences up in it at run time.
+
+Planned (see the [roadmap](docs/roadmap.md)): the remaining milestones.
 
 ## Install
 

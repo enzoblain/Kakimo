@@ -200,7 +200,7 @@ public final class Page: Identifiable {
       }
     }
     if !undoManager.isUndoing && !undoManager.isRedoing {
-      undoManager.setActionName(actionName)
+      undoManager.setActionName(localized(actionName))
     }
   }
 
@@ -293,7 +293,7 @@ public final class Page: Identifiable {
       }
     }
     if !undoManager.isUndoing && !undoManager.isRedoing {
-      undoManager.setActionName("Edit Text")
+      undoManager.setActionName(localized("Edit Text"))
     }
   }
 
@@ -588,7 +588,7 @@ public final class Page: Identifiable {
     }
     // During an undo the manager is filling its redo stack, and the name belongs to that step.
     if !undoManager.isUndoing && !undoManager.isRedoing {
-      undoManager.setActionName(actionName)
+      undoManager.setActionName(localized(actionName))
     }
   }
 }

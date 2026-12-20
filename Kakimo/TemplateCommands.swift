@@ -17,7 +17,7 @@ struct TemplateCommands: View {
         .disabled(actions == nil)
       if !pageTemplates.templates.isEmpty { Divider() }
       ForEach(pageTemplates.templates) { template in
-        Menu(template.name) {
+        Menu(template.id == PageTemplate.blank.id ? String(localized: "Blank") : template.name) {
           Button("Apply to Page") { actions?.applyTemplate(template) }
             .disabled(actions == nil)
           Button("New Document from Template") {
@@ -40,13 +40,14 @@ struct TemplateCommands: View {
   private func save() {
     guard let actions else { return }
     let alert = NSAlert()
-    alert.messageText = "Save Page Setup as Template"
-    alert.informativeText = "New pages and documents can start from this size and paper."
+    alert.messageText = String(localized: "Save Page Setup as Template")
+    alert.informativeText = String(
+      localized: "New pages and documents can start from this size and paper.")
     let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 240, height: 24))
-    field.stringValue = "Template \(pageTemplates.templates.count + 1)"
+    field.stringValue = String(localized: "Template \(pageTemplates.templates.count + 1)")
     alert.accessoryView = field
-    alert.addButton(withTitle: "Save Template")
-    alert.addButton(withTitle: "Cancel")
+    alert.addButton(withTitle: String(localized: "Save Template"))
+    alert.addButton(withTitle: String(localized: "Cancel"))
     guard alert.runModal() == .alertFirstButtonReturn else { return }
     let name = field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !name.isEmpty else { return }

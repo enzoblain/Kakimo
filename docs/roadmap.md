@@ -98,7 +98,7 @@ Feature branch: `feature/customization`.
 | 7.2 | Customizable toolbars and floating toolbox | 4.2, 4.3, 4.6 | `feat/customization-toolbars` | toolbar, toolbox | Toolbar customization sheet works; toolbox floats and remembers its place | ✅ |
 | 7.3 | Editable keyboard shortcuts | 4.2, 4.3, 4.6 | `feat/customization-shortcuts` | settings, menus | A changed shortcut works and persists; conflicts are reported | ✅ |
 | 7.4 | Plugins in JavaScriptCore: API, loading, sample plugin (hard) | 4.2, 4.3, 4.6 | `feat/customization-plugins` | `KakimoKit` plugins, `docs/plugins.md` | The sample plugin adds a menu command that edits the document; API documented | ⬜ |
-| 7.5 | Localization: English and French | 6.1, 6.2, 6.3, 6.4 | `feat/customization-localization` | String Catalog | Every string is localized; the app runs fully in French | 🔄 |
+| 7.5 | Localization: English and French | 6.1, 6.2, 6.3, 6.4 | `feat/customization-localization` | String Catalog | Every string is localized; the app runs fully in French | ✅ |
 
 ## M8 — Command line and distribution
 Feature branch: `feature/distribution`.

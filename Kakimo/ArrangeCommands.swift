@@ -47,7 +47,7 @@ struct ArrangeCommands: View {
       Divider()
       Menu("Color") {
         ForEach(ColorPalette.swatches, id: \.name) { swatch in
-          Button(swatch.name) { actions?.recolor(swatch.color) }
+          Button(LocalizedStringKey(swatch.name)) { actions?.recolor(swatch.color) }
         }
       }
       Menu("Stroke Width") {
