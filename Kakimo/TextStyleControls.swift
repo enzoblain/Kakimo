@@ -2,7 +2,7 @@ import AppKit
 import KakimoKit
 import SwiftUI
 
-/// The popover that styles text boxes: font, size, bold, alignment and color. It restyles the
+/// The popover that styles text boxes: font, size, bold, italic, alignment and color. It restyles the
 /// box being edited and sets the style of the next ones.
 struct TextStyleControls: View {
   @Binding var style: TextBox
@@ -20,7 +20,10 @@ struct TextStyleControls: View {
           Text("\(Int(style.size)) pt").monospacedDigit()
         }
       }
-      Toggle("Bold", isOn: $style.isBold)
+      HStack {
+        Toggle("Bold", isOn: $style.isBold)
+        Toggle("Italic", isOn: $style.isItalic)
+      }
       Picker("Alignment", selection: $style.alignment) {
         Image(systemName: "text.alignleft").tag(TextBox.Alignment.left)
           .accessibilityLabel("Left")
@@ -28,6 +31,8 @@ struct TextStyleControls: View {
           .accessibilityLabel("Center")
         Image(systemName: "text.alignright").tag(TextBox.Alignment.right)
           .accessibilityLabel("Right")
+        Image(systemName: "text.justify").tag(TextBox.Alignment.justified)
+          .accessibilityLabel("Justified")
       }
       .pickerStyle(.segmented)
       ColorPicker("Color", selection: color, supportsOpacity: false)

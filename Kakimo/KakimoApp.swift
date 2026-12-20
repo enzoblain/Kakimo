@@ -64,7 +64,6 @@ struct KakimoApp: App {
       CommandGroup(after: .pasteboard) {
         Button("Link…") { imageActions?.editLink?() }
           .shortcut(.editLink)
-          .disabled(imageActions?.editLink == nil)
       }
       CommandGroup(after: .importExport) {
         Button("Export as PDF…") { exportActions?.exportPDF() }

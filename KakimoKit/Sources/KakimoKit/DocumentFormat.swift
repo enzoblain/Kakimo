@@ -8,7 +8,7 @@ public enum DocumentFormat {
 
   /// The format version this build writes. It reads every version up to this one and refuses
   /// later ones, which may hold elements it would silently drop on the next save.
-  public static let currentVersion = 6
+  public static let currentVersion = 7
 
   /// The name of the JSON file inside the package.
   static let contentsName = "document.json"
@@ -135,7 +135,7 @@ extension DocumentContents {
   }
 }
 
-/// The JSON representation of a document, version 6.
+/// The JSON representation of a document, version 7.
 struct DocumentFile: Codable {
   /// The keys every version keeps, read before the rest of the file.
   struct Header: Decodable {
@@ -172,6 +172,8 @@ struct DocumentFile: Codable {
     var fontSize: Double
     /// The cached PDF.
     var attachment: String
+    /// Version 7 and later; absent when upright.
+    var angle: Double?
   }
 
   struct TextFile: Codable {
@@ -187,6 +189,10 @@ struct DocumentFile: Codable {
     var color: [Double]
     /// Absent on a box without a link.
     var link: String?
+    /// Version 7 and later; absent when not italic.
+    var italic: Bool?
+    /// Version 7 and later; absent when upright.
+    var angle: Double?
   }
 
   struct ImageFile: Codable {
@@ -196,6 +202,8 @@ struct DocumentFile: Codable {
     var rect: [Double]
     /// Absent on a picture without a link.
     var link: String?
+    /// Version 7 and later; absent when upright.
+    var angle: Double?
   }
 
   struct HighlightFile: Codable {
@@ -293,7 +301,8 @@ struct DocumentFile: Codable {
             TextFile(
               id: box.id, text: box.text, x: box.x, y: box.y, width: box.width,
               font: box.fontName, size: box.size, bold: box.isBold, alignment: box.alignment,
-              color: box.color, link: box.link)
+              color: box.color, link: box.link, italic: box.isItalic ? true : nil,
+              angle: box.angle == 0 ? nil : box.angle)
           },
         images: page.images.isEmpty
           ? nil
@@ -301,7 +310,7 @@ struct DocumentFile: Codable {
             ImageFile(
               id: $0.id, attachment: $0.attachment,
               rect: [$0.rect.origin.x, $0.rect.origin.y, $0.rect.width, $0.rect.height],
-              link: $0.link)
+              link: $0.link, angle: $0.angle == 0 ? nil : $0.angle)
           },
         latex: page.formulas.isEmpty
           ? nil
@@ -309,7 +318,8 @@ struct DocumentFile: Codable {
             LatexFile(
               id: $0.id, source: $0.source, packages: $0.packages,
               rect: [$0.rect.origin.x, $0.rect.origin.y, $0.rect.width, $0.rect.height],
-              color: $0.color, fontSize: $0.fontSize, attachment: $0.attachment)
+              color: $0.color, fontSize: $0.fontSize, attachment: $0.attachment,
+              angle: $0.angle == 0 ? nil : $0.angle)
           })
     }
   }
@@ -381,7 +391,7 @@ extension DocumentFile.LatexFile {
     return PageFormula(
       id: id, source: source, packages: packages,
       rect: CGRect(x: rect[0], y: rect[1], width: rect[2], height: rect[3]), color: color,
-      fontSize: fontSize, attachment: attachment)
+      fontSize: fontSize, attachment: attachment, angle: try DocumentFile.validated(angle))
   }
 }
 
@@ -400,7 +410,7 @@ extension DocumentFile.ImageFile {
     return PageImage(
       id: id, attachment: attachment,
       rect: CGRect(x: rect[0], y: rect[1], width: rect[2], height: rect[3]),
-      link: try ObjectLink.validated(link))
+      link: try ObjectLink.validated(link), angle: try DocumentFile.validated(angle))
   }
 }
 
@@ -431,12 +441,13 @@ extension DocumentFile.TextFile {
     guard color.count == 4 else {
       throw DocumentFormatError.corrupted("text box color without four components")
     }
-    guard (color + [x, y, width, size]).allSatisfy(\.isFinite) else {
+    guard (color + [x, y, width, size, angle ?? 0]).allSatisfy(\.isFinite) else {
       throw DocumentFormatError.corrupted("text box with a value that is not a finite number")
     }
     return TextBox(
       id: id, text: text, x: x, y: y, width: width, fontName: font, size: size, isBold: bold,
-      alignment: alignment, color: color, link: try ObjectLink.validated(link))
+      alignment: alignment, color: color, link: try ObjectLink.validated(link),
+      isItalic: italic ?? false, angle: angle ?? 0)
   }
 }
 
@@ -505,5 +516,19 @@ extension DocumentFile.StrokeFile {
           tiltX: points[index + 3], tiltY: points[index + 4], time: points[index + 5])
       },
       pen: try pen?.pen() ?? .standard, isPolyline: polyline ?? false)
+  }
+}
+
+extension DocumentFile {
+  /// Checks a rotation read from a file.
+  ///
+  /// - Throws: ``DocumentFormatError/corrupted(_:)`` if it is not a finite number.
+  /// - Returns: The angle in radians, 0 when absent.
+  static func validated(_ angle: Double?) throws -> Double {
+    guard let angle else { return 0 }
+    guard angle.isFinite else {
+      throw DocumentFormatError.corrupted("object with a rotation that is not a finite number")
+    }
+    return angle
   }
 }

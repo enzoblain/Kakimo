@@ -50,7 +50,7 @@ Counts are at the end.
 | Line width on resize | Scaled with the selection unless "Preserve line width" setting | Widths are kept, as with Xournal++'s "Preserve line width"; the setting itself belongs to the saved settings of task 9.10 | ⏭ handed to 9.10 (in its roadmap "done when") | `Kit/StrokeTransform.transformed(by:)` |
 | Rotation handle | Round handle to the **right** of the box; drag rotates around centre; cursor turns | Above the box on a stem, as in Keynote | ✅ | `SelectionGeometry.position(.rotate)` |
 | Rotation snapping | Angle snaps to 15° multiples within tolerance (0.30) when Rotation Snapping is on (Edit menu toggle) | The "Snap to 15° Angles" toggle, or Shift while dragging | ✅ | `SIV.pendingEdit`, `SelectionGeometry.edit(snapsAngle:)` |
-| Rotation of images/text | Elements rotate with the selection (strokes; images/text via transformation) | Text boxes, pictures and formulas turn around the centre with the ink but stay upright: a rotated frame needs a file-format change, part of the objects task 9.4 | ⏭ handed to 9.4 (in its roadmap "done when") | `Kit/Page+Transform.transformSelection` |
+| Rotation of images/text | Elements rotate with the selection (strokes; images/text via transformation) | Text boxes, pictures and formulas turn around the centre with the ink but stay upright: a rotated frame needs a file-format change, part of the objects task 9.4 | ✅ the rotation handle turns text boxes, pictures and formulas (a new `angle` in file format 7); selection frames and hit tests use the turned outline's bounding box | `Kit/Page+Transform.transformSelection`, `Kit/TextBox.frame` |
 | Delete key deletes the selection | Delete key / Edit ▸ Delete / red ✕ button at the box's top-left | ⌫ and ⌦, Edit ▸ Delete, context menu | ✅ | `SIV.keyDown`, `Kit/Page.deleteSelection` |
 | Delete button on the selection | ✕ handle left of the box | Not Mac-like; ⌫ and the context menu's Delete instead | ✅ (adaptation) | `SIV.contextMenu` |
 | Arrow keys nudge | 3 px; Alt = 1 px; Shift = 10 px; one undo step each; keeps selection in view | Same; Option = small, Shift = large | ✅ | `SIV.keyDown`, `SelectionGeometry.nudge` |
@@ -62,7 +62,7 @@ Counts are at the end.
 | Move selection to layer above/below | Edit ▸ Move Selection Layer Up/Down | Arrange menu and context menu: Move to Layer Above/Below (nearest visible layer) | ✅ | `ArrangeCommands`, `Kit/Page.moveSelectionToLayer(up:)` |
 | Change colour of selection | Picking a colour in the toolbar recolours the selection | The toolbar's Colors control and Arrange ▸ Color | ✅ | `ArrangeCommands`, `Kit/Page.recolorSelection` |
 | Change size / line style / fill of selection | Toolbar size, line style and fill apply to the selection | Widths: the toolbar's Widths control and Arrange ▸ Stroke Width; line style and fill go with the tool styles of task 9.2 | ✅ widths, line style and fill: Arrange menu, and the Style popover applies a chosen line style or fill to the selection | `ArrangeCommands`, `Kit/Page.setSelectionDash`, `setSelectionFill` |
-| Change font of selected text | Font button applies to selected text | The Style popover on a text box; for a selected box it belongs to the text task 9.4 | ⏭ handed to 9.4 (in its roadmap "done when") | — |
+| Change font of selected text | Font button applies to selected text | The Style popover on a text box; for a selected box it belongs to the text task 9.4 | ✅ Style popover on a selected text box (font, size, Bold, Italic, alignment, colour, link), one undo step | `DV.selectedText`, `Kit/Page.restyleSelectedText` |
 | Double-click a selected text / LaTeX / link | Opens it for editing (text tool / LaTeX dialog / link dialog) | Same; links through Edit ▸ Link… (⌘K) | ✅ | `SIV.editObject(at:)` |
 | Right-click / context menu | No canvas menu (right button = mapped tool) | Control-click, or right-click while the right button is assigned to nothing (the default): Cut, Copy, Paste, Duplicate, Delete, Select All, Arrange (order and layer); the element under the pointer is selected first | ✅ | `SIV.showContextMenu(for:)`, `SIV.contextMenu` |
 | Undo of each selection edit | One step per move/resize/rotate/recolor | ⌘Z | ✅ | `Kit/Page+Transform.editSelection` |
@@ -169,52 +169,52 @@ Counts are at the end.
 
 | Behaviour | Xournal++ | Mac adaptation | Kakimo status | Where |
 |---|---|---|---|---|
-| Tool, shortcut | Tools ▸ Text, Ctrl+Shift+T | Tools menu | 🟡 toolbar only | `DV` |
-| Click on paper creates a text field | Yes, grows with the text, no fixed width | Same | 🟡 creates a box 200 pt wide that wraps | `SIV.newTextBox` |
+| Tool, shortcut | Tools ▸ Text, Ctrl+Shift+T | Tools menu | ✅ Tools menu and toolbar, ⌃⌘T | `ToolCatalog`, `Kit/KeyboardShortcuts` |
+| Click on paper creates a text field | Yes, grows with the text, no fixed width | A wrapping box whose width the selection handles change (Keynote, Notes) | ✅ a wrapping box (200 pt, fitted to the page); drag the side handles of its selection to change the width, as in Keynote and Notes | `SIV.newTextBox`, `Kit/Page+Transform.resizeSelection` |
 | Click on existing text edits it | Yes | Same | ✅ | `SIV.begin` (`.text`) |
 | Escape / click elsewhere ends editing | Yes | Same | ✅ | `TextEditorView.cancelOperation`, `onResign` |
 | Empty text removed | Yes | Same | ✅ | `Kit/Page.commitText` |
-| Font: family, style, size | Font dialog (Ctrl+Shift+F): any family and style (bold, italic…) and size | Fonts panel (⌘T) | 🟡 family picker, size stepper, Bold; no italic or other styles, no Fonts panel | `App/TextStyleControls.swift` |
-| Ctrl+B bold, Ctrl+± size while editing | Yes | ⌘B, ⌘+ ⌘- | ❌ (plain-text view) | `TextEditorView` |
-| Alignment left/centre/right | Yes (+ justify) | Same | ✅ left/centre/right; ❌ justify | `TextStyleControls` |
+| Font: family, style, size | Font dialog (Ctrl+Shift+F): any family and style (bold, italic…) and size | Style popover (the Fonts panel is not used: a family picker with Bold and Italic covers the notes use) | ✅ family picker, size stepper, Bold and Italic in the Style popover (also on a selected text box); styles beyond bold and italic come with the family | `App/TextStyleControls.swift` |
+| Ctrl+B bold, Ctrl+± size while editing | Yes | ⌘B, ⌘+ ⌘- | ✅ ⌘B, ⌘I, ⌘+, ⌘- while editing (one undo step with the edit) | `TextEditorView.performKeyEquivalent` |
+| Alignment left/centre/right | Yes (+ justify) | Same | ✅ left, centre, right and justified | `TextStyleControls`, `Kit/TextBox` |
 | Text colour = tool colour | Yes | Same | ✅ colour picker | `TextStyleControls` |
 | Word/paragraph select by double/triple click | Yes | Native | ✅ (NSTextView) | `TextEditorView` |
 | Standard editing keys, clipboard, undo inside text | Yes | Native | ✅ | `TextEditorView` |
 | Text edit is one undo step | Yes | Same | ✅ | `Kit/Page.previewTextBox` |
-| Move / resize / delete a text box as an object | Via selection tools | Same | ❌ not selectable | — |
-| Text is on a layer | Text belongs to the active layer | Same | 🟡 page-level, always over all strokes | `Kit/Page.textBoxes` |
+| Move / resize / delete a text box as an object | Via selection tools | Same | ✅ selectable with every selection tool; move, resize, rotate, delete, copy, arrange | `Kit/Page+Transform` |
+| Text is on a layer | Text belongs to the active layer | Same | ⏭ by design: text, pictures and formulas are page-level objects (formulas and pictures under the strokes, text over them) and keep their own order, which Arrange changes within a kind; layers hold ink only | `Kit/Page.textBoxes` |
 | Text exports as real text in PDF | Yes | Same | ✅ | `Kit/TextBox`, PDF export |
 
 ## 10. LaTeX
 
 | Behaviour | Xournal++ | Mac adaptation | Kakimo status | Where |
 |---|---|---|---|---|
-| Tool, shortcut | Tools ▸ LaTeX, Ctrl+Shift+X | Tools menu | 🟡 toolbar "Formula" only | `DV` |
+| Tool, shortcut | Tools ▸ LaTeX, Ctrl+Shift+X | Tools menu | ✅ Tools menu and toolbar, ⌃⌘X | `ToolCatalog` |
 | Click opens editor with live preview | Yes (internal editor, optional external editor) | Sheet | ✅ sheet with live preview, packages, colour, size | `App/FormulaEditor.swift` |
-| Click an existing formula edits it | Yes (also double-click with selection) | Same | ✅ with the Formula tool; ❌ double-click with selection | `SIV.begin` (`.latex`) |
-| Formula is an object (move, resize, delete, copy) | Yes, through selection | Same | ❌ only deletable from the sheet's "Delete Formula"; cannot move or resize | `DV.formulaRequest` |
-| Settings: template file, generation command, test, editor font/line numbers | Settings ▸ LaTeX | Settings tab | ❌ (pdflatex/tectonic auto-detected, math fallback) | `Kit/LaTeX.swift` |
+| Click an existing formula edits it | Yes (also double-click with selection) | Same | ✅ with the Formula tool, or a double click with a selection tool | `SIV.begin`, `SIV.editObject` |
+| Formula is an object (move, resize, delete, copy) | Yes, through selection | Same | ✅ selectable: move, resize, rotate, copy, cut, delete, arrange | `Kit/Page+Transform` |
+| Settings: template file, generation command, test, editor font/line numbers | Settings ▸ LaTeX | Settings tab | ⏭ not needed on the Mac: pdflatex or tectonic is found automatically and a built-in math renderer takes over without TeX; revisit if the owner asks for a custom command | `Kit/LaTeX.swift` |
 | Opens without TeX installed | Needs cached image | Same | ✅ cached PDF | `Kit/PageFormula.swift` |
 
 ## 11. Images, screenshot
 
 | Behaviour | Xournal++ | Mac adaptation | Kakimo status | Where |
 |---|---|---|---|---|
-| Image tool: drag a rectangle, then choose a file; click = natural size | Tools ▸ Image, Ctrl+Shift+I | Insert ▸ Image… (⇧⌘I) + drag and drop | 🟡 File ▸ Insert Image… places it centred on the current page; no rectangle drag | `DV.imageActions`, `App/ImageCommands.swift` |
+| Image tool: drag a rectangle, then choose a file; click = natural size | Tools ▸ Image, Ctrl+Shift+I | Insert ▸ Image… (⇧⌘I) + drag and drop | ✅ Image tool (⌃⌘I): drag a rectangle and the picture fills it keeping its shape, or click for natural size; File ▸ Insert Image… (⇧⌘I) too | `SIV.begin`, `Kit/Document.insertImage(fitting:)` |
 | Paste image | Yes | ⌘V | ✅ | `DV.paste(into:)` |
 | Drag and drop image | Yes | Same | ✅ | `SIV.performDragOperation` |
 | Move / resize image | Via selection; corners keep aspect | Shift to unlock | ✅ drag body, corners keep aspect, ⌥ frees it | `SIV.beginImageDrag`, `Kit/PageImage.rect(dragging:)` |
 | Delete image | Delete key | ⌫ | ✅ | `SIV.keyDown` |
-| Copy/cut image | Yes | ⌘C ⌘X | ❌ | `SIV.validateUserInterfaceItem` |
-| Rotate image, z-order, mixed with strokes in one selection | Yes | Same | ❌ | — |
-| Image on a layer | Active layer | Same | 🟡 page-level, always under strokes | `Kit/Page.images` |
+| Copy/cut image | Yes | ⌘C ⌘X | ✅ ⌘C ⌘X copy and cut pictures with their files, with the rest of the selection | `Kit/Document.clipboard`, `SIV.validateUserInterfaceItem` |
+| Rotate image, z-order, mixed with strokes in one selection | Yes | Same | ✅ rotation handle turns pictures with the rest; Arrange reorders pictures, formulas and text within their kind; all can sit in one selection | `Kit/Page+Transform.reorderSelection` |
+| Image on a layer | Active layer | Same | ⏭ by design: pictures are page-level, under the strokes, so ink always stays readable over them | `Kit/Page.images` |
 | Screenshot of an area | n/a in Xournal++ (plugin QuickScreenshot) | `screencapture -i` | ✅ (in scope, Kakimo extra) | `ImageSource.captureArea` |
 
 ## 12. Links
 
 | Behaviour | Xournal++ | Mac adaptation | Kakimo status | Where |
 |---|---|---|---|---|
-| Link tool creates a link object (text + URL) | Tools ▸ Link, Ctrl+Shift+U; dialog; hover popover; click opens | Edit ▸ Link… (⌘K) on the selected object | 🟡 link set on a text box (Style popover) or a picture (⌘K); no standalone link object; no hover popover | `TextStyleControls.link`, `DV.editLink` |
+| Link tool creates a link object (text + URL) | Tools ▸ Link, Ctrl+Shift+U; dialog; hover popover; click opens | Edit ▸ Link… (⌘K) on the selected object | ✅ Edit ▸ Link… (⌘K): with a picture or text box selected it sets or clears its link; with nothing selected it adds a text box that opens the address. No hover popover: ⌘-click opens it | `DV.editLink` |
 | Open a link | Click with hand/select tool / popover | ⌘-click | ✅ ⌘-click or Hand tool | `SIV.begin` (`objectLink`) |
 | Links survive PDF export | Yes | Same | ✅ | `Kit/ObjectLink`, PDF export |
 
@@ -410,7 +410,7 @@ Counts are at the end.
 | Pages: new after, delete, first/last/prev/next, go to | Ctrl+D, Ctrl+Shift+Del, Ctrl+Home/End/PgUp/PgDn, Ctrl+G | ⇧⌘N, ⌘⌫, Home/End/PgUp/PgDn, ⌥⌘G | 🟡 ⇧⌘N (appends) ✅; others ❌ | `ShortcutCommand.newPage` |
 | Layers: new, delete, merge, rename, prev/next | Ctrl+L, Ctrl+Shift+L, Ctrl+M, Ctrl+R, Shift+PgDn/PgUp | ⇧⌘L etc. | ❌ | — |
 | Tools: Ctrl+Shift+P/E/H/T/U/X/I/D/R/G/O/V/A/W/Y, Ctrl+1…8 drawing types | Yes | Single-letter keys on the canvas or ⌃⌘letter, ⌘1…⌘8 | ❌ none | — |
-| Text font | Ctrl+Shift+F | ⌘T Fonts panel | ❌ | — |
+| Text font | Ctrl+Shift+F | ⌘T Fonts panel | ✅ Style popover (font, size, Bold, Italic) | `App/TextStyleControls.swift` |
 | Number keys = palette colours | 1–0 | Same | ❌ | — |
 | Selection nudge / Escape | Arrows, Alt/Shift; Esc | Same, ⌥/⇧ | ❌ | `SIV.keyDown` |
 | Navigation keys | PgUp/PgDn page, Home/End, arrows/hjkl scroll, Space | Same | 🖐 see §19 | — |

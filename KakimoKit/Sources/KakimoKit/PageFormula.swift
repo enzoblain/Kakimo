@@ -19,6 +19,11 @@ public struct PageFormula: Identifiable, Hashable, Sendable, Codable {
   public var fontSize: Double
   /// The file name of the cached PDF in the document's attachments.
   public var attachment: String
+  /// The rotation around the center of ``rect``, in radians, clockwise on screen.
+  public var angle: Double
+
+  /// The smallest upright rectangle holding the formula once rotated.
+  public var frame: CGRect { rect.rotatedBounds(by: angle) }
 
   /// The font size new formulas get, in points.
   public static let defaultFontSize = 18.0
@@ -33,10 +38,11 @@ public struct PageFormula: Identifiable, Hashable, Sendable, Codable {
   ///   - color: Red, green, blue and alpha in 0...1.
   ///   - fontSize: The size of its text, in points; at least 1.
   ///   - attachment: The file name of the cached PDF in the attachments.
+  ///   - angle: The rotation around its center, in radians.
   public init(
     id: UUID = UUID(), source: String, packages: [String] = [], rect: CGRect,
     color: [Double] = [0, 0, 0, 1], fontSize: Double = PageFormula.defaultFontSize,
-    attachment: String
+    attachment: String, angle: Double = 0
   ) {
     self.id = id
     self.source = source
@@ -45,6 +51,7 @@ public struct PageFormula: Identifiable, Hashable, Sendable, Codable {
     self.color = color
     self.fontSize = max(fontSize, 1)
     self.attachment = attachment
+    self.angle = angle
   }
 }
 
@@ -74,6 +81,7 @@ public enum FormulaRenderer {
       let box = page.getBoxRect(.mediaBox)
       guard box.width > 0, box.height > 0 else { continue }
       context.saveGState()
+      context.rotate(around: CGPoint(x: formula.rect.midX, y: formula.rect.midY), by: formula.angle)
       // The PDF page is y-up; flip around the rectangle to keep the formula upright.
       context.translateBy(x: formula.rect.minX, y: formula.rect.maxY)
       context.scaleBy(x: formula.rect.width / box.width, y: -formula.rect.height / box.height)

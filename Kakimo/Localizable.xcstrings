@@ -1,6 +1,76 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "Italic": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Italique"
+          }
+        }
+      }
+    },
+    "Justified": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Justifié"
+          }
+        }
+      }
+    },
+    "Change Font": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Changer la police"
+          }
+        }
+      }
+    },
+    "Change Link": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Changer le lien"
+          }
+        }
+      }
+    },
+    "Add Link": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajouter le lien"
+          }
+        }
+      }
+    },
+    "Opens when you ⌘-click the object.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "S’ouvre par un clic avec ⌘ sur l’objet."
+          }
+        }
+      }
+    },
+    "Adds text that opens the address when you ⌘-click it.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajoute un texte qui ouvre l’adresse par un clic avec ⌘."
+          }
+        }
+      }
+    },
     "%@ (%@)": {
       "localizations": {
         "fr": {
