@@ -101,8 +101,12 @@ struct DocumentView: View {
         minWidth: viewport.size.width, minHeight: viewport.size.height)
     }
     .toolbar {
-      ForEach(toolbarLayout.layout.controls, id: \.self) { control in
-        ToolbarItem { toolbarControl(control) }
+      // A group of views rather than a ForEach of items: the latter does not compile on every
+      // Xcode the project builds with.
+      ToolbarItemGroup {
+        ForEach(toolbarLayout.layout.controls, id: \.self) { control in
+          toolbarControl(control)
+        }
       }
     }
     .overlay { toolboxOverlay }
