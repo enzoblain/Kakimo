@@ -10,8 +10,19 @@
 		4B1A00000000000000000010 /* KakimoKit in Frameworks */ = {isa = PBXBuildFile; productRef = 4B1A00000000000000000011 /* KakimoKit */; };
 /* End PBXBuildFile section */
 
+/* Begin PBXContainerItemProxy section */
+		4B1A00000000000000000088 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 4B1A00000000000000000050 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 4B1A00000000000000000040;
+			remoteInfo = Kakimo;
+		};
+/* End PBXContainerItemProxy section */
+
 /* Begin PBXFileReference section */
 		4B1A00000000000000000001 /* Kakimo.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Kakimo.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		4B1A00000000000000000081 /* KakimoTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = KakimoTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		4B1A00000000000000000002 /* KakimoKit */ = {isa = PBXFileReference; lastKnownFileType = wrapper; path = KakimoKit; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -19,6 +30,11 @@
 		4B1A00000000000000000003 /* Kakimo */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			path = Kakimo;
+			sourceTree = "<group>";
+		};
+		4B1A00000000000000000082 /* KakimoTests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = KakimoTests;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -32,6 +48,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		4B1A00000000000000000083 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -39,6 +62,7 @@
 			isa = PBXGroup;
 			children = (
 				4B1A00000000000000000003 /* Kakimo */,
+				4B1A00000000000000000082 /* KakimoTests */,
 				4B1A00000000000000000002 /* KakimoKit */,
 				4B1A00000000000000000031 /* Products */,
 			);
@@ -48,6 +72,7 @@
 			isa = PBXGroup;
 			children = (
 				4B1A00000000000000000001 /* Kakimo.app */,
+				4B1A00000000000000000081 /* KakimoTests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -78,6 +103,27 @@
 			productReference = 4B1A00000000000000000001 /* Kakimo.app */;
 			productType = "com.apple.product-type.application";
 		};
+		4B1A00000000000000000080 /* KakimoTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 4B1A00000000000000000090 /* Build configuration list for PBXNativeTarget "KakimoTests" */;
+			buildPhases = (
+				4B1A00000000000000000084 /* Sources */,
+				4B1A00000000000000000083 /* Frameworks */,
+				4B1A00000000000000000085 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				4B1A00000000000000000089 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				4B1A00000000000000000082 /* KakimoTests */,
+			);
+			name = KakimoTests;
+			productName = KakimoTests;
+			productReference = 4B1A00000000000000000081 /* KakimoTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -90,6 +136,10 @@
 				TargetAttributes = {
 					4B1A00000000000000000040 = {
 						CreatedOnToolsVersion = 26.0;
+					};
+					4B1A00000000000000000080 = {
+						CreatedOnToolsVersion = 26.0;
+						TestTargetID = 4B1A00000000000000000040;
 					};
 				};
 			};
@@ -111,12 +161,20 @@
 			projectRoot = "";
 			targets = (
 				4B1A00000000000000000040 /* Kakimo */,
+				4B1A00000000000000000080 /* KakimoTests */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
 		4B1A00000000000000000022 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		4B1A00000000000000000085 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -133,7 +191,22 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		4B1A00000000000000000084 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		4B1A00000000000000000089 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 4B1A00000000000000000040 /* Kakimo */;
+			targetProxy = 4B1A00000000000000000088 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
 		4B1A00000000000000000071 /* Debug */ = {
@@ -243,6 +316,36 @@
 			};
 			name = Release;
 		};
+		4B1A00000000000000000091 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.enzoblain.KakimoTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Kakimo.app/Contents/MacOS/Kakimo";
+			};
+			name = Debug;
+		};
+		4B1A00000000000000000092 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.enzoblain.KakimoTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Kakimo.app/Contents/MacOS/Kakimo";
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -260,6 +363,15 @@
 			buildConfigurations = (
 				4B1A00000000000000000071 /* Debug */,
 				4B1A00000000000000000072 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		4B1A00000000000000000090 /* Build configuration list for PBXNativeTarget "KakimoTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				4B1A00000000000000000091 /* Debug */,
+				4B1A00000000000000000092 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

@@ -1,5 +1,7 @@
 import KakimoKit
+import Observation
 import SwiftUI
+import Synchronization
 import UniformTypeIdentifiers
 
 extension UTType {
@@ -13,59 +15,120 @@ extension UTType {
 /// no value to copy on each change. SwiftUI marks the document edited when an undoable edit
 /// reaches the window's undo manager, then saves it in place on its own schedule; that is
 /// what gives autosave, versions and the recovery of unsaved work after a crash.
-final class KakimoDocument: ReferenceFileDocument, @unchecked Sendable {
+///
+/// AppKit reads documents on its own queues, sometimes several at once (opening files,
+/// Browse All Versions), and SwiftUI asks for the contents to save on a background queue too.
+/// The model belongs to the main actor, so neither path touches it: a read decodes the
+/// package into ``DocumentContents`` on the calling thread, and the model is built from them
+/// on the main actor the first time the window asks for it; after that, the main actor keeps
+/// a copy of the model's contents up to date after each edit, and a save writes that copy.
+/// Nothing ever waits for the main thread, which may itself be waiting for the file access a
+/// read or write holds.
+final class KakimoDocument: ReferenceFileDocument {
   static let readableContentTypes: [UTType] = [.kakimo]
 
-  /// The document model the window edits.
-  let model: KakimoKit.Document
-
-  /// The template the next new document follows, set by the "New Document from Template"
-  /// command and consumed by the next ``init()``; `nil` means the default setup.
-  @MainActor static var nextTemplateID: PageTemplate.ID?
-
-  /// Creates an empty document with one page that follows the requested or default template.
-  init() {
-    model = onMainActor {
-      let id = Self.nextTemplateID
-      Self.nextTemplateID = nil
-      let template = pageTemplates.templates.first { $0.id == id } ?? pageTemplates.defaultTemplate
-      return KakimoKit.Document(template: template)
-    }
+  /// What the document holds, as seen from any thread.
+  private enum State: Sendable {
+    /// A new document, set up from a template when its model is built.
+    case new
+    /// A document read from a package, whose model is not built yet.
+    case read(DocumentContents)
+    /// The model exists. `contents` is its copy as of the last refresh on the main actor;
+    /// `isCurrent` is false from an edit until the refresh that follows it.
+    case built(contents: DocumentContents, isCurrent: Bool)
   }
 
-  /// Opens a document package.
+  private let state: Mutex<State>
+
+  /// The model, once built. Only the main actor touches it.
+  @MainActor private var builtModel: KakimoKit.Document?
+
+  /// The template the next new document follows, set by the "New Document from Template"
+  /// command and consumed when that document's window first shows it; `nil` means the
+  /// default setup.
+  @MainActor static var nextTemplateID: PageTemplate.ID?
+
+  /// Creates an empty document. Its page follows the requested or default template, chosen
+  /// when the model is built on the main actor.
+  init() {
+    state = Mutex(.new)
+  }
+
+  /// Opens a document package on whatever thread AppKit reads it, without touching the main
+  /// actor.
   ///
   /// - Throws: ``DocumentFormatError`` if the package is not a readable Kakimo document.
   required init(configuration: ReadConfiguration) throws {
-    nonisolated(unsafe) let file = configuration.file
-    model = try onMainActor { try KakimoKit.Document(fileWrapper: file) }
+    state = Mutex(.read(try DocumentContents(fileWrapper: configuration.file)))
   }
 
-  /// The serialized package. `FileWrapper` is not `Sendable`, but this one is built fresh
-  /// for each save and never touched again outside the write, so passing it on is safe.
-  struct Snapshot: @unchecked Sendable {
-    let package: FileWrapper
+  /// The document model the window edits, built on first use.
+  @MainActor var model: KakimoKit.Document {
+    if let builtModel { return builtModel }
+    let model: KakimoKit.Document
+    if case .read(let contents) = state.withLock({ $0 }) {
+      model = KakimoKit.Document(contents: contents)
+    } else {
+      let id = Self.nextTemplateID
+      Self.nextTemplateID = nil
+      let template = pageTemplates.templates.first { $0.id == id } ?? pageTemplates.defaultTemplate
+      model = KakimoKit.Document(template: template)
+    }
+    builtModel = model
+    refreshContents()
+    return model
   }
 
-  /// Serializes the model on the main actor, so the write itself can run off it.
-  func snapshot(contentType: UTType) throws -> Snapshot {
-    try onMainActor { Snapshot(package: try model.fileWrapper()) }
+  /// Copies the model's contents for the next save, and asks to be told of the next edit.
+  ///
+  /// Copying is cheap: pages, layers and strokes are values that share their storage until
+  /// they change, so this copies a few references per page, not the ink.
+  @MainActor private func refreshContents() {
+    guard let builtModel else { return }
+    let contents = withObservationTracking {
+      DocumentContents(builtModel)
+    } onChange: { [weak self] in
+      self?.contentsWillChange()
+    }
+    state.withLock { $0 = .built(contents: contents, isCurrent: true) }
   }
 
-  func fileWrapper(snapshot: Snapshot, configuration: WriteConfiguration) throws -> FileWrapper {
-    snapshot.package
+  /// Called as an edit starts, on the main thread: the copy is stale until the edit is done,
+  /// so it is refreshed on the main queue right after.
+  private func contentsWillChange() {
+    state.withLock {
+      if case .built(let contents, _) = $0 { $0 = .built(contents: contents, isCurrent: false) }
+    }
+    DispatchQueue.main.async { [weak self] in
+      MainActor.assumeIsolated { self?.refreshContents() }
+    }
   }
-}
 
-/// Runs `body` on the main actor and returns its result.
-///
-/// AppKit builds documents on its own opening queue, where `MainActor.assumeIsolated` would
-/// trap, so off the main thread this waits for the main one. That cannot deadlock: AppKit's
-/// opening queue never holds the main thread.
-private func onMainActor<T: Sendable>(_ body: @MainActor () throws -> T) rethrows -> T {
-  if Thread.isMainThread {
-    return try MainActor.assumeIsolated(body)
+  /// Takes the contents to save, on whatever thread SwiftUI asks: in practice a background
+  /// queue for autosaves.
+  ///
+  /// - Throws: `CocoaError.userCancelled` if an edit made in the same main-thread turn has not
+  ///   reached the copy yet. Rather than wait for the main thread, the save is cancelled:
+  ///   AppKit shows no alert for a cancellation, keeps the document edited, and the next
+  ///   autosave writes it.
+  func snapshot(contentType: UTType) throws -> DocumentContents {
+    if Thread.isMainThread,
+      let contents = MainActor.assumeIsolated({ builtModel.map(DocumentContents.init) })
+    {
+      return contents
+    }
+    switch state.withLock({ $0 }) {
+    case .new: return DocumentContents()
+    case .read(let contents): return contents
+    case .built(let contents, isCurrent: true): return contents
+    case .built(_, isCurrent: false): throw CocoaError(.userCancelled)
+    }
   }
-  nonisolated(unsafe) let work = body
-  return try DispatchQueue.main.sync { try MainActor.assumeIsolated(work) }
+
+  /// Writes the package, on whatever thread SwiftUI saves.
+  func fileWrapper(snapshot: DocumentContents, configuration: WriteConfiguration) throws
+    -> FileWrapper
+  {
+    try snapshot.fileWrapper()
+  }
 }

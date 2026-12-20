@@ -30,7 +30,7 @@ Not released yet. Kakimo will require macOS 26 or later and ship as a signed and
 
 ## How it works
 
-- **App** (`Kakimo.xcodeproj`): SwiftUI, with AppKit for the drawing view and tablet events; documents are SwiftUI `DocumentGroup` documents, which SwiftUI backs with `NSDocument` (autosave, versions, crash recovery). `Info.plist` declares the `.kakimo` package type.
+- **App** (`Kakimo.xcodeproj`): SwiftUI, with AppKit for the drawing view and tablet events; documents are SwiftUI `DocumentGroup` documents, which SwiftUI backs with `NSDocument` (autosave, versions, crash recovery). AppKit reads and saves documents on background queues, so the app passes them across as `KakimoKit`'s `DocumentContents` values and never waits for the main thread. `Info.plist` declares the `.kakimo` package type.
 - **KakimoKit** (`KakimoKit/`): a Swift package with the document model and the drawing engine, independent of the UI.
 - **Input**: the page's AppKit view turns `NSEvent`s from a tablet pen, a mouse or a Force Touch trackpad into `KakimoKit` strokes, whose points keep position, pressure, tilt and time; debug builds show the latest sample in an overlay.
 - **Rendering** (Core Graphics): `BackgroundRenderer` draws each page's paper at any zoom, keeping lines at least one device pixel wide; `StrokeRenderer` draws the strokes over it as one filled outline per stroke, smoothed with a Catmull-Rom spline and widened by pressure, while drawing and after.
@@ -45,11 +45,12 @@ Requires Xcode 26 or later. After cloning, enable the repository's git hooks:
 git config core.hooksPath .githooks
 ```
 
-Open `Kakimo.xcodeproj` in Xcode and run the `Kakimo` scheme, or use the command line to test the core, build the app and check formatting:
+Open `Kakimo.xcodeproj` in Xcode and run the `Kakimo` scheme, or use the command line to test the core, build the app, run the app's tests (opening, saving and autosaving documents through `NSDocument`, inside the running app) and check formatting:
 
 ```bash
 swift test --package-path KakimoKit
 xcodebuild -project Kakimo.xcodeproj -scheme Kakimo -destination 'platform=macOS' build
+xcodebuild -project Kakimo.xcodeproj -scheme Kakimo -destination 'platform=macOS' test
 swift format lint --recursive --strict .
 ```
 
@@ -60,6 +61,7 @@ Formatting follows [`.swift-format`](.swift-format); `swift format --recursive -
 ```
 Kakimo.xcodeproj/   Xcode project of the app (the Kakimo scheme is shared)
 Kakimo/             app sources: SwiftUI, with AppKit where needed
+KakimoTests/        app tests, hosted in the running app (documents through NSDocument)
 KakimoKit/          Swift package: document model and drawing engine, no UI code
   Sources/KakimoKit/
   Tests/KakimoKitTests/
