@@ -233,7 +233,7 @@ Counts are at the end.
 | Undo / Redo shortcuts | Ctrl+Z, Ctrl+Shift+Z / Ctrl+Y | ⌘Z, ⇧⌘Z | ✅ (NSDocument undo manager) | `Kit/Document.undoManager` |
 | Granularity: stroke, erase gesture, transform, text edit, page op, layer op | One step each | Same; action names in the menu ("Undo Move") | ✅ named steps | `Kit/Page.record`, `Kit/Document.record` |
 | Unlimited | Yes | Same | ✅ | — |
-| Undo selects the restored objects | Restores; selection kept for some actions | — | 🟡 text boxes, pictures and formulas stay selected through undo; selected strokes are deselected (named by position, which undo can shift) and restored strokes are not reselected. Handed to a later task: reselect strokes after undoing a move or transform | `Kit/Page.layers didSet` |
+| Undo selects the restored objects | Restores; selection kept for some actions | — | ⏭ handed to task 9.6 (undo and Page.swift change there with page and layer undo): text boxes, pictures and formulas stay selected through undo, but strokes are deselected (named by position, which undo can shift); 9.6 reselects them after undoing a move or transform | `Kit/Page.layers didSet` |
 
 ## 15. Pages
 
@@ -326,7 +326,7 @@ Counts are at the end.
 | Go to page | Ctrl+G dialog | Go ▸ Go to Page… (⌥⌘G) | ✅ | `DV.askForPage` |
 | Next / previous annotated page | Ctrl+Shift+PgDn/PgUp | Go menu | ✅ Go ▸ Next/Previous Annotated Page (⌥⌃⌘↓/↑): the nearest page with strokes, text, pictures or formulas | `Kit/PageNavigation.annotatedPage` |
 | Jump back / forward | Alt+Left / Alt+Right | ⌘[ / ⌘] | ✅ Back ⌘[ and Forward ⌘] | `Kit/PageHistory`, `KakimoApp` Go menu |
-| Arrow keys scroll, Shift+arrows by page, Space/Shift+Space by screen | Yes (also h/j/k/l) | Same | 🖐 click the canvas then press ↓, Space: should scroll (no key handling in `SIV.keyDown`) | `SIV.keyDown` |
+| Arrow keys scroll, Shift+arrows by page, Space/Shift+Space by screen | Yes (also h/j/k/l) | Same | ⏭ handed to task 9.11 (keyboard, shortcuts): `SIV.keyDown` passes these keys to the enclosing scroll view, which scrolls by arrows, Space and Shift+Space; an on-screen check is part of 9.11; no h/j/k/l or Shift+arrows by page yet | `SIV.keyDown` |
 | Page number shown | Toolbar page spinner "x / y" | Status in toolbar or window subtitle | ✅ number under each page and a "Page x of y" badge over the canvas | `DV.pageIndicator` |
 
 ## 20. Files
@@ -446,9 +446,9 @@ Counts are at the end.
 | Status | Count |
 |---|---|
 | ✅ same | 185 |
-| 🟡 partial / different | 54 |
+| 🟡 partial / different | 53 |
 | ❌ missing | 46 |
-| ⏭ out of scope or handed to another task | 7 |
+| ⏭ out of scope or handed to another task | 9 |
 | 🖐 hand test needed | 3 rows whose status is 🖐 only, plus 18 🖐 checks attached to other rows |
 
 ## The 15 most important gaps (priority order)
