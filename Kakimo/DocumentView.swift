@@ -148,8 +148,11 @@ struct DocumentView: View {
     // Lazy: only the pages near the viewport are built, which keeps a 200-page PDF smooth.
     if layout.scrollsHorizontally {
       LazyHStack(alignment: .top, spacing: margin) {
-        ForEach(Array(document.pages.enumerated()), id: \.element.id) { index, page in
-          pageView(at: index, page: page)
+        // The arrangement's one row, so Right to Left shows the strip mirrored.
+        ForEach(arrangement.rows(pageCount: document.pages.count).first ?? [], id: \.self) {
+          index in
+          let page = document.pages[index]
+          pageView(at: index, page: page).id(page.id)
         }
       }
     } else {
