@@ -7,8 +7,10 @@ struct SettingsView: View {
     TabView {
       InputSettingsView()
         .tabItem { Label("Input", systemImage: "pencil.tip") }
+      ShortcutSettingsView()
+        .tabItem { Label("Shortcuts", systemImage: "command") }
     }
-    .frame(width: 460)
+    .frame(width: 460, height: 520)
   }
 }
 
