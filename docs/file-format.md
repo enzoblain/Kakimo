@@ -1,6 +1,6 @@
 # Kakimo file format
 
-Format version: **5**.
+Format version: **6**.
 
 A Kakimo document is a package: a folder with the `.kakimo` extension that macOS shows as a single file. It holds the document as one JSON file and its attachments as plain files, so it can be read without Kakimo and diffs reasonably under version control.
 
@@ -43,6 +43,9 @@ UTF-8 JSON. Writers sort object keys and add no whitespace, so saving the same d
 | `background` | [background](#background) | The paper under the layers. Required from version 2; a version 1 page has none and opens on plain white paper. |
 | `pdf` | [PDF page](#pdf-page) | Optional, from version 3. The page of an attached PDF drawn as the paper, under the layers. |
 | `highlights` | array of [highlights](#highlight) | Optional, from version 4. Highlights over the page's text, drawn over the paper and under the layers. |
+| `texts` | array of [text boxes](#text-box) | Optional, from version 6. Text boxes, drawn over all layers in array order. |
+| `images` | array of [images](#image) | Optional, from version 6. Pictures on the page, bottom first, drawn over the paper and the highlights and under the layers. |
+| `latex` | array of [formulas](#formula) | Optional, from version 6. LaTeX formulas, bottom first, drawn right after the images and under the layers. |
 
 ### PDF page
 
@@ -52,6 +55,31 @@ UTF-8 JSON. Writers sort object keys and add no whitespace, so saving the same d
 | `page` | integer | The page's position in that PDF, starting at 0. Not negative. |
 
 A page with a `pdf` is drawn on white paper, then the PDF page fitted into the page area, then the strokes; its `background` pattern is not drawn. A reader that finds the attachment missing or the page out of range draws the page on its `background` alone and keeps the reference, so no data is lost on save. `width` and `height` stay what the writer chose, normally the PDF page's crop box, turned by its rotation.
+
+### Image
+
+| Key | Type | Description |
+|---|---|---|
+| `id` | string | A UUID. |
+| `attachment` | string | The file name of the picture in `attachments/`, kept byte for byte as inserted (PNG, JPEG, HEIC...). A valid attachment name. |
+| `rect` | array of 4 numbers | x, y, width, height in page points, origin at the top left. Finite, with a positive width and height. |
+| `link` | string | Optional. The address the picture opens when clicked; see [Links](#links). |
+
+The picture is stretched over `rect`. A reader that finds the attachment missing or unreadable skips the image and keeps the reference, so no data is lost on save.
+
+### Formula
+
+| Key | Type | Description |
+|---|---|---|
+| `id` | string | A UUID. |
+| `source` | string | The math, without the surrounding `$`; what the user edits. |
+| `packages` | array of strings | Extra LaTeX packages loaded to typeset it, such as `mathtools`. |
+| `rect` | array of 4 numbers | x, y, width, height in page points, origin at the top left. Finite, with a positive width and height. |
+| `color` | array of 4 numbers | Red, green, blue and alpha in 0...1. |
+| `fontSize` | number | The size of the formula's text in points, positive. |
+| `attachment` | string | The file name in `attachments/` of the one-page PDF TeX made from `source`, which is what is drawn. A valid attachment name. |
+
+The cached PDF is stretched over `rect`, so a document opens, prints and exports without TeX. A reader that finds the attachment missing or unreadable skips the formula and keeps it, so no data is lost on save; editing it again renders a new PDF.
 
 ### Highlight
 
@@ -160,7 +188,7 @@ A one-page US Letter document on ruled paper, with one layer and a two-point str
       "width": 612
     }
   ],
-  "version": 5
+  "version": 6
 }
 ```
 
@@ -196,12 +224,31 @@ A page annotating the first page of an attached `lecture.pdf`, with one highligh
 }
 ```
 
+## Text box
+
+| Key | Type | Meaning |
+|---|---|---|
+| `id` | UUID string | Identifies the box on its page. |
+| `text` | string | The text; line breaks start new lines. |
+| `x`, `y` | number | The left and top edges, in page points. |
+| `width` | number | The width the text wraps in, in points; its height follows from the text. |
+| `font` | string | Font name; an unknown name falls back to Helvetica. |
+| `size` | number | Font size in points. |
+| `bold` | boolean | Whether the bold face is used. |
+| `alignment` | `left`, `center` or `right` | Line alignment. |
+| `color` | four numbers | Red, green, blue, alpha in 0...1. |
+| `link` | string | Optional. The address the box opens when clicked; see [Links](#links). |
+
+### Links
+
+A `link` is an absolute `http`, `https` or `mailto` address with a host (or a mailto recipient). A reader refuses a file whose `link` is anything else, including an address with surrounding spaces or without a scheme. Exports to PDF turn each link into a clickable link over the object's area.
+
 ## Versions and compatibility
 
 - A reader reads every version up to its own and refuses a file with a later `version`, reporting it as written by a newer Kakimo, rather than opening it and dropping what it does not know on the next save. It reads `format` and `version` before the rest, so a later version is reported as such even when its body no longer fits this schema.
 - Readers ignore keys they do not know.
 - Adding an element that older readers could ignore without losing data on save is still a new version, since they would drop it when saving: every change to what a document holds increases `version`, and this file describes each version's additions.
-- A reader refuses, as corrupted, a file that breaks a rule above: missing or mistyped keys, no page, a page without layers or with two layers sharing an `id`, a non-positive or non-finite page size, a page of version 2 or later without `background`, a `pdf` with a negative `page` or an invalid `attachment` name, a highlight rectangle without four numbers, a stroke of version 5 or later without `pen` or `polyline`, a background `style`, pen `kind` or `dash` this version does not know, a color without exactly four components, a `points` length that is not a multiple of 6, a non-finite number, or an `attachments` entry that is not a folder or holds a subfolder.
+- A reader refuses, as corrupted, a file that breaks a rule above: missing or mistyped keys, no page, a page without layers or with two layers sharing an `id`, a non-positive or non-finite page size, a page of version 2 or later without `background`, a `pdf` with a negative `page` or an invalid `attachment` name, a highlight rectangle without four numbers, a `latex` formula with an invalid `attachment` name, a rectangle that is not four finite numbers with a positive size, a color without four components or a non-positive `fontSize`, an `image` with an invalid `attachment` name or a rectangle that is not four finite numbers with a positive size, a stroke of version 5 or later without `pen` or `polyline`, a background `style`, pen `kind` or `dash` this version does not know, a color without exactly four components, a `points` length that is not a multiple of 6, a non-finite number, or an `attachments` entry that is not a folder or holds a subfolder.
 
 ## History
 
@@ -212,3 +259,7 @@ A page annotating the first page of an attached `lecture.pdf`, with one highligh
 | 3 | Page `pdf`: the page of an attached PDF drawn as the paper. Older pages have none. |
 | 4 | Page `highlights`: highlights over the page's text. Older pages have none. |
 | 5 | Stroke `pen` (kind, color and opacity, width, pressure share, dash, fill) and `polyline`. Strokes of earlier versions open with the standard pen, as freehand. |
+| 6 | Page `texts`: text boxes. Older pages have none. |
+| 6 | Page `images`: pictures stored as attachments and placed on the page. |
+| 6 | Page `latex`: formulas with their source and a cached PDF attachment. |
+| 6 | Optional `link` on text boxes and images. |
