@@ -121,6 +121,7 @@ private struct ShortcutRecorder: NSViewRepresentable {
   func makeNSView(context: Context) -> NSView { NSView() }
 
   func updateNSView(_ view: NSView, context: Context) {
+    context.coordinator.view = view
     context.coordinator.onRecord = onRecord
     context.coordinator.setActive(isActive)
   }
@@ -131,12 +132,19 @@ private struct ShortcutRecorder: NSViewRepresentable {
 
   final class Coordinator {
     var onRecord: (Recorded) -> Void = { _ in }
+    /// The recorder's view, whose window is the only one whose key presses are recorded.
+    weak var view: NSView?
     private var monitor: Any?
 
     func setActive(_ active: Bool) {
       if active, monitor == nil {
         monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
-          self?.handle(event)
+          // A local monitor sees the key presses of every window of the app: those meant for a
+          // document window pass through untouched.
+          guard let self, let window = self.view?.window, event.window === window else {
+            return event
+          }
+          self.handle(event)
           return nil
         }
       } else if !active, let monitor {
