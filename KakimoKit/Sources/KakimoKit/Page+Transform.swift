@@ -141,7 +141,6 @@ extension Page {
     new.textBoxes.removeAll { selectedObjects.contains(.textBox($0.id)) }
     new.images.removeAll { selectedObjects.contains(.image($0.id)) }
     new.formulas.removeAll { selectedObjects.contains(.formula($0.id)) }
-    selectedObjects = []
     replaceContents(with: new, actionName: actionName)
     return true
   }

@@ -139,3 +139,32 @@ struct PageShortcutTests {
     #expect(PageSize.a3.height > PageSize.a3.width)
   }
 }
+
+@MainActor
+struct UndoSelectionTests {
+  @Test func undoingACutSelectsTheStrokeAndTheObjectAgain() {
+    let undo = UndoManager()
+    undo.groupsByEvent = false
+    let page = Page(undoManager: undo)
+    let line = Stroke(points: [
+      StrokePoint(x: 5, y: 5, pressure: 1, time: 0),
+      StrokePoint(x: 5, y: 40, pressure: 1, time: 1),
+    ])
+    undo.beginUndoGrouping()
+    page.add(line)
+    undo.endUndoGrouping()
+    undo.beginUndoGrouping()
+    page.add(PageImage(attachment: "a.png", rect: CGRect(x: 100, y: 100, width: 20, height: 10)))
+    undo.endUndoGrouping()
+    page.selectAll()
+    undo.beginUndoGrouping()
+    #expect(page.cutSelection() != nil)
+    undo.endUndoGrouping()
+    #expect(!page.hasSelection)
+    undo.undo()
+    #expect(page.selection.count == 1)
+    #expect(page.selectedObjects.count == 1)
+    undo.redo()
+    #expect(!page.hasSelection)
+  }
+}
