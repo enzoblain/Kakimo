@@ -154,6 +154,8 @@ struct DocumentView: View {
   private var exportActions: ExportActions {
     ExportActions(
       exportPDF: { DocumentExport.savePDF(of: document) },
+      exportPNG: { DocumentExport.saveImages(of: document, format: .png) },
+      exportSVG: { DocumentExport.saveImages(of: document, format: .svg) },
       printDocument: { DocumentExport.printDocument(document) })
   }
 

@@ -41,6 +41,10 @@ struct KakimoApp: App {
         Button("Export as PDF…") { exportActions?.exportPDF() }
           .keyboardShortcut("e", modifiers: [.command, .shift])
           .disabled(exportActions == nil)
+        Button("Export as PNG…") { exportActions?.exportPNG() }
+          .disabled(exportActions == nil)
+        Button("Export as SVG…") { exportActions?.exportSVG() }
+          .disabled(exportActions == nil)
       }
       CommandGroup(replacing: .printItem) {
         Button("Print…") { exportActions?.printDocument() }
