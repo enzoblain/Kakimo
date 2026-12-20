@@ -70,7 +70,7 @@ struct DocumentView: View {
   /// The match last shown, an index into `hits`.
   @State private var selectedHit: Int?
   /// The pages jumps came from, for Back.
-  @State private var history = PageHistory()
+  @State private var history = PageHistory<Page.ID>()
   /// The toolbar controls shown and the toolbox's place, shared by every window.
   @Bindable private var toolbarLayout = ToolbarLayoutStore.shared
   /// Whether the toolbar customization sheet is open.
@@ -595,7 +595,7 @@ struct DocumentView: View {
   /// The Go menu's commands.
   private var navigationActions: NavigationActions {
     NavigationActions(
-      back: goBack, canGoBack: history.canGoBack,
+      back: goBack, canGoBack: history.canGoBack(among: document.pages.map(\.id)),
       find: {
         showsSidebar = true
         sidebarMode = .search
@@ -697,13 +697,14 @@ struct DocumentView: View {
 
   /// Jumps to a page, remembering the one left so Back returns to it.
   private func go(to index: Int) {
-    history.record(leaving: current, for: index)
+    guard document.pages.indices.contains(index) else { return }
+    history.record(leaving: document.pages[current].id, for: document.pages[index].id)
     show(index)
   }
 
-  /// Returns to the page the last jump came from.
+  /// Returns to the page the last jump came from, wherever it is now; deleted pages are skipped.
   private func goBack() {
-    if let index = history.goBack() { show(index) }
+    if let index = history.goBack(among: document.pages.map(\.id)) { show(index) }
   }
 
   /// Follows a clicked link: to a page of the document, or to a URL in the default app.

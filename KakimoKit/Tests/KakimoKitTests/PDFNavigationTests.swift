@@ -94,13 +94,34 @@ struct PDFNavigationTests {
   }
 
   @Test func historyReturnsToTheLeftPages() {
-    var history = PageHistory()
-    #expect(!history.canGoBack)
-    history.record(leaving: 0, for: 5)
-    history.record(leaving: 5, for: 5)
-    history.record(leaving: 5, for: 9)
-    #expect(history.goBack() == 5)
-    #expect(history.goBack() == 0)
-    #expect(history.goBack() == nil)
+    let pages = Array("abcdefghij")
+    var history = PageHistory<Character>()
+    #expect(!history.canGoBack(among: pages))
+    history.record(leaving: "a", for: "f")
+    history.record(leaving: "f", for: "f")
+    history.record(leaving: "f", for: "j")
+    #expect(history.canGoBack(among: pages))
+    #expect(history.goBack(among: pages) == 5)
+    #expect(history.goBack(among: pages) == 0)
+    #expect(history.goBack(among: pages) == nil)
+  }
+
+  @Test func historyFollowsMovedPagesAndSkipsDeletedOnes() {
+    var history = PageHistory<Character>()
+    history.record(leaving: "a", for: "c")
+    history.record(leaving: "c", for: "d")
+    // "c" was deleted and "a" moved to the end.
+    let pages = Array("bda")
+    #expect(history.canGoBack(among: pages))
+    #expect(history.goBack(among: pages) == 2)
+    #expect(!history.canGoBack(among: pages))
+    #expect(!PageHistory<Character>().canGoBack(among: pages))
+  }
+
+  @Test func historyWithOnlyDeletedPagesCannotGoBack() {
+    var history = PageHistory<Character>()
+    history.record(leaving: "a", for: "b")
+    #expect(!history.canGoBack(among: ["b"]))
+    #expect(history.goBack(among: ["b"]) == nil)
   }
 }
