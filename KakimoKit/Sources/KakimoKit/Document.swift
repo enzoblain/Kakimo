@@ -91,6 +91,7 @@ public final class Document {
     let copy = Page(
       size: source.size, background: source.background, layers: source.layers,
       activeLayerID: source.activeLayerID, pdf: source.pdf, highlights: source.highlights,
+      textBoxes: source.textBoxes,
       undoManager: undoManager)
     var new = pages
     new.insert(copy, at: index + 1)

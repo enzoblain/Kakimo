@@ -2,7 +2,7 @@ import CoreGraphics
 import Foundation
 
 /// Writes a document as a PDF with its annotations flattened: every page is drawn as one PDF
-/// page holding the paper, the highlights and the visible strokes.
+/// page holding the paper, the highlights, the visible strokes and the text boxes.
 public enum PDFExporter {
   /// Exports a document.
   ///
@@ -44,5 +44,6 @@ public enum PDFExporter {
     }
     HighlightRenderer.draw(page.highlights, in: context)
     StrokeRenderer.draw(page.visibleStrokes, in: context)
+    TextRenderer.draw(page.textBoxes, in: context)
   }
 }

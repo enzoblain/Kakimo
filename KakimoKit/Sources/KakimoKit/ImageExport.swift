@@ -45,6 +45,7 @@ public enum ImageExporter {
     for layer in layers {
       StrokeRenderer.draw(layer.strokes, in: context)
     }
+    if scope == .page { TextRenderer.draw(page.textBoxes, in: context) }
     guard let image = context.makeImage() else { return nil }
     return encodePNG(image)
   }

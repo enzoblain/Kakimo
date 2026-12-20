@@ -21,6 +21,8 @@ struct DocumentView: View {
   @State private var pens: [DrawingTool: Pen] = [
     .pen: .standard, .highlighter: .highlighter, .whiteout: .whiteout,
   ]
+  /// The font, size, alignment and color of text boxes.
+  @State private var textStyle = TextBox(x: 0, y: 0)
   /// Whether shape endpoints snap to the grid.
   @State private var snapsToGrid = false
   /// Whether shape directions and the set square snap to 15° steps.
@@ -98,11 +100,12 @@ struct DocumentView: View {
           Label("Laser Pointer", systemImage: "dot.radiowaves.left.and.right")
             .tag(DrawingTool.laser)
           Label("Select Text", systemImage: "text.cursor").tag(DrawingTool.selectText)
+          Label("Text", systemImage: "textformat").tag(DrawingTool.text)
           Label("Hand", systemImage: "hand.point.up").tag(DrawingTool.hand)
         }
         .pickerStyle(.segmented)
         .help(
-          "Choose a drawing tool, an eraser, the laser pointer, text selection or the hand, which follows links"
+          "Choose a drawing tool, an eraser, the laser pointer, text selection, text boxes or the hand, which follows links"
         )
       }
       ToolbarItem {
@@ -164,11 +167,15 @@ struct DocumentView: View {
       }
       ToolbarItem {
         Button("Style", systemImage: "paintpalette") { showsStyle.toggle() }
-          .disabled(!tool.drawsStrokes)
-          .help("Color, opacity, width, dashes and fill")
+          .disabled(!tool.drawsStrokes && tool != .text)
+          .help("Color, opacity, width, dashes and fill; font, size and alignment for text")
           .popover(isPresented: $showsStyle) {
-            StyleControls(
-              pen: Binding(get: { activePen }, set: { pens[tool.styleTool] = $0 }), tool: tool)
+            if tool == .text {
+              TextStyleControls(style: $textStyle)
+            } else {
+              StyleControls(
+                pen: Binding(get: { activePen }, set: { pens[tool.styleTool] = $0 }), tool: tool)
+            }
           }
       }
       ToolbarItem {
@@ -331,6 +338,9 @@ struct DocumentView: View {
       // commands act on the page last worked on.
       onPress: { if index != currentIndex { currentIndex = index } },
       highlights: page.highlights,
+      textBoxes: page.textBoxes, textStyle: textStyle,
+      onTextCommit: { page.commitText($0, replacing: $1) },
+      onTextPreview: { page.previewTextBox($0) },
       textSelection: textSelection?.page === page ? textSelection?.selection.rects ?? [] : [],
       onSelectText: { drag in
         guard let drag else {
@@ -485,6 +495,14 @@ struct PageView: View {
   var onPress: () -> Void = {}
   /// The highlights over the page's text.
   var highlights: [Highlight] = []
+  /// The text boxes of the page.
+  var textBoxes: [TextBox] = []
+  /// The style of new text boxes.
+  var textStyle = TextBox(x: 0, y: 0)
+  /// Called with a text box once its editing ends.
+  var onTextCommit: (TextBox, TextBox?) -> Void = { _, _ in }
+  /// Called as the text is typed.
+  var onTextPreview: (TextBox) -> Void = { _ in }
   /// The areas of the selected text.
   var textSelection: [CGRect] = []
   /// Called as a text selection drag moves, `nil` when a click cleared the selection.
@@ -529,7 +547,8 @@ struct PageView: View {
           strokesBelow: strokesBelow, strokesAbove: strokesAbove,
           layers: layers, selection: selection,
           tool: tool, pen: pen, snapsToGrid: snapsToGrid, snapsAngles: snapsAngles,
-          onPress: onPress, highlights: highlights, textSelection: textSelection,
+          onPress: onPress, highlights: highlights, textBoxes: textBoxes, textStyle: textStyle,
+          onTextCommit: onTextCommit, onTextPreview: onTextPreview, textSelection: textSelection,
           onSelectText: onSelectText, links: links, matches: matches,
           onLink: onLink, onSample: onSample, onStroke: onStroke, onErase: onErase,
           onEraseStart: onEraseStart, onEraseEnd: onEraseEnd, onSelect: onSelect,

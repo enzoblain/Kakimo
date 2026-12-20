@@ -193,6 +193,53 @@ struct DocumentIntegrationTests {
     #expect(saved.pages[0].layers[0].strokes.count == 2)
   }
 
+  @Test func typingInATextBoxMarksTheDocumentEditedAndIsSaved() throws {
+    let document = try NSDocumentController.shared.makeUntitledDocument(ofType: typeName)
+    let model = try kakimoDocument(in: document).model
+    model.undoManager = document.undoManager
+    let page = model.pages[0]
+
+    let window = NSWindow(
+      contentRect: NSRect(x: 0, y: 0, width: 600, height: 800), styleMask: [.titled],
+      backing: .buffered, defer: false)
+    window.isReleasedWhenClosed = false
+    let view = StrokeInputView(frame: window.contentLayoutRect)
+    view.pageSize = CGSize(width: page.size.width, height: page.size.height)
+    view.tool = .text
+    view.onTextPreview = { page.previewTextBox($0) }
+    view.onTextCommit = { page.commitText($0, replacing: $1) }
+    window.contentView = view
+
+    let click = try #require(
+      NSEvent.mouseEvent(
+        with: .leftMouseDown, location: NSPoint(x: 100, y: 600), modifierFlags: [],
+        timestamp: 0, windowNumber: window.windowNumber, context: nil, eventNumber: 0,
+        clickCount: 1, pressure: 1))
+    view.mouseDown(with: click)
+    let editor = try #require(window.firstResponder as? NSTextView)
+    editor.insertText("Hello", replacementRange: NSRange(location: NSNotFound, length: 0))
+    let undoManager = try #require(document.undoManager)
+    #expect(undoManager === page.undoManager)
+    // AppKit closes the keystroke's undo group at the end of the event; a test runs outside
+    // the event loop, so it closes the group itself.
+    #expect(undoManager.groupingLevel == 1)
+    undoManager.endUndoGrouping()
+    #expect(undoManager.undoActionName == "Edit Text")
+    RunLoop.main.run(mode: .default, before: Date(timeIntervalSinceNow: 0.2))
+
+    // The edit is still open: nothing ended it, yet the document knows it changed.
+    #expect(document.isDocumentEdited)
+    let saved = try savedContents(of: document)
+    #expect(saved.pages[0].textBoxes.map(\.text) == ["Hello"])
+
+    // Closing the window ends the edit, keeping the text and its single undo step.
+    window.close()
+    #expect(editor.superview == nil)
+    #expect(page.textBoxes.map(\.text) == ["Hello"])
+    undoManager.undo()
+    #expect(page.textBoxes.isEmpty)
+  }
+
   @Test func autosaveKeepsAnUntitledDocumentForRecovery() async throws {
     let document = try NSDocumentController.shared.makeUntitledDocument(ofType: typeName)
     let model = try kakimoDocument(in: document).model
