@@ -1819,7 +1819,7 @@ final class StrokeInputView: NSView, NSUserInterfaceValidations {
       return
     }
     if imageDrag != nil {
-      imageToolDrag?.current = convert(event.locationInWindow, from: nil)
+      imageDrag?.current = convert(event.locationInWindow, from: nil)
       imageDrag?.free = event.modifierFlags.contains(.option)
       needsDisplay = true
       return
