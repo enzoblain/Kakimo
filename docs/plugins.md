@@ -9,9 +9,9 @@ API version: **1** (`kakimo.apiVersion`).
 A plugin is a folder. Kakimo loads plugins from two places, at launch and when you choose **Plugins > Reload Plugins**:
 
 1. The plugins shipped with the app (the sample plugin, *Date Stamp*).
-2. `~/Library/Application Support/Kakimo/Plugins/`. **Plugins > Show Plugins Folder** creates it and shows it in the Finder.
+2. The `Kakimo/Plugins` folder in Kakimo's Application Support folder. Kakimo is sandboxed, so this is inside its container: `~/Library/Containers/io.github.enzoblain.Kakimo/Data/Library/Application Support/Kakimo/Plugins/`. **Plugins > Show Plugins Folder** creates it and shows it in the Finder: use it rather than typing the path.
 
-Copy the plugin's folder there, then choose **Reload Plugins**. A plugin that cannot be loaded is skipped and named in an alert, with the reason; the others still load. If two plugins share an identifier, the first one found wins (shipped plugins come first, then folders in alphabetical order).
+Copy the plugin's folder there, then choose **Reload Plugins**. A plugin that cannot be loaded is skipped; the others still load. While any plugin failed, the Plugins menu shows an item such as *1 Plugin Could Not Be Loaded…*, which opens an alert naming each one with the reason; Reload Plugins also shows that alert when a plugin fails. If two plugins share an identifier, the first one found wins (shipped plugins come first, then folders in alphabetical order).
 
 ## Folder layout
 
@@ -57,7 +57,7 @@ Every function lives on the global `kakimo` object. Coordinates are in points (1
 
 Adds a command to the Plugins menu.
 
-- `id` (string): unique within the plugin. The command's full identifier is `<plugin id>.<id>`.
+- `id` (string): unique within the plugin, without periods. The command's full identifier is `<plugin id>.<id>`.
 - `title` (string): the menu item's title, in title case (*Insert Date*).
 - `run` (function): called with no argument when the user chooses the command.
 
