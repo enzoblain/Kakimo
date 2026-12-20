@@ -14,7 +14,14 @@ import Observation
 @MainActor @Observable
 public final class Page: Identifiable {
   /// The layers, from bottom to top. Never empty.
-  public private(set) var layers: [Layer]
+  public private(set) var layers: [Layer] {
+    // Selected strokes are named by position, which any edit can shift.
+    didSet { if !selection.isEmpty { selection = [] } }
+  }
+
+  /// The selected strokes, on any layer. Not an undo step; cleared by every change to the
+  /// layers, so a reference never points at another stroke.
+  public private(set) var selection: Set<StrokeReference> = []
 
   /// The identity of the active layer. Selection is not undoable; if an undo removes the
   /// active layer, ``activeLayer`` falls back to the top one.
@@ -95,6 +102,37 @@ public final class Page: Identifiable {
   /// The strokes to draw, bottom layer first: those of the visible layers only.
   public var visibleStrokes: [Stroke] {
     layers.filter(\.isVisible).flatMap(\.strokes)
+  }
+
+  // MARK: Selection
+
+  /// Selects strokes, replacing the current selection or adding to it. References that point
+  /// at no stroke, or at a hidden layer, are dropped.
+  ///
+  /// - Parameters:
+  ///   - references: The strokes to select.
+  ///   - extending: Whether to keep the current selection and add to it.
+  public func select(_ references: Set<StrokeReference>, extending: Bool = false) {
+    let valid = references.filter { reference in
+      layers.first { $0.id == reference.layerID }.map {
+        $0.isVisible && $0.strokes.indices.contains(reference.index)
+      } ?? false
+    }
+    selection = extending ? selection.union(valid) : valid
+  }
+
+  /// Empties the selection.
+  public func clearSelection() {
+    if !selection.isEmpty { selection = [] }
+  }
+
+  /// The selected strokes, bottom layer first and in drawing order within a layer.
+  public var selectedStrokes: [Stroke] {
+    layers.flatMap { layer in
+      layer.strokes.indices.filter {
+        selection.contains(StrokeReference(layerID: layer.id, index: $0))
+      }.map { layer.strokes[$0] }
+    }
   }
 
   // MARK: Page settings
