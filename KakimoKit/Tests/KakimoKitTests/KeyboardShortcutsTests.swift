@@ -58,14 +58,14 @@ import Testing
 
   @Test func resetRestoresTheDefault() throws {
     var map = ShortcutMap()
-    try map.set(KeyShortcut("j", .command), for: .zoomIn)
+    try map.set(KeyShortcut("y", .command), for: .zoomIn)
     try map.reset(.zoomIn)
     #expect(map == ShortcutMap())
   }
 
   @Test func mapSurvivesEncoding() throws {
     var map = ShortcutMap()
-    try map.set(KeyShortcut("j", .command), for: .zoomIn)
+    try map.set(KeyShortcut("y", .command), for: .zoomIn)
     map.remove(.back)
     let decoded = try JSONDecoder().decode(ShortcutMap.self, from: JSONEncoder().encode(map))
     #expect(decoded == map)
