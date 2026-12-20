@@ -24,9 +24,11 @@ extension Document {
     defer { undoManager?.endUndoGrouping() }
 
     let shift = StrokeTransform(translateX: 0, translateY: amount)
+    // Pushed ink goes to the layer at the same position on the next page: layer identities
+    // are per page, so matching by id would pile a duplicate layer on every page it reaches.
     var carry: [Layer] = []
     var index = pageIndex
-    while index < pages.count || !carry.isEmpty {
+    while index < pages.count || carry.contains(where: { !$0.strokes.isEmpty }) {
       if index == pages.count { addPage() }
       let page = pages[index]
       let isFirst = index == pageIndex
@@ -34,13 +36,13 @@ extension Document {
       let wrap = StrokeTransform(translateX: 0, translateY: -height)
 
       var layers = page.layers
-      for carried in carry where !layers.contains(where: { $0.id == carried.id }) {
-        layers.append(Layer(id: carried.id, name: carried.name, isVisible: carried.isVisible))
+      for extra in carry.dropFirst(layers.count) {
+        layers.append(Layer(name: extra.name, isVisible: extra.isVisible))
       }
       var next: [Layer] = []
-      var changed = !carry.isEmpty
+      var changed = carry.contains { !$0.strokes.isEmpty }
       for position in layers.indices {
-        let incoming = carry.first { $0.id == layers[position].id }?.strokes ?? []
+        let incoming = position < carry.count ? carry[position].strokes : []
         let own = layers[position].strokes.map { stroke -> Stroke in
           guard let top = stroke.bounds?.minY, isFirst ? top >= y : true else { return stroke }
           changed = true
@@ -56,12 +58,10 @@ extension Document {
           }
         }
         layers[position].strokes = kept
-        if !overflow.isEmpty {
-          next.append(
-            Layer(
-              id: layers[position].id, name: layers[position].name,
-              isVisible: layers[position].isVisible, strokes: overflow))
-        }
+        next.append(
+          Layer(
+            name: layers[position].name, isVisible: layers[position].isVisible,
+            strokes: overflow))
       }
       if changed {
         page.clearSelection()

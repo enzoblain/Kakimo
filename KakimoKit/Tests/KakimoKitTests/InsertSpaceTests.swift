@@ -25,6 +25,8 @@ struct InsertSpaceTests {
     #expect(document.insertSpace(at: 50, amount: 100, onPage: 0))
     #expect(document.pages[0].allStrokes.map(top) == [200])
     #expect(document.pages[1].allStrokes.map(top).sorted() == [80, 105])
+    #expect(document.pages[1].layers.count == 1)
+    #expect(document.pages[1].layers[0].strokes.count == 2)
   }
 
   @Test func addsAPageWhenTheDocumentEnds() {
@@ -34,6 +36,7 @@ struct InsertSpaceTests {
     #expect(document.pages.count == 2)
     #expect(document.pages[0].allStrokes.isEmpty)
     #expect(document.pages[1].allStrokes.map(top) == [40])
+    #expect(document.pages[1].layers.count == 1)
   }
 
   @Test func rejectsInvalidInput() {
