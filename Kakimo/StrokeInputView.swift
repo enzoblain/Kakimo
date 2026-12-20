@@ -50,12 +50,17 @@ enum DrawingTool: Hashable {
   case selectText
   /// Draws nothing: a click follows the link under it.
   case hand
+  /// Places a text box with a click, or edits the one clicked, in place.
+  case text
+  /// Places a LaTeX formula with a click, or edits the one clicked, in a sheet.
+  case latex
 
   /// The eraser mode of this tool, or `nil` if it is not an eraser.
   var eraserMode: Eraser.Mode? {
     switch self {
     case .pen, .highlighter, .whiteout, .laser, .shape, .spline, .recognizer, .setSquare, .compass,
-      .selectObject, .selectRectangle, .selectLasso, .verticalSpace, .selectText, .hand:
+      .selectObject, .selectRectangle, .selectLasso, .verticalSpace, .selectText, .hand, .text,
+      .latex:
       nil
     case .partialEraser: .partial
     case .strokeEraser: .stroke
@@ -69,7 +74,7 @@ extension DrawingTool {
     switch self {
     case .pen, .highlighter, .whiteout, .shape, .spline, .recognizer, .setSquare, .compass: true
     case .partialEraser, .strokeEraser, .laser, .selectObject, .selectRectangle, .selectLasso,
-      .verticalSpace, .selectText, .hand:
+      .verticalSpace, .selectText, .hand, .text, .latex:
       false
     }
   }
@@ -136,6 +141,17 @@ struct StrokeInput: NSViewRepresentable {
   var onPress: () -> Void = {}
   /// The highlights over the page's text, drawn under the strokes.
   var highlights: [Highlight] = []
+  /// The text boxes of the page, drawn over the strokes.
+  var textBoxes: [TextBox] = []
+  /// The font, size, alignment and color given to each new text box.
+  var textStyle = TextBox(x: 0, y: 0)
+  /// Called with a text box once its editing ends, with the box as it was before (`nil` if
+  /// new); the owner adds, updates or (when its text is empty) removes it.
+  var onTextCommit: (TextBox, TextBox?) -> Void = { _, _ in }
+  /// Called as the text is typed, so the page holds it if the document is saved mid-edit.
+  var onTextPreview: (TextBox) -> Void = { _ in }
+  /// Called with the box when an edit starts.
+  var onTextEditStart: (TextBox) -> Void = { _ in }
   /// The areas of the selected text, drawn over the paper.
   var textSelection: [CGRect] = []
   /// Called as a text selection drag moves, with where it began and where it is; `nil` ends a
@@ -169,6 +185,27 @@ struct StrokeInput: NSViewRepresentable {
   var onCopy: () -> Void = {}
   /// Called when the Edit menu pastes the clipboard.
   var onPaste: () -> Void = {}
+  /// The pictures on the page.
+  var images: [PageImage] = []
+  /// Finds the decoded picture of an attachment name.
+  var imageSource: (String) -> CGImage? = { _ in nil }
+  /// The selected picture.
+  var selectedImage: PageImage.ID?
+  /// Called with the picture a press selected, `nil` when it cleared the selection.
+  var onSelectImage: (PageImage.ID?) -> Void = { _ in }
+  /// Called with a picture and the rectangle a drag moved or resized it to.
+  var onChangeImage: (PageImage.ID, CGRect) -> Void = { _, _ in }
+  /// Called when the Delete key removes the selected picture.
+  var onDeleteImage: (PageImage.ID) -> Void = { _ in }
+  /// Called with the bytes of a picture dropped on the page and the drop position.
+  var onDropImage: (Data, CGPoint) -> Void = { _, _ in }
+  /// The LaTeX formulas on the page.
+  var formulas: [PageFormula] = []
+  /// Finds the cached PDF page of a formula's attachment name.
+  var formulaSource: (String) -> CGPDFPage? = { _ in nil }
+  /// Called with the formula a click with the LaTeX tool hit, `nil` for empty paper, and the
+  /// position of the click.
+  var onFormulaTap: (PageFormula.ID?, CGPoint) -> Void = { _, _ in }
 
   func makeNSView(context: Context) -> StrokeInputView {
     let view = StrokeInputView()
@@ -194,6 +231,11 @@ struct StrokeInput: NSViewRepresentable {
     view.snapsAngles = snapsAngles
     view.onPress = onPress
     view.highlights = highlights
+    view.textBoxes = textBoxes
+    view.textStyle = textStyle
+    view.onTextCommit = onTextCommit
+    view.onTextPreview = onTextPreview
+    view.onTextEditStart = onTextEditStart
     view.textSelection = textSelection
     view.onSelectText = onSelectText
     view.onSample = onSample
@@ -201,6 +243,16 @@ struct StrokeInput: NSViewRepresentable {
     view.onErase = onErase
     view.onEraseStart = onEraseStart
     view.onEraseEnd = onEraseEnd
+    view.images = images
+    view.imageSource = imageSource
+    view.selectedImage = selectedImage
+    view.onSelectImage = onSelectImage
+    view.onChangeImage = onChangeImage
+    view.onDeleteImage = onDeleteImage
+    view.onDropImage = onDropImage
+    view.formulas = formulas
+    view.formulaSource = formulaSource
+    view.onFormulaTap = onFormulaTap
     return view
   }
 
@@ -227,6 +279,11 @@ struct StrokeInput: NSViewRepresentable {
     view.snapsAngles = snapsAngles
     view.onPress = onPress
     view.highlights = highlights
+    view.textBoxes = textBoxes
+    view.textStyle = textStyle
+    view.onTextCommit = onTextCommit
+    view.onTextPreview = onTextPreview
+    view.onTextEditStart = onTextEditStart
     view.textSelection = textSelection
     view.onSelectText = onSelectText
     view.onSample = onSample
@@ -234,6 +291,16 @@ struct StrokeInput: NSViewRepresentable {
     view.onErase = onErase
     view.onEraseStart = onEraseStart
     view.onEraseEnd = onEraseEnd
+    view.images = images
+    view.imageSource = imageSource
+    view.selectedImage = selectedImage
+    view.onSelectImage = onSelectImage
+    view.onChangeImage = onChangeImage
+    view.onDeleteImage = onDeleteImage
+    view.onDropImage = onDropImage
+    view.formulas = formulas
+    view.formulaSource = formulaSource
+    view.onFormulaTap = onFormulaTap
   }
 }
 
@@ -306,12 +373,93 @@ final class StrokeInputView: NSView, NSUserInterfaceValidations {
   }
   /// Called when the pointer or the pen presses on the page, whatever the tool.
   var onPress: () -> Void = {}
+  /// The text boxes of the page, drawn over the strokes. The one being edited is drawn by its
+  /// text view instead.
+  var textBoxes: [TextBox] = [] {
+    didSet {
+      if textBoxes != oldValue { needsDisplay = true }
+    }
+  }
+  /// The style of new text boxes. Changing it restyles the box being edited.
+  var textStyle = TextBox(x: 0, y: 0) {
+    didSet {
+      guard textStyle != oldValue, var box = editing?.box else { return }
+      box.fontName = textStyle.fontName
+      box.size = textStyle.size
+      box.isBold = textStyle.isBold
+      box.alignment = textStyle.alignment
+      box.color = textStyle.color
+      // The link follows the popover only when it was changed there, so styling another box
+      // does not give it the link of the one edited before.
+      if textStyle.link != oldValue.link { box.link = textStyle.link }
+      editing?.box = box
+      editing?.view.restyle(box)
+      needsDisplay = true
+    }
+  }
+  /// Called with a text box once its editing ends.
+  var onTextCommit: (TextBox, TextBox?) -> Void = { _, _ in }
+  /// Called as the text is typed.
+  var onTextPreview: (TextBox) -> Void = { _ in }
+  /// Called with the box when an edit starts.
+  var onTextEditStart: (TextBox) -> Void = { _ in }
+  /// The text box being edited and the text view that edits it.
+  private var editing: (box: TextBox, view: TextEditorView)?
+  /// Observes the window closing, to end the edit in progress.
+  private var closeObserver: (any NSObjectProtocol)?
+  /// The edited box as it was before the edit, `nil` for a new box.
+  private var editingOriginal: TextBox?
+  /// A view that leaves its window ends the edit, so closing the document keeps the text.
+  override func viewWillMove(toWindow newWindow: NSWindow?) {
+    if newWindow == nil { endTextEditing() }
+    super.viewWillMove(toWindow: newWindow)
+  }
+
   /// The highlights over the page's text.
   var highlights: [Highlight] = [] {
     didSet {
       if highlights != oldValue { needsDisplay = true }
     }
   }
+  /// The pictures on the page, drawn over the paper and under the strokes.
+  var images: [PageImage] = [] {
+    didSet { if images != oldValue { needsDisplay = true } }
+  }
+  /// Finds the decoded picture of an attachment name.
+  var imageSource: (String) -> CGImage? = { _ in nil }
+  /// The selected picture, framed with a handle on each corner.
+  var selectedImage: PageImage.ID? {
+    didSet { if selectedImage != oldValue { needsDisplay = true } }
+  }
+  /// Called with the picture a press selected, `nil` when it cleared the selection.
+  var onSelectImage: (PageImage.ID?) -> Void = { _ in }
+  /// Called with a picture and the rectangle a drag moved or resized it to.
+  var onChangeImage: (PageImage.ID, CGRect) -> Void = { _, _ in }
+  /// Called when the Delete key removes the selected picture.
+  var onDeleteImage: (PageImage.ID) -> Void = { _ in }
+  /// Called with the bytes of a picture dropped on the page and the drop position.
+  var onDropImage: (Data, CGPoint) -> Void = { _, _ in }
+  /// The LaTeX formulas on the page, drawn with the pictures.
+  var formulas: [PageFormula] = [] {
+    didSet { if formulas != oldValue { needsDisplay = true } }
+  }
+  /// Finds the cached PDF page of a formula's attachment name.
+  var formulaSource: (String) -> CGPDFPage? = { _ in nil }
+  /// Called with the formula a click with the LaTeX tool hit, `nil` for empty paper, and the
+  /// position of the click.
+  var onFormulaTap: (PageFormula.ID?, CGPoint) -> Void = { _, _ in }
+  /// What a drag that began on a picture holds: a corner to resize it, or its body to move it.
+  private enum ImageGrip {
+    case corner(ImageCorner)
+    case body
+  }
+  /// The picture drag in progress: the picture, what is held, where it began, where it is now
+  /// and the picture's rectangle at the start.
+  private var imageDrag:
+    (
+      id: PageImage.ID, grip: ImageGrip, start: CGPoint, current: CGPoint, original: CGRect,
+      free: Bool
+    )?
   /// The areas of the selected text.
   var textSelection: [CGRect] = [] {
     didSet {
@@ -363,6 +511,7 @@ final class StrokeInputView: NSView, NSUserInterfaceValidations {
         )
         setSquare = SetSquare(origin: origin, angle: 0)
       }
+      if tool != oldValue, tool != .text { endTextEditing() }
       if tool != oldValue { needsDisplay = true }
     }
   }
@@ -425,6 +574,7 @@ final class StrokeInputView: NSView, NSUserInterfaceValidations {
 
   override init(frame: NSRect) {
     super.init(frame: frame)
+    registerForDraggedTypes([.fileURL, .png, .tiff])
     // Generic pressure gives a continuous force reading instead of a force click at the
     // second stage, which would interrupt the stroke.
     pressureConfiguration = NSPressureConfiguration(pressureBehavior: .primaryGeneric)
@@ -460,7 +610,8 @@ final class StrokeInputView: NSView, NSUserInterfaceValidations {
   func validateUserInterfaceItem(_ item: any NSValidatedUserInterfaceItem) -> Bool {
     switch item.action {
     case #selector(copy(_:)): !selection.isEmpty
-    case #selector(paste(_:)): StrokePasteboard.hasStrokes()
+    case #selector(paste(_:)):
+      StrokePasteboard.hasStrokes() || ImageSource.hasImage(on: .general)
     default: true
     }
   }
@@ -474,10 +625,26 @@ final class StrokeInputView: NSView, NSUserInterfaceValidations {
     window?.makeFirstResponder(self)
     let location = convert(event.locationInWindow, from: nil)
     if tool == .hand || event.modifierFlags.contains(.command) {
+      if let url = objectLink(at: location) {
+        onLink(.url(url))
+        return
+      }
       if let link = links.last(where: { $0.rect.contains(location) }) { onLink(link.target) }
       if tool == .hand { return }
       // A ⌘-click that missed every link draws like any other click.
       if links.contains(where: { $0.rect.contains(location) }) { return }
+    }
+    if tool == .latex {
+      onFormulaTap(formulas.last { $0.rect.contains(location) }?.id, location)
+      return
+    }
+    if tool == .text {
+      // A click outside the box being edited ends that edit; it then edits or places another.
+      endTextEditing()
+      let hit = textBoxes.last { $0.bounds.contains(location) }
+      editingOriginal = hit
+      beginTextEditing(hit ?? newTextBox(at: location))
+      return
     }
     if tool == .selectText {
       selectionStart = location
@@ -504,6 +671,8 @@ final class StrokeInputView: NSView, NSUserInterfaceValidations {
       return
     }
     if tool.selects {
+      if beginImageDrag(at: location, event: event) { return }
+      if selectedImage != nil { onSelectImage(nil) }
       if let grip = grip(at: location, extending: event.modifierFlags.contains(.shift)) {
         selectionDrag = (grip, location, location, event.modifierFlags.contains(.shift))
         // A press on a selected stroke that never moves is a tap, which selects as usual.
@@ -538,6 +707,106 @@ final class StrokeInputView: NSView, NSUserInterfaceValidations {
     strokeStart = event.timestamp
     trackpadPressure = nil
     add(event)
+  }
+
+  /// The pictures as they are drawn: the one being dragged shows where the drag would leave it.
+  private var displayedImages: [PageImage] {
+    guard let drag = imageDrag, let rect = draggedRect(drag) else { return images }
+    return images.map { image in
+      var shown = image
+      if image.id == drag.id { shown.rect = rect }
+      return shown
+    }
+  }
+
+  /// The rectangle a picture drag would leave the picture in.
+  private func draggedRect(
+    _ drag: (
+      id: PageImage.ID, grip: ImageGrip, start: CGPoint,
+      current: CGPoint, original: CGRect, free: Bool
+    )
+  ) -> CGRect? {
+    switch drag.grip {
+    case .body:
+      return drag.original.offsetBy(
+        dx: drag.current.x - drag.start.x, dy: drag.current.y - drag.start.y)
+    case .corner(let corner):
+      return PageImage(attachment: "", rect: drag.original).rect(
+        dragging: corner, to: drag.current, keepsAspectRatio: !drag.free)
+    }
+  }
+
+  /// Starts dragging a picture if the press lands on the selected picture's corner or on a
+  /// picture with no stroke over it, which it also selects.
+  ///
+  /// - Returns: Whether the press was taken.
+  private func beginImageDrag(at location: CGPoint, event: NSEvent) -> Bool {
+    let reach = 7 / viewZoom
+    if let selected = images.first(where: { $0.id == selectedImage }),
+      let corner = selected.corner(at: location, tolerance: reach)
+    {
+      imageDrag = (selected.id, .corner(corner), location, location, selected.rect, false)
+      return true
+    }
+    // Strokes are drawn over pictures, so a press on ink grabs the ink.
+    guard
+      HitTesting.stroke(atX: location.x, y: location.y, tolerance: tapReach, in: layers) == nil,
+      let hit = images.last(where: { $0.rect.contains(location) })
+    else { return false }
+    if hit.id != selectedImage { onSelectImage(hit.id) }
+    onSelect([], false)
+    imageDrag = (hit.id, .body, location, location, hit.rect, false)
+    return true
+  }
+
+  /// The address of the linked text box or picture under a point, the top one first.
+  private func objectLink(at location: CGPoint) -> URL? {
+    if let box = textBoxes.last(where: { $0.bounds.contains(location) && $0.link != nil }) {
+      return ObjectLink.url(for: box.link)
+    }
+    return ObjectLink.url(
+      for: images.last(where: { $0.rect.contains(location) && $0.link != nil })?.link)
+  }
+
+  /// Frames the selected picture and draws a handle on each corner.
+  private func drawSelectedImage(in context: CGContext) {
+    guard let selected = displayedImages.first(where: { $0.id == selectedImage }) else { return }
+    let zoom = viewZoom
+    context.saveGState()
+    context.setStrokeColor(NSColor.controlAccentColor.cgColor)
+    context.setLineWidth(1 / zoom)
+    context.stroke(selected.rect)
+    context.setFillColor(NSColor.white.cgColor)
+    let size = 8 / zoom
+    for corner in ImageCorner.allCases {
+      let point = selected.position(of: corner)
+      let rect = CGRect(x: point.x - size / 2, y: point.y - size / 2, width: size, height: size)
+      context.fill(rect)
+      context.stroke(rect)
+    }
+    context.restoreGState()
+  }
+
+  // Delete removes the selected picture, as it would a selected file in Finder.
+  override func keyDown(with event: NSEvent) {
+    let deleteKeys: Set<UInt16> = [51, 117]
+    if deleteKeys.contains(event.keyCode), let id = selectedImage {
+      onDeleteImage(id)
+    } else {
+      super.keyDown(with: event)
+    }
+  }
+
+  // MARK: Dropping pictures
+
+  override func draggingEntered(_ sender: any NSDraggingInfo) -> NSDragOperation {
+    ImageSource.hasImage(on: sender.draggingPasteboard) ? .copy : []
+  }
+
+  override func performDragOperation(_ sender: any NSDraggingInfo) -> Bool {
+    guard let data = ImageSource.image(on: sender.draggingPasteboard) else { return false }
+    onDropImage(data, convert(sender.draggingLocation, from: nil))
+    return true
   }
 
   /// What a press at a point grabs on the selection: a handle, or a selected stroke to move.
@@ -757,6 +1026,7 @@ final class StrokeInputView: NSView, NSUserInterfaceValidations {
   }
 
   override func mouseDragged(with event: NSEvent) {
+    if tool == .text || tool == .latex { return }
     if let start = selectionStart {
       onSelectText((start, convert(event.locationInWindow, from: nil)))
       return
@@ -777,6 +1047,12 @@ final class StrokeInputView: NSView, NSUserInterfaceValidations {
     }
     if spaceDrag != nil {
       spaceDrag?.current = Double(convert(event.locationInWindow, from: nil).y)
+      needsDisplay = true
+      return
+    }
+    if imageDrag != nil {
+      imageDrag?.current = convert(event.locationInWindow, from: nil)
+      imageDrag?.free = event.modifierFlags.contains(.option)
       needsDisplay = true
       return
     }
@@ -818,6 +1094,8 @@ final class StrokeInputView: NSView, NSUserInterfaceValidations {
     }
     if snapsToGrid { drawGrid(in: context, dirtyRect: dirtyRect) }
     HighlightRenderer.draw(highlights, in: context)
+    ImageRenderer.draw(displayedImages, source: imageSource, in: context)
+    FormulaRenderer.draw(formulas, source: formulaSource, in: context)
     if !textSelection.isEmpty {
       context.setFillColor(NSColor.selectedTextBackgroundColor.withAlphaComponent(0.4).cgColor)
       context.fill(textSelection)
@@ -826,6 +1104,7 @@ final class StrokeInputView: NSView, NSUserInterfaceValidations {
     StrokeRenderer.draw(strokesBelow, in: context, dirtyRect: dirtyRect)
     StrokeRenderer.draw(strokes, in: context, dirtyRect: dirtyRect)
     StrokeRenderer.draw(strokesAbove, in: context, dirtyRect: dirtyRect)
+    TextRenderer.draw(textBoxes.filter { $0.id != editing?.box.id }, in: context)
     if !matches.isEmpty {
       context.setFillColor(NSColor.systemYellow.withAlphaComponent(0.4).cgColor)
       for rect in matches where rect.intersects(dirtyRect) { context.fill(rect) }
@@ -833,6 +1112,7 @@ final class StrokeInputView: NSView, NSUserInterfaceValidations {
     if let stroke {
       StrokeRenderer.draw([stroke], in: context, dirtyRect: dirtyRect)
     }
+    drawSelectedImage(in: context)
     drawSelection(in: context)
     drawSpaceDrag(in: context)
     drawInstruments(in: context)
@@ -840,6 +1120,7 @@ final class StrokeInputView: NSView, NSUserInterfaceValidations {
   }
 
   override func mouseUp(with event: NSEvent) {
+    if tool == .text || tool == .latex { return }
     if selectionStart != nil {
       selectionStart = nil
       return
@@ -856,6 +1137,12 @@ final class StrokeInputView: NSView, NSUserInterfaceValidations {
       // Dragging up or barely moving opens nothing, so a stray click changes nothing.
       let amount = drag.current - drag.start
       if amount >= tapSlop { onInsertSpace(drag.start, amount) }
+      return
+    }
+    if let drag = imageDrag {
+      imageDrag = nil
+      needsDisplay = true
+      if let rect = draggedRect(drag), rect != drag.original { onChangeImage(drag.id, rect) }
       return
     }
     if selectionDrag != nil {
@@ -905,7 +1192,15 @@ final class StrokeInputView: NSView, NSUserInterfaceValidations {
   override func viewDidMoveToWindow() {
     super.viewDidMoveToWindow()
     removeProximityMonitors()
-    guard window != nil else { return }
+    if let closeObserver { NotificationCenter.default.removeObserver(closeObserver) }
+    closeObserver = nil
+    guard let window else { return }
+    // A window closing with an edit open commits it before the view is torn down.
+    closeObserver = NotificationCenter.default.addObserver(
+      forName: NSWindow.willCloseNotification, object: window, queue: .main
+    ) { [weak self] _ in
+      MainActor.assumeIsolated { self?.endTextEditing() }
+    }
     localProximityMonitor = NSEvent.addLocalMonitorForEvents(matching: .tabletProximity) {
       [weak self] event in
       self?.track(event)
@@ -1183,5 +1478,143 @@ final class StrokeInputView: NSView, NSUserInterfaceValidations {
     default:
       return false
     }
+  }
+}
+
+// MARK: Text editing
+
+extension StrokeInputView {
+  /// A new, empty box at a click, in the current style, kept inside the page.
+  private func newTextBox(at location: CGPoint) -> TextBox {
+    var box = textStyle
+    box = TextBox(
+      text: "", x: location.x, y: location.y,
+      width: min(TextBox.defaultWidth, max(40, Double(pageSize.width - location.x) - 4)),
+      fontName: box.fontName, size: box.size, isBold: box.isBold, alignment: box.alignment,
+      color: box.color)
+    return box
+  }
+
+  /// Puts a text view over the box and gives it the keyboard, so typing edits in place.
+  private func beginTextEditing(_ box: TextBox) {
+    let view = TextEditorView(box: box)
+    view.onChange = { [weak self] text in
+      guard let self, var box = self.editing?.box else { return }
+      box.text = text
+      self.editing?.box = box
+      self.editing?.view.fit(box)
+      self.onTextPreview(box)
+    }
+    view.onEscape = { [weak self] in self?.endTextEditing() }
+    // The resignation is reported later in the run loop, by when another box may be open: it
+    // ends only its own edit.
+    view.onResign = { [weak self, weak view] in
+      if let view, self?.editing?.view === view { self?.endTextEditing() }
+    }
+    addSubview(view)
+    editing = (box, view)
+    onTextEditStart(box)
+    window?.makeFirstResponder(view)
+    needsDisplay = true
+  }
+
+  /// Ends the edit in progress, handing the box to the owner.
+  func endTextEditing() {
+    guard let (box, view) = editing else { return }
+    editing = nil
+    view.removeFromSuperview()
+    window?.makeFirstResponder(self)
+    let original = editingOriginal
+    editingOriginal = nil
+    onTextCommit(box, original)
+    needsDisplay = true
+  }
+}
+
+/// The text view that edits a text box in place, laid out like the box is drawn so the text
+/// does not move when the edit ends.
+final class TextEditorView: NSTextView {
+  /// Called with the whole text after each change.
+  var onChange: (String) -> Void = { _ in }
+  /// Called when Escape is pressed.
+  var onEscape: () -> Void = {}
+  /// Called after the view lost the keyboard focus.
+  var onResign: () -> Void = {}
+
+  /// The text system behind the view. The text view does not own it, so the editor keeps it.
+  private let storage = NSTextStorage()
+
+  init(box: TextBox) {
+    let layout = NSLayoutManager()
+    storage.addLayoutManager(layout)
+    let container = NSTextContainer(
+      size: NSSize(width: box.width, height: .greatestFiniteMagnitude))
+    layout.addTextContainer(container)
+    super.init(frame: box.bounds, textContainer: container)
+    drawsBackground = false
+    isRichText = false
+    allowsUndo = true
+    isVerticallyResizable = false
+    isHorizontallyResizable = false
+    textContainerInset = .zero
+    textContainer?.lineFragmentPadding = 0
+    textContainer?.widthTracksTextView = true
+    wantsLayer = true
+    layer?.borderWidth = 0.5
+    layer?.borderColor = NSColor.controlAccentColor.cgColor
+    string = box.text
+    restyle(box)
+  }
+
+  override init(frame: NSRect, textContainer: NSTextContainer?) {
+    super.init(frame: frame, textContainer: textContainer)
+  }
+
+  required init?(coder: NSCoder) { nil }
+
+  /// Applies the box's font, color and alignment to the whole text and to what is typed next.
+  func restyle(_ box: TextBox) {
+    let c = box.color.count == 4 ? box.color : [0, 0, 0, 1]
+    let color = NSColor(srgbRed: c[0], green: c[1], blue: c[2], alpha: c[3])
+    let font = TextRenderer.font(of: box) as NSFont
+    let alignment: NSTextAlignment =
+      switch box.alignment {
+      case .left: .left
+      case .center: .center
+      case .right: .right
+      }
+    self.font = font
+    textColor = color
+    self.alignment = alignment
+    insertionPointColor = color
+    typingAttributes[.font] = font
+    typingAttributes[.foregroundColor] = color
+    fit(box)
+  }
+
+  /// Resizes the view to the height the box's text needs.
+  func fit(_ box: TextBox) {
+    var sized = box
+    sized.text = string
+    setFrameSize(NSSize(width: box.width, height: sized.bounds.height))
+  }
+
+  override func didChangeText() {
+    super.didChangeText()
+    onChange(string)
+  }
+
+  /// The editor keeps its typing steps to itself: the page records the edit as one step, and
+  /// the document's undo stack must not fill with steps of a view that is gone.
+  private let ownUndoManager = UndoManager()
+  override var undoManager: UndoManager? { ownUndoManager }
+
+  override func cancelOperation(_ sender: Any?) { onEscape() }
+
+  /// Clicking another page or control ends the edit too, so no text stays unsaved.
+  override func resignFirstResponder() -> Bool {
+    let resigned = super.resignFirstResponder()
+    if resigned { DispatchQueue.main.async { [onResign] in onResign() } }
+    return resigned
   }
 }

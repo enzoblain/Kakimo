@@ -8,7 +8,7 @@ public enum DocumentFormat {
 
   /// The format version this build writes. It reads every version up to this one and refuses
   /// later ones, which may hold elements it would silently drop on the next save.
-  public static let currentVersion = 5
+  public static let currentVersion = 6
 
   /// The name of the JSON file inside the package.
   static let contentsName = "document.json"
@@ -135,7 +135,7 @@ extension DocumentContents {
   }
 }
 
-/// The JSON representation of a document, version 5.
+/// The JSON representation of a document, version 6.
 struct DocumentFile: Codable {
   /// The keys every version keeps, read before the rest of the file.
   struct Header: Decodable {
@@ -154,6 +154,48 @@ struct DocumentFile: Codable {
     var pdf: PDFFile?
     /// Version 4 and later; absent on a page without highlights.
     var highlights: [HighlightFile]?
+    /// Version 6 and later; absent on a page without text boxes.
+    var texts: [TextFile]?
+    /// Version 6 and later; absent on a page without pictures.
+    var images: [ImageFile]?
+    /// Version 6 and later; absent on a page without formulas.
+    var latex: [LatexFile]?
+  }
+
+  struct LatexFile: Codable {
+    var id: UUID
+    var source: String
+    var packages: [String]
+    /// x, y, width, height.
+    var rect: [Double]
+    var color: [Double]
+    var fontSize: Double
+    /// The cached PDF.
+    var attachment: String
+  }
+
+  struct TextFile: Codable {
+    var id: UUID
+    var text: String
+    var x: Double
+    var y: Double
+    var width: Double
+    var font: String
+    var size: Double
+    var bold: Bool
+    var alignment: TextBox.Alignment
+    var color: [Double]
+    /// Absent on a box without a link.
+    var link: String?
+  }
+
+  struct ImageFile: Codable {
+    var id: UUID
+    var attachment: String
+    /// x, y, width, height.
+    var rect: [Double]
+    /// Absent on a picture without a link.
+    var link: String?
   }
 
   struct HighlightFile: Codable {
@@ -244,6 +286,30 @@ struct DocumentFile: Codable {
               rects: highlight.rects.map {
                 [$0.origin.x, $0.origin.y, $0.size.width, $0.size.height]
               }, color: highlight.color)
+          },
+        texts: page.textBoxes.isEmpty
+          ? nil
+          : page.textBoxes.map { box in
+            TextFile(
+              id: box.id, text: box.text, x: box.x, y: box.y, width: box.width,
+              font: box.fontName, size: box.size, bold: box.isBold, alignment: box.alignment,
+              color: box.color, link: box.link)
+          },
+        images: page.images.isEmpty
+          ? nil
+          : page.images.map {
+            ImageFile(
+              id: $0.id, attachment: $0.attachment,
+              rect: [$0.rect.origin.x, $0.rect.origin.y, $0.rect.width, $0.rect.height],
+              link: $0.link)
+          },
+        latex: page.formulas.isEmpty
+          ? nil
+          : page.formulas.map {
+            LatexFile(
+              id: $0.id, source: $0.source, packages: $0.packages,
+              rect: [$0.rect.origin.x, $0.rect.origin.y, $0.rect.width, $0.rect.height],
+              color: $0.color, fontSize: $0.fontSize, attachment: $0.attachment)
           })
     }
   }
@@ -286,9 +352,55 @@ extension DocumentFile.PageFile {
       pdfReference = PDFPageReference(attachment: pdf.attachment, index: pdf.page)
     }
     let highlights = try (self.highlights ?? []).map { try $0.highlight() }
+    let textBoxes = try (texts ?? []).map { try $0.textBox() }
+    let images = try (self.images ?? []).map { try $0.image() }
+    let formulas = try (latex ?? []).map { try $0.formula() }
     return DocumentContents.PageContents(
       size: PageSize(width: width, height: height), background: pageBackground, layers: layers,
-      activeLayerID: activeLayer, pdf: pdfReference, highlights: highlights)
+      activeLayerID: activeLayer, pdf: pdfReference, highlights: highlights,
+      textBoxes: textBoxes, images: images, formulas: formulas)
+  }
+}
+
+extension DocumentFile.LatexFile {
+  /// Builds the placed formula.
+  ///
+  /// - Throws: ``DocumentFormatError/corrupted(_:)`` if the attachment name is invalid, the
+  ///   rectangle is not four finite numbers with a positive size, the color does not have four
+  ///   components or the font size is not a positive number.
+  func formula() throws -> PageFormula {
+    guard DocumentContents.isValidAttachmentName(attachment) else {
+      throw DocumentFormatError.corrupted("formula attachment name \(attachment) is invalid")
+    }
+    guard rect.count == 4, rect.allSatisfy(\.isFinite), rect[2] > 0, rect[3] > 0 else {
+      throw DocumentFormatError.corrupted("formula with a malformed rectangle")
+    }
+    guard color.count == 4, color.allSatisfy(\.isFinite), fontSize.isFinite, fontSize > 0 else {
+      throw DocumentFormatError.corrupted("formula with a malformed color or font size")
+    }
+    return PageFormula(
+      id: id, source: source, packages: packages,
+      rect: CGRect(x: rect[0], y: rect[1], width: rect[2], height: rect[3]), color: color,
+      fontSize: fontSize, attachment: attachment)
+  }
+}
+
+extension DocumentFile.ImageFile {
+  /// Builds the placed picture.
+  ///
+  /// - Throws: ``DocumentFormatError/corrupted(_:)`` if the attachment name is invalid or the
+  ///   rectangle is not four finite numbers with a positive width and height.
+  func image() throws -> PageImage {
+    guard DocumentContents.isValidAttachmentName(attachment) else {
+      throw DocumentFormatError.corrupted("image attachment name \(attachment) is invalid")
+    }
+    guard rect.count == 4, rect.allSatisfy(\.isFinite), rect[2] > 0, rect[3] > 0 else {
+      throw DocumentFormatError.corrupted("image with a malformed rectangle")
+    }
+    return PageImage(
+      id: id, attachment: attachment,
+      rect: CGRect(x: rect[0], y: rect[1], width: rect[2], height: rect[3]),
+      link: try ObjectLink.validated(link))
   }
 }
 
@@ -307,6 +419,24 @@ extension DocumentFile.HighlightFile {
     return Highlight(
       id: id, rects: rects.map { CGRect(x: $0[0], y: $0[1], width: $0[2], height: $0[3]) },
       color: color)
+  }
+}
+
+extension DocumentFile.TextFile {
+  /// Builds the text box.
+  ///
+  /// - Throws: ``DocumentFormatError/corrupted(_:)`` if the color does not have four
+  ///   components or a value is not a finite number.
+  func textBox() throws -> TextBox {
+    guard color.count == 4 else {
+      throw DocumentFormatError.corrupted("text box color without four components")
+    }
+    guard (color + [x, y, width, size]).allSatisfy(\.isFinite) else {
+      throw DocumentFormatError.corrupted("text box with a value that is not a finite number")
+    }
+    return TextBox(
+      id: id, text: text, x: x, y: y, width: width, fontName: font, size: size, isBold: bold,
+      alignment: alignment, color: color, link: try ObjectLink.validated(link))
   }
 }
 

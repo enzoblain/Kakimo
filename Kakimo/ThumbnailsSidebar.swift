@@ -25,7 +25,9 @@ struct ThumbnailsSidebar: View {
     ) {
       ForEach(Array(document.pages.enumerated()), id: \.element.id) { index, page in
         VStack(spacing: 4) {
-          PageThumbnail(page: page, pdfPage: document.pdfPage(of: page), width: thumbnailWidth)
+          PageThumbnail(
+            page: page, pdfPage: document.pdfPage(of: page), width: thumbnailWidth,
+            images: document.image(named:), formulas: document.formulaPage(named:))
           Text("\(index + 1)").font(.caption).foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity)
@@ -44,7 +46,8 @@ struct ThumbnailsSidebar: View {
   }
 }
 
-/// A small picture of one page: its paper or PDF page, highlights and visible strokes.
+/// A small picture of one page: its paper or PDF page, highlights, pictures, formulas,
+/// visible strokes and text boxes.
 struct PageThumbnail: View {
   /// The page to draw. Reading its layers here makes the picture follow every edit and undo.
   let page: Page
@@ -52,12 +55,19 @@ struct PageThumbnail: View {
   let pdfPage: CGPDFPage?
   /// The thumbnail's width, in points; the height follows the page's proportions.
   let width: CGFloat
+  /// Finds the decoded picture of an attachment name.
+  let images: (String) -> CGImage?
+  /// Finds the cached PDF page of a formula.
+  let formulas: (String) -> CGPDFPage?
 
   var body: some View {
     let size = page.size
     let background = page.background
     let highlights = page.highlights
     let strokes = page.visibleStrokes
+    let pictures = page.images
+    let formulaObjects = page.formulas
+    let textBoxes = page.textBoxes
     let scale = width / size.width
     Canvas { context, _ in
       context.withCGContext { cgContext in
@@ -70,7 +80,10 @@ struct PageThumbnail: View {
           BackgroundRenderer.draw(background, size: size, in: cgContext, zoom: scale)
         }
         HighlightRenderer.draw(highlights, in: cgContext)
+        ImageRenderer.draw(pictures, source: images, in: cgContext)
+        FormulaRenderer.draw(formulaObjects, source: formulas, in: cgContext)
         StrokeRenderer.draw(strokes, in: cgContext)
+        TextRenderer.draw(textBoxes, in: cgContext)
       }
     }
     .frame(width: width, height: size.height * scale)

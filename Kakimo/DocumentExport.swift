@@ -79,7 +79,10 @@ enum DocumentExport {
             format.fileExtension)
           switch format {
           case .png:
-            guard let data = ImageExporter.png(of: page, pdfPage: pdfPage, scope: job.scope)
+            guard
+              let data = ImageExporter.png(
+                of: page, pdfPage: pdfPage, scope: job.scope, images: document.image(named:),
+                formulas: document.formulaPage(named:))
             else { throw ExportError.render(job.name) }
             try data.write(to: url, options: .atomic)
           case .svg:
