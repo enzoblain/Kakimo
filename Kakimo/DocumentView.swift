@@ -6,6 +6,12 @@ import SwiftUI
 struct DocumentView: View {
   /// The margin around the page, in points.
   private let margin: CGFloat = 24
+  /// The room between the window edge and the pages: the margin plus the extra scroll space.
+  private var contentMargin: CGFloat { metrics.contentMargin }
+  /// The canvas spacing under the current settings.
+  private var metrics: CanvasMetrics {
+    CanvasMetrics(margin: margin, extraScroll: GeneralSettingsStore.shared.settings.extraScroll)
+  }
   /// How far a pasted copy sits from the original, so it does not hide it.
   private static let pasteOffset = 12.0
 
@@ -56,7 +62,11 @@ struct DocumentView: View {
   /// The scroll position, driven by code so zooming can keep its anchor still.
   @State private var scrollPosition = ScrollPosition(edge: .top)
   /// How the pages are arranged on the canvas.
-  @State private var layout: PageLayout = .single
+  @AppStorage("viewLayout") private var savedLayout = PageLayout.single.storageKey
+  private var layout: PageLayout {
+    get { PageLayout(storageKey: savedLayout) ?? .single }
+    nonmutating set { savedLayout = newValue.storageKey }
+  }
   /// Empty cells before the first page, so a cover can sit alone.
   @State private var firstPageOffset = 0
   /// Whether rows read from right to left.
@@ -271,7 +281,7 @@ struct DocumentView: View {
   private var scroller: some View {
     ScrollView([.horizontal, .vertical]) {
       pageStack
-        .padding(margin)
+        .padding(contentMargin)
         // At least the viewport, so a page smaller than the window stays centered.
         .frame(
           minWidth: viewport.size.width, minHeight: viewport.size.height
@@ -376,7 +386,8 @@ struct DocumentView: View {
     let rows = arrangement.rows(pageCount: document.pages.count)
     let sizes = document.pages.map(\.size)
     let rowHeights = rows.map { row in (row.map { sizes[$0].height }.max() ?? 0) * zoom }
-    let contentHeight = rowHeights.reduce(Double(margin) * Double(rows.count + 1), +)
+    let contentHeight = rowHeights.reduce(
+      Double(margin) * Double(rows.count - 1) + 2 * Double(contentMargin), +)
     let widths: [Double] = rows.map { row in
       row.reduce(0.0) { $0 + sizes[$1].width * zoom } + Double(margin) * Double(row.count - 1)
     }
@@ -389,7 +400,8 @@ struct DocumentView: View {
     guard
       let page = PageNavigation.page(
         at: probe, rows: rows, sizes: sizes, zoom: zoom, margin: Double(margin),
-        canvasWidth: max(Double(viewport.size.width), widest + 2 * Double(margin)),
+        outerMargin: Double(contentMargin),
+        canvasWidth: max(Double(viewport.size.width), widest + 2 * Double(contentMargin)),
         horizontal: layout.scrollsHorizontally),
       page != current
     else { return }
@@ -409,7 +421,9 @@ struct DocumentView: View {
         }
         Divider()
         Button("Fit Width") { fitToWidth() }
-        Button("Fit Page") { setZoom(Zoom.fit(page: fitSize, in: viewport.size, margin: margin)) }
+        Button("Fit Page") {
+          fit(metrics.fitPage(fitSize, in: viewport.size))
+        }
       }
       .menuStyle(.button).buttonStyle(.plain).fixedSize()
       .accessibilityLabel("Zoom")
@@ -429,7 +443,7 @@ struct DocumentView: View {
           zoomIn: { setZoom(Zoom.stepped(from: zoom, zoomingIn: true)) },
           zoomOut: { setZoom(Zoom.stepped(from: zoom, zoomingIn: false)) },
           actualSize: { setZoom(realSizeZoom ?? 1) },
-          fit: { setZoom(Zoom.fit(page: fitSize, in: viewport.size, margin: margin)) },
+          fit: { fit(metrics.fitPage(fitSize, in: viewport.size)) },
           fitWidth: { fitToWidth() }
         )
       )
@@ -1016,8 +1030,9 @@ struct DocumentView: View {
       eraserDiameter: (tool.eraserMode == nil ? pens[.partialEraser] : activePen)?.width
         ?? ToolSizes.defaultEraser,
       onPaletteColor: { index in
-        if ColorPalette.swatches.indices.contains(index) {
-          applyQuickColor(ColorPalette.swatches[index].color)
+        let swatches = PaletteStore.shared.swatches
+        if swatches.indices.contains(index) {
+          applyQuickColor(swatches[index].color)
         }
       },
       snapsToGrid: snapsToGrid, snapsAngles: snapsAngles, showsSetSquare: showsSetSquare,
@@ -1045,7 +1060,10 @@ struct DocumentView: View {
       textSelection: textSelection?.page === page ? textSelection?.selection.rects ?? [] : [],
       onSelectText: { pickText(on: page, $0) },
       onSample: recordSample,
-      onStroke: { page.add($0) }, onReplaceStrokes: { page.add($1, replacing: $0) },
+      onStroke: {
+        page.add($0)
+        addPageAfterDrawingOnLast(page)
+      }, onReplaceStrokes: { page.add($1, replacing: $0) },
       onEraseStart: { page.beginErasure() },
       onErase: { page.erase(leaving: $0) }, onEraseEnd: { page.endErasure() },
       onSelect: { strokes, objects, extending in
@@ -1066,7 +1084,9 @@ struct DocumentView: View {
         place(data, on: page, centeredAt: point, fitting: area)
       },
       onInsertSpace: { document.insertSpace(at: $0, amount: $1, onPage: index, above: $2) },
-      onTransform: { page.apply($0) },
+      onTransform: {
+        page.apply($0, preservesLineWidth: DrawingSettingsStore.shared.settings.preservesLineWidth)
+      },
       onCopy: { copySelection(of: page) }, onPaste: { paste(into: page) }
     )
     .overlay(alignment: .bottom) {
@@ -1212,6 +1232,17 @@ struct DocumentView: View {
     )
   }
 
+  /// Appends an empty page after drawing on the last one, when the setting asks for it; the
+  /// view stays where it is.
+  private func addPageAfterDrawingOnLast(_ page: Page) {
+    guard GeneralSettingsStore.shared.settings.autoAddsLastPage,
+      page === document.pages.last
+    else { return }
+    let shown = currentIndex
+    insertPage(at: document.pages.count)
+    currentIndex = shown
+  }
+
   /// Inserts a new page at a position and shows it. Without a chosen default template, the new
   /// page keeps the paper format of the page before it.
   private func insertPage(at index: Int) {
@@ -1245,7 +1276,7 @@ struct DocumentView: View {
 
   /// Zooms so the current row of pages fills the window's width, as Xournal++'s fit does.
   private func fitToWidth() {
-    setZoom(Zoom.fitWidth(fitSize.width, in: viewport.size, margin: margin))
+    fit(metrics.fitWidth(fitSize.width, in: viewport.size))
   }
 
   /// Applies the opening zoom the first time the window has a size.
@@ -1255,15 +1286,26 @@ struct DocumentView: View {
     switch openingZoom {
     case .actualSize: break
     case .fitWidth: fitToWidth()
-    case .fitPage: setZoom(Zoom.fit(page: fitSize, in: viewport.size, margin: margin))
+    case .fitPage: fit(metrics.fitPage(fitSize, in: viewport.size))
     }
   }
 
   /// Toggles between the width fit and the real size under the pointer, as a two-finger
   /// double tap does in Preview.
   private func smartZoom(at location: CGPoint) {
-    let width = Zoom.fitWidth(fitSize.width, in: viewport.size, margin: margin)
-    setZoom(abs(zoom - width) < 0.01 ? (realSizeZoom ?? 1) : width, anchor: location)
+    let width = metrics.fitWidth(fitSize.width, in: viewport.size)
+    if abs(zoom - width) < 0.01 {
+      setZoom(realSizeZoom ?? 1, anchor: location)
+    } else {
+      fit(width)
+    }
+  }
+
+  /// Applies a fit zoom, then brings the current page into view: with extra scroll space the
+  /// anchored scroll alone could leave the window on the empty room around the pages.
+  private func fit(_ requested: Double) {
+    setZoom(requested)
+    if metrics.extraScroll > 0 { show(current) }
   }
 
   /// Sets the zoom and scrolls so the point under `anchor` (the viewport center by default)
@@ -1274,7 +1316,7 @@ struct DocumentView: View {
     let fixed = anchor ?? CGPoint(x: viewport.size.width / 2, y: viewport.size.height / 2)
     let offset = Zoom.offset(
       keeping: fixed, from: viewport.offset, page: pageSize, in: viewport.size,
-      margin: margin, oldZoom: zoom, newZoom: new)
+      margin: contentMargin, oldZoom: zoom, newZoom: new)
     zoom = new
     scrollPosition.scrollTo(point: offset)
   }
@@ -1517,7 +1559,23 @@ struct NightMode: ViewModifier {
   let isOn: Bool
 
   func body(content: Content) -> some View {
-    if isOn { content.colorInvert() } else { content }
+    if isOn {
+      let settings = GeneralSettingsStore.shared.settings
+      // Inversion makes the paper black and the ink white; the steps of `NightRecolor` then map
+      // black to the paper color and white to the ink color, whichever is lighter.
+      let recolor = NightRecolor(paper: settings.nightPaper, ink: settings.nightInk)
+      content.colorInvert()
+        .colorMultiply(Self.color(recolor.multiply))
+        .overlay(Self.color(recolor.difference).blendMode(.difference).allowsHitTesting(false))
+        .overlay(Self.color(recolor.add).blendMode(.plusLighter).allowsHitTesting(false))
+        .compositingGroup()
+    } else {
+      content
+    }
+  }
+
+  private static func color(_ c: [Double]) -> Color {
+    Color(.sRGB, red: c[0], green: c[1], blue: c[2])
   }
 }
 

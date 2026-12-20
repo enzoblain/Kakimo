@@ -53,6 +53,21 @@ struct PaperCommands: View {
       ForEach(Self.sizes, id: \.size) { Text($0.name).tag($0.size) }
     }
     .disabled(actions == nil)
+    Button("Custom Paper Color…") {
+      guard let actions, let color = PaperDialogs.chooseColor(current: actions.paper.paperColor)
+      else { return }
+      var paper = actions.paper
+      paper.paperColor = color
+      actions.setPaper(paper)
+    }
+    .disabled(actions == nil)
+    Button("Custom Page Size…") {
+      guard let actions, let size = PaperDialogs.chooseSize(current: actions.pageSize) else {
+        return
+      }
+      actions.setPageSize(size)
+    }
+    .disabled(actions == nil)
     Button("Apply Paper to All Pages") {
       if let paper = actions?.paper { actions?.setPaperOnAllPages(paper) }
     }

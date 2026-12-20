@@ -66,13 +66,16 @@ public struct DrawingSettings: Codable, Equatable, Sendable {
   public var cursor: CursorStyle
   /// The tool the Default Tool command selects.
   public var defaultTool: DefaultTool
+  /// Whether resizing a selection keeps the width of its strokes; when off, widths scale with it.
+  public var preservesLineWidth: Bool
 
   /// Creates settings; the defaults match Xournal++'s.
   public init(
     pressureSensitivity: Bool = true, minimumPressure: Double = 0.05,
     pressureMultiplier: Double = 1, smoothing: Smoothing = .none, smoothingBuffer: Int = 4,
     deadzone: Double = 0, filtersShortStrokes: Bool = false, filterLength: Double = 2.83,
-    filterDuration: Double = 0.15, cursor: CursorStyle = .dot, defaultTool: DefaultTool = .pen
+    filterDuration: Double = 0.15, cursor: CursorStyle = .dot, defaultTool: DefaultTool = .pen,
+    preservesLineWidth: Bool = true
   ) {
     self.pressureSensitivity = pressureSensitivity
     self.minimumPressure = min(max(minimumPressure, 0), 1)
@@ -85,6 +88,7 @@ public struct DrawingSettings: Codable, Equatable, Sendable {
     self.filterDuration = max(filterDuration, 0)
     self.cursor = cursor
     self.defaultTool = defaultTool
+    self.preservesLineWidth = preservesLineWidth
   }
 
   /// Decodes settings, keeping the default for any field the saved data lacks.
@@ -110,7 +114,9 @@ public struct DrawingSettings: Codable, Equatable, Sendable {
         ?? base.filterDuration,
       cursor: try values.decodeIfPresent(CursorStyle.self, forKey: .cursor) ?? base.cursor,
       defaultTool: try values.decodeIfPresent(DefaultTool.self, forKey: .defaultTool)
-        ?? base.defaultTool)
+        ?? base.defaultTool,
+      preservesLineWidth: try values.decodeIfPresent(Bool.self, forKey: .preservesLineWidth)
+        ?? base.preservesLineWidth)
   }
 
   /// The pressure a stroke records for a reported one.

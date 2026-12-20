@@ -708,6 +708,8 @@ final class StrokeInputView: NSView, NSUserInterfaceValidations {
   private var activeButton: Int?
   /// Whether the gesture in progress is dropped: a resting palm or an unassigned button.
   private var ignoringGesture = false
+  /// Drag events still to drop at the start of the current pen gesture.
+  private var leadingEventsLeft = 0
   /// The tool of the gesture in progress: the selected one, or the one its button is assigned to.
   private var gestureTool: DrawingTool = .pen
   /// The eraser mode of the gesture in progress, `nil` while drawing or between gestures.
@@ -895,6 +897,11 @@ final class StrokeInputView: NSView, NSUserInterfaceValidations {
     case .partialEraser: .partialEraser
     case .strokeEraser: .strokeEraser
     case .hand: .hand
+    case .highlighter: .highlighter
+    case .whiteout: .whiteout
+    case .laser: .laser
+    case .selectRectangle: .selectRectangle
+    case .text: .text
     case .none: nil
     }
   }
@@ -907,6 +914,7 @@ final class StrokeInputView: NSView, NSUserInterfaceValidations {
     activeButton = event.buttonNumber
     let settings = InputSettingsStore.shared.settings
     let isTablet = isTabletEvent(event)
+    leadingEventsLeft = isTablet ? settings.ignoredLeadingEvents : 0
     let button = InputButton.resolve(
       buttonNumber: event.buttonNumber, isTablet: isTablet, isEraserEnd: tabletDevice == .eraser)
     // A resting palm, or a button assigned to nothing, is ignored until its release, whatever
@@ -1805,6 +1813,10 @@ final class StrokeInputView: NSView, NSUserInterfaceValidations {
 
   private func move(_ event: NSEvent) {
     guard event.buttonNumber == activeButton, !ignoringGesture else { return }
+    if leadingEventsLeft > 0 {
+      leadingEventsLeft -= 1
+      return
+    }
     if gestureTool == .image {
       imageToolDrag?.current = convert(event.locationInWindow, from: nil)
       needsDisplay = true

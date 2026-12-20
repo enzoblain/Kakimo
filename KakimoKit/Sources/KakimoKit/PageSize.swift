@@ -46,3 +46,40 @@ extension PageSize {
   /// The size turned a quarter turn: portrait becomes landscape and the reverse.
   public var rotated: PageSize { PageSize(width: height, height: width) }
 }
+
+extension PageSize {
+  /// A unit the paper format dialog measures in.
+  public enum Unit: String, CaseIterable, Sendable {
+    case millimetres, centimetres, inches, points
+
+    /// Points in one of the unit.
+    public var pointsPerUnit: Double {
+      switch self {
+      case .millimetres: 72 / 25.4
+      case .centimetres: 72 / 2.54
+      case .inches: 72
+      case .points: 1
+      }
+    }
+  }
+
+  /// The smallest and largest side a page may have, in points.
+  public static let sideRange: ClosedRange<Double> = 36...14_400
+
+  /// Creates a size from dimensions in a unit.
+  ///
+  /// - Parameters:
+  ///   - width: The width, in `unit`.
+  ///   - height: The height, in `unit`.
+  ///   - unit: The unit both are given in.
+  ///
+  /// The initializer fails when a side is not a finite length within ``sideRange``.
+  public init?(width: Double, height: Double, unit: Unit) {
+    let w = width * unit.pointsPerUnit
+    let h = height * unit.pointsPerUnit
+    guard w.isFinite, h.isFinite, Self.sideRange.contains(w), Self.sideRange.contains(h) else {
+      return nil
+    }
+    self.init(width: w, height: h)
+  }
+}

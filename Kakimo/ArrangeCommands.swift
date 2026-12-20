@@ -58,8 +58,8 @@ struct ArrangeCommands: View {
       Button("Move to Layer Below") { actions?.moveToLayer(false) }
       Divider()
       Menu("Color") {
-        ForEach(ColorPalette.swatches, id: \.name) { swatch in
-          Button(LocalizedStringKey(swatch.name)) { actions?.recolor(swatch.color) }
+        ForEach(PaletteStore.shared.entries) { entry in
+          Button(LocalizedStringKey(entry.swatch.name)) { actions?.recolor(entry.swatch.color) }
         }
       }
       Menu("Stroke Width") {

@@ -80,7 +80,8 @@ struct StyleControls: View {
   private var palette: some View {
     VStack(alignment: .leading, spacing: 8) {
       LazyVGrid(columns: Array(repeating: GridItem(.fixed(22), spacing: 6), count: 6), spacing: 6) {
-        ForEach(ColorPalette.swatches, id: \.name) { swatch in
+        ForEach(PaletteStore.shared.entries) { entry in
+          let swatch = entry.swatch
           Button {
             pen.color = [swatch.color[0], swatch.color[1], swatch.color[2], pen.opacity]
           } label: {
@@ -131,8 +132,11 @@ enum QuickStyle {
   static let colorNames = ["Black", "Blue", "Red", "Green", "Yellow", "Orange", "Magenta"]
 
   /// The swatches of ``colorNames``.
-  static var swatches: [ColorPalette.Swatch] {
-    colorNames.compactMap { name in ColorPalette.swatches.first { $0.name == name } }
+  @MainActor static var swatches: [ColorPalette.Swatch] {
+    let palette = PaletteStore.shared.swatches
+    let named = colorNames.compactMap { name in palette.first { $0.name == name } }
+    // A palette without the default names offers its first colors instead.
+    return named.count == colorNames.count ? named : Array(palette.prefix(colorNames.count))
   }
 
   /// The five preset sizes of a tool, in points, thinnest first: Xournal++'s for the pen, the
@@ -159,7 +163,8 @@ struct QuickColors: View {
 
   var body: some View {
     HStack(spacing: 4) {
-      ForEach(QuickStyle.swatches, id: \.name) { swatch in
+      // By position: an edited palette may hold two swatches with the same name and color.
+      ForEach(Array(QuickStyle.swatches.enumerated()), id: \.offset) { _, swatch in
         let isChosen =
           selected.map { Array($0.prefix(3)) == Array(swatch.color.prefix(3)) } ?? false
         Button {

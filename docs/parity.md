@@ -47,7 +47,7 @@ Counts are at the end.
 | Corner resize keeps aspect ratio | Corners scale uniformly (single factor `f`); sides stretch one axis | Shift frees the corners | ✅ | `SelectionGeometry.edit(keepsAspectRatio:)` |
 | Mirroring by dragging past the opposite edge | Allowed (negative scale) | Not kept: text boxes, pictures and formulas are upright rectangles that cannot be mirrored, so a mixed selection would only flip its ink; the scale stops at 5 % instead | ⏭ out of scope (reason in the adaptation column) | `SelectionGeometry.minimumScale` |
 | Resize snaps to the grid | Moving edge snaps | Same; Option inverts | ✅ | `SelectionGeometry.edit(gridSpacing:)` |
-| Line width on resize | Scaled with the selection unless "Preserve line width" setting | Widths are kept, as with Xournal++'s "Preserve line width"; the setting itself belongs to the saved settings of task 9.10 | ⏭ handed to 9.10 (in its roadmap "done when") | `Kit/StrokeTransform.transformed(by:)` |
+| Line width on resize | Scaled with the selection unless "Preserve line width" setting | Settings ▸ Drawing ▸ Keep line width when resizing (on by default) | ✅ | `Kit/StrokeTransform.transformed(by:)` |
 | Rotation handle | Round handle to the **right** of the box; drag rotates around centre; cursor turns | Above the box on a stem, as in Keynote | ✅ | `SelectionGeometry.position(.rotate)` |
 | Rotation snapping | Angle snaps to 15° multiples within tolerance (0.30) when Rotation Snapping is on (Edit menu toggle) | The "Snap to 15° Angles" toggle, or Shift while dragging | ✅ | `SIV.pendingEdit`, `SelectionGeometry.edit(snapsAngle:)` |
 | Rotation of images/text | Elements rotate with the selection (strokes; images/text via transformation) | Text boxes, pictures and formulas turn around the centre with the ink but stay upright: a rotated frame needs a file-format change, part of the objects task 9.4 | ✅ the rotation handle turns text boxes, pictures and formulas (a new `angle` in file format 7); selection frames and hit tests use the turned outline's bounding box | `Kit/Page+Transform.transformSelection`, `Kit/TextBox.frame` |
@@ -74,7 +74,7 @@ Counts are at the end.
 |---|---|---|---|---|
 | Pen tool selectable from menu and shortcut | Tools ▸ Pen, Ctrl+Shift+P | Tools menu + shortcut (e.g. single key P on the canvas, or ⌃⌘P) | ✅ Tools ▸ Pen ⌃⌘P, toolbar and toolbox | `ToolCommands`, `Kit/KeyboardShortcuts` |
 | Thickness presets | 5 sizes: very fine 0.42, fine 0.85, medium 1.41, thick 2.26, very thick 5.67 pt (menu Pen Options + toolbar) | Same presets in the Style popover + slider | ✅ five presets (0.42–5.67 pt) as toolbar buttons and in the Style popover, plus the slider | `ToolSizes.pen`, `StyleControls.presets`, `QuickWidths` |
-| Colour palette | Palette file (GIMP .gpl, editable in Settings), toolbar colour buttons, custom colour chooser | Same; system colour panel | ⏭ 11 swatches + system colour panel ✅; an editable palette file is handed to 9.10 (Customisation) | `Kit/ColorPalette.swift` |
+| Colour palette | Palette file (GIMP .gpl, editable in Settings), toolbar colour buttons, custom colour chooser | Same; system colour panel | ✅ editable palette (add, rename, recolour, reorder, remove), GIMP `.gpl` import and export, reset; keys 1–0 pick its first ten colours | `App/PaletteSettingsView.swift`, `Kit/ColorPalette` |
 | Number keys pick palette colours | 1–9, 0 pick colours 1–10 | Same when the canvas has focus | ✅ 1–9 and 0 pick the first ten swatches while a drawing tool is selected | `SIV.keyDown`, `DV.applyQuickColor` |
 | Opacity | Pen has no opacity (only fill opacity); highlighter is translucent | Slider | ✅ (Kakimo extra: 10–100 %) | `StyleControls` |
 | Pressure sensitivity | On/off setting, minimum pressure (0.05), pressure multiplier | Same in Settings ▸ Input | ✅ Settings ▸ Drawing: on/off, minimum pressure, multiplier | `DrawingSettings.adjustedPressure`, `SIV.add` |
@@ -242,14 +242,14 @@ Counts are at the end.
 | New Page Before | Journal menu | Page menu, thumbnail context menu | ✅ | `DV.insertPage`, `Kit/Document.insertPage` |
 | New Page After (current) | Ctrl+D | Page ▸ New Page (⇧⌘N), inserted after the current page | ✅ | `DV.insertPage` |
 | New Page at End | Journal menu | Page menu | ✅ | `DV.pageActions.addAtEnd` |
-| Auto-add empty last page | Setting: when scrolling past / drawing on the last page | Same | ⏭ handed to task 9.10 (it is a saved setting; needs the settings pane and the drawing-end hook there) | — |
+| Auto-add empty last page | Setting: when scrolling past / drawing on the last page | Settings ▸ General ▸ Add a page when drawing on the last one | ✅ a stroke on the last page appends an empty page; the view stays | `DV.addPageAfterDrawingOnLast` |
 | Duplicate page | Yes | Page menu | ✅ | `Kit/Document.duplicatePage` |
 | Delete page | Ctrl+Shift+Delete, undoable | ⇧⌘⌫ | ✅ Page ▸ Delete Page (⇧⌘⌫), thumbnail context menu; undoable; refused on the last page | `DV.pageActions.delete` |
 | Move page up/down | Journal menu, sidebar buttons | ⌥⌘↑ / ⌥⌘↓ | ✅ | `KakimoApp` Page menu |
 | Reorder by drag in thumbnails | Yes | Same | ✅ | `App/ThumbnailsSidebar.swift` `.onMove` |
 | Thumbnail context menu (insert before/after, duplicate, move, delete) | Yes (`ui/sidebar.ui`) | Right-click menu | ✅ | `ThumbnailsSidebar` |
-| Paper format dialog | Presets (A3/A4/A5/Letter/Legal/custom), width/height in units, orientation | Sheet | 🟡 A3, A4, A5, US Letter, US Legal + Rotate Page ✅; the custom width/height sheet is ⏭ handed to task 9.10 (settings and units) | `App/PaperCommands.swift` |
-| Paper colour | Colour chooser, any colour | Colour panel | ⏭ the 5 fixed colours stay; the free colour chooser is handed to task 9.10 with the editable colour palette | `PaperCommands.colors` |
+| Paper format dialog | Presets (A3/A4/A5/Letter/Legal/custom), width/height in units, orientation | Page ▸ Custom Page Size… (width, height, mm/cm/in/pt) | ✅ presets, Rotate Page and the custom sheet | `App/PaperDialogs.swift`, `Kit/PageSize.init(width:height:unit:)` |
+| Paper colour | Colour chooser, any colour | Page ▸ Custom Paper Color… (colour well) | ✅ five presets and any colour | `App/PaperDialogs.swift` |
 | Backgrounds | Plain, lined, ruled (lined+margin), graph, dotted, isometric dotted, isometric graph (+ PDF) | Same | ✅ plain, ruled, ruled+margin, grid, dots, isometric graph (`isometric`), isometric dots (`isometricDots`, format 8) | `Kit/PageBackground.Style` |
 | Apply background to all pages | "Apply to current page" / "Apply to all pages" | Same | ✅ Page ▸ Apply Paper to All Pages, one undo step | `Kit/Document.setBackgroundOnAllPages` |
 | Page template (settings for new pages), save/load template | Configure Page Template dialog | Templates submenu | ✅ save page setup, apply, new document from template, default for new pages | `App/TemplateCommands.swift`, `Kit/PageTemplateStore.swift` |
@@ -311,10 +311,10 @@ Counts are at the end.
 | Full screen | F11 | ⌃⌘F, green button | ✅ (system) | system |
 | Show/hide toolbar / sidebar / menubar | F9 / F12 / F10 | View ▸ Hide Toolbar, sidebar toggles | ✅ toolbar (system), thumbnails toggle ⌥⌘2, outline toggle; menubar n/a | `KakimoApp`, `DV` |
 | Dark mode of the app | Theme variant setting | System appearance | ✅ | system |
-| Night mode / recolour pages | "Recolor drawing area" with dark/light colours | Toggle | ✅ colour inversion (⌥⌘N), sidebar previews inverted too. ⏭ custom dark/light colours: a setting, handed to 9.10 | `DV` NightMode |
+| Night mode / recolour pages | "Recolor drawing area" with dark/light colours | Toggle; Settings ▸ General ▸ Night Mode Colors | ✅ inversion (⌥⌘N) with chosen paper and ink colours, sidebar previews too | `DV` NightMode |
 | Real-scale calibration | DPI calibration with ruler (Settings) | Settings ▸ Display | ✅ + ruler at Actual Size | `App/DisplaySettings.swift` |
 | Current-page border colour, background between pages, page shadow | Settings | — | ✅ shadow; colours not configurable (fine) | `DV.PageView` |
-| Scroll beyond page edges | "Unlimited scrolling" / extra space settings | — | ⏭ a setting, handed to 9.10 | — |
+| Scroll beyond page edges | "Unlimited scrolling" / extra space settings | Settings ▸ General ▸ Extra Space Around Pages | ✅ 0–2000 pt of extra scroll room on every side | `DV.scroller` |
 
 ## 19. Navigation
 
@@ -337,7 +337,7 @@ Counts are at the end.
 | Recent documents | File ▸ Recent | File ▸ Open Recent | ✅ | system |
 | Autosave | Every N minutes to a backup file (setting) | Autosave in place, versions | ✅ | `KakimoDocument` |
 | Crash recovery | Recovery of autosave file on next launch | NSDocument restore | ✅ 🖐 kill the app mid-edit, relaunch: document reopens with the edits | `KakimoDocument` |
-| Autoload last document on start | Setting | Window restoration | ⏭ system window restoration works but is a Setting; the "reopen last document" choice is handed to task 9.10 (settings) | system |
+| Autoload last document on start | Setting | Settings ▸ General ▸ Reopen the last document at launch | ✅ opens the most recent document when only an untitled one is open | `App/KakimoApp.swift` AppDelegate |
 | Default save / export names | Placeholders setting | Document name | ✅ the sheet proposes the document's name | `App/DocumentExport.documentName` |
 | Export as PDF | File ▸ Export as PDF + dialog | ⇧⌘E | ✅ all pages, vector, text selectable | `DocumentExport.savePDF` |
 | Export dialog: page range (all / current / 1-3,5) | Yes | Save panel accessory | ✅ pages such as `1-3,5`, blank for all | `ExportOptions.parsePageRange`, `ExportAccessory` |
@@ -355,24 +355,24 @@ Counts are at the end.
 | Behaviour | Xournal++ | Mac adaptation | Kakimo status | Where |
 |---|---|---|---|---|
 | Palm rejection | Hand recognition (disable touch while pen near, timeout) | Ignore mouse/trackpad while pen in proximity | ✅ 🖐 rest the palm on a trackpad while the pen hovers: no ink | `Kit/InputSettings.rejects` |
-| Stylus button 1 / 2 mapping | Any tool, with colour/size/eraser type/drawing type overrides | Settings ▸ Input | 🟡 choices: Selected tool, Pen, Eraser, Stroke Eraser, Do Nothing only | `App/SettingsView.swift` |
+| Stylus button 1 / 2 mapping | Any tool, with colour/size/eraser type/drawing type overrides | Settings ▸ Input | ✅ choices: Selected tool, Pen, Highlighter, Whiteout, Eraser, Stroke Eraser, Laser, Select Rectangle, Text, Hand, Do Nothing (colour, size and drawing-type overrides stay with the toolbar) | `App/SettingsView.swift`, `Kit/ToolAssignment` |
 | Eraser end mapping | Same | Same | ✅ | same |
-| Mouse buttons left/middle/right/4/5 mapping | All five, any tool (middle = Hand by default) | Same | 🟡 right and middle only, same 5 choices, middle defaults to nothing | `Kit/InputButton` |
-| Ignore first N stylus events (artifact workaround) | Setting | — | ❌ | — |
+| Mouse buttons left/middle/right/4/5 mapping | All five, any tool (middle = Hand by default) | Same | ✅ right, middle, 4 and 5, same choices; middle defaults to Hand | `Kit/InputButton` |
+| Ignore first N stylus events (artifact workaround) | Setting | Settings ▸ Input ▸ Pen Workaround | ✅ 0 to 10 drag events dropped after a pen touches down | `Kit/InputSettings.ignoredLeadingEvents`, `SIV.move` |
 | Trackpad two-finger scroll | GTK scroll | Native | ✅ | `DV.scroller` |
 | Pen works in a background window on first click | — | acceptsFirstMouse | ✅ | `SIV.acceptsFirstMouse` |
-| Device test area / device list | Settings | — | ❌ (debug overlay in DEBUG builds only) | `App/InputDebugOverlay.swift` |
+| Device test area / device list | Settings | — | ⏭ debug overlay in DEBUG builds only; a device test area is a Linux/GTK diagnostic with no Mac need (the system reports tablets) | `App/InputDebugOverlay.swift` |
 
 ## 22. Customisation
 
 | Behaviour | Xournal++ | Mac adaptation | Kakimo status | Where |
 |---|---|---|---|---|
-| Customise toolbars (drag items, several toolbars, presets) | Toolbars ▸ Manage / Customize | Standard View ▸ Customize Toolbar… (NSToolbar palette) | 🟡 custom sheet: show/hide and reorder 13 controls; not the system customization palette | `App/ToolbarCustomization.swift` |
-| Floating toolbox | Appears at the pointer when a button mapped to "floating toolbox" is pressed / on tap | Palette | 🟡 permanent movable palette with 7 tools, placement saved | `FloatingToolbox` |
-| Editable keyboard shortcuts | Via GTK accels (limited) | Settings ▸ Shortcuts | 🟡 23 commands editable with conflict detection; no tool shortcuts exist to edit | `Kit/KeyboardShortcuts.swift` |
-| Plugins | Lua: menu entries, toolbar buttons, shortcuts, API to document/tools; Plugin Manager enable/disable | JavaScript plugins menu | 🟡 JS plugins add menu commands; no toolbar buttons, no per-plugin shortcuts, no enable/disable manager | `Kit/Plugins/PluginHost.swift`, `App/PluginCommands.swift` |
+| Customise toolbars (drag items, several toolbars, presets) | Toolbars ▸ Manage / Customize | Standard View ▸ Customize Toolbar… (NSToolbar palette) | ⏭ custom sheet: show/hide and reorder 13 controls, kept instead of the NSToolbar palette (the toolbar mixes SwiftUI controls the palette cannot move) | `App/ToolbarCustomization.swift` |
+| Floating toolbox | Appears at the pointer when a button mapped to "floating toolbox" is pressed / on tap | Palette | ⏭ permanent movable palette with 7 tools, placement saved; a pointer-following toolbox does not fit a stylus-on-Mac flow | `FloatingToolbox` |
+| Editable keyboard shortcuts | Via GTK accels (limited) | Settings ▸ Shortcuts | ✅ 23 commands editable with conflict detection (tool shortcuts are task 9.11) | `Kit/KeyboardShortcuts.swift` |
+| Plugins | Lua: menu entries, toolbar buttons, shortcuts, API to document/tools; Plugin Manager enable/disable | JavaScript plugins menu | ⏭ JS plugins add menu commands; toolbar buttons, per-plugin shortcuts and a manager are out of the Mac plugin scope (`docs/plugins.md`) | `Kit/Plugins/PluginHost.swift`, `App/PluginCommands.swift` |
 | Languages | Many | English, French | ✅ (scope) | `Localizable.xcstrings` |
-| Settings saved | Yes | UserDefaults | ✅ input, drawing, tool styles, shortcuts, toolbar, display; ❌ snapping toggles, layout, zoom not saved | `*Store.swift` |
+| Settings saved | Yes | UserDefaults | ✅ input, drawing, tool styles, shortcuts, toolbar, display, palette, general (reopen last document, auto-add page, extra scroll, night colours), snapping toggles, page layout; zoom opens at the Display setting | `*Store.swift` |
 
 ## 23. Menus (complete Xournal++ list → Kakimo)
 
@@ -445,10 +445,10 @@ Counts are at the end.
 
 | Status | Count |
 |---|---|
-| ✅ same | 240 |
-| 🟡 partial / different | 23 |
-| ❌ missing | 13 |
-| ⏭ out of scope or handed to another task | 17 |
+| ✅ same | 252 |
+| 🟡 partial / different | 17 |
+| ❌ missing | 12 |
+| ⏭ out of scope or handed to another task | 12 |
 | 🖐 hand test needed | 2 rows whose status is 🖐 only, plus the 🖐 checks attached to other rows |
 
 ## The 15 most important gaps (priority order)

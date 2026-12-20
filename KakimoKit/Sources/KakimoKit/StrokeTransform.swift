@@ -67,11 +67,26 @@ extension Stroke {
   /// - Parameter transform: The map to apply.
   /// - Returns: The moved stroke.
   public func transformed(by transform: StrokeTransform) -> Stroke {
+    transformed(by: transform, scalingWidth: false)
+  }
+
+  /// Returns the stroke moved by a transform, optionally scaling its pen width with it.
+  ///
+  /// - Parameters:
+  ///   - transform: The map to apply.
+  ///   - scalingWidth: Whether the pen width follows the geometric mean of the scale factors.
+  /// - Returns: The moved stroke.
+  public func transformed(by transform: StrokeTransform, scalingWidth: Bool) -> Stroke {
     var copy = self
     copy.mapPoints { point in
       let moved = transform.apply(x: point.x, y: point.y)
       point.x = moved.x
       point.y = moved.y
+    }
+    if scalingWidth {
+      var pen = copy.pen
+      pen.width *= (abs(transform.scaleX * transform.scaleY)).squareRoot()
+      copy = Stroke(rebuilding: copy.points, from: copy, pen: pen)
     }
     return copy
   }
@@ -84,8 +99,8 @@ extension Stroke {
     self = Stroke(rebuilding: mapped, from: self)
   }
 
-  fileprivate init(rebuilding points: [StrokePoint], from other: Stroke) {
-    self.init(pen: other.pen, isPolyline: other.isPolyline, rawPoints: points)
+  fileprivate init(rebuilding points: [StrokePoint], from other: Stroke, pen: Pen? = nil) {
+    self.init(pen: pen ?? other.pen, isPolyline: other.isPolyline, rawPoints: points)
   }
 }
 

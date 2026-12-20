@@ -13,22 +13,24 @@ public enum PageNavigation {
   ///   - rows: The page indices of each row, as ``PageLayout/rows(pageCount:)`` returns them.
   ///   - sizes: The size of every page at 100 %.
   ///   - zoom: The zoom the pages are drawn at.
-  ///   - margin: The gap around and between pages, in points.
+  ///   - margin: The gap between pages and rows, in points.
+  ///   - outerMargin: The space between the canvas edge and the pages; `margin` when `nil`.
   ///   - canvasWidth: The width of the canvas, which rows are centered in.
   ///   - horizontal: Whether the pages sit in one strip that scrolls sideways.
   /// - Returns: The page whose box holds the point, or the nearest one when it falls in a gap
   ///   or outside the pages; `nil` for a document without pages.
   public static func page(
     at point: CGPoint, rows: [[Int]], sizes: [PageSize], zoom: Double, margin: Double,
-    canvasWidth: Double, horizontal: Bool
+    outerMargin: Double? = nil, canvasWidth: Double, horizontal: Bool
   ) -> Int? {
+    let outer = outerMargin ?? margin
     guard !rows.isEmpty, sizes.count == rows.reduce(0, { $0 + $1.count }) else { return nil }
     if horizontal {
       let strip =
         rows[0].reduce(0.0) { $0 + sizes[$1].width * zoom }
         + margin * Double(rows[0].count - 1)
       // The strip is centered when it is narrower than the canvas.
-      var left = max((canvasWidth - strip) / 2, margin)
+      var left = max((canvasWidth - strip) / 2, outer)
       var best = rows[0][0]
       for index in rows[0] {
         let width = sizes[index].width * zoom
@@ -38,7 +40,7 @@ public enum PageNavigation {
       }
       return best
     }
-    var top = margin
+    var top = outer
     var chosen = rows[0]
     for row in rows {
       if point.y >= top { chosen = row }
@@ -46,7 +48,7 @@ public enum PageNavigation {
     }
     let rowWidth =
       chosen.reduce(0.0) { $0 + sizes[$1].width * zoom } + margin * Double(chosen.count - 1)
-    var left = max((canvasWidth - rowWidth) / 2, margin)
+    var left = max((canvasWidth - rowWidth) / 2, outer)
     var best = chosen[0]
     for index in chosen {
       if point.x >= left { best = index }

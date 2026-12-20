@@ -4074,6 +4074,356 @@
           }
         }
       }
+    },
+    "Button 4": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bouton 4"
+          }
+        }
+      }
+    },
+    "Button 5": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bouton 5"
+          }
+        }
+      }
+    },
+    "Pen Workaround": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Contournement du stylet"
+          }
+        }
+      }
+    },
+    "Drops the first drag events of each pen stroke, for tablets that report a stray point": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ignore les premiers événements de chaque trait, pour les tablettes qui signalent un point parasite"
+          }
+        }
+      }
+    },
+    "Keep line width when resizing": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Garder l'épaisseur au redimensionnement"
+          }
+        }
+      }
+    },
+    "Palette": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Palette"
+          }
+        }
+      }
+    },
+    "General": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Général"
+          }
+        }
+      }
+    },
+    "Add Color": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajouter une couleur"
+          }
+        }
+      }
+    },
+    "Import…": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Importer…"
+          }
+        }
+      }
+    },
+    "Export…": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Exporter…"
+          }
+        }
+      }
+    },
+    "New Color": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nouvelle couleur"
+          }
+        }
+      }
+    },
+    "The first ten colors answer to the keys 1 to 9 and 0 while drawing.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les dix premières couleurs répondent aux touches 1 à 9 et 0 pendant le dessin."
+          }
+        }
+      }
+    },
+    "Could Not Use the Palette": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Palette inutilisable"
+          }
+        }
+      }
+    },
+    "The file is not a GIMP palette with at least one color.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le fichier n'est pas une palette GIMP contenant au moins une couleur."
+          }
+        }
+      }
+    },
+    "Documents": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Documents"
+          }
+        }
+      }
+    },
+    "Reopen the last document at launch": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rouvrir le dernier document au lancement"
+          }
+        }
+      }
+    },
+    "Add a page when drawing on the last one": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajouter une page en dessinant sur la dernière"
+          }
+        }
+      }
+    },
+    "Scrolling": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Défilement"
+          }
+        }
+      }
+    },
+    "Extra Space Around Pages": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Espace supplémentaire autour des pages"
+          }
+        }
+      }
+    },
+    "Night Mode Colors": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couleurs du mode nuit"
+          }
+        }
+      }
+    },
+    "Paper": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Papier"
+          }
+        }
+      }
+    },
+    "Reset Colors": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Réinitialiser les couleurs"
+          }
+        }
+      }
+    },
+    "Night mode inverts the pages, then tints white ink and black paper with these.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le mode nuit inverse les pages, puis teinte l'encre blanche et le papier noir avec ces couleurs."
+          }
+        }
+      }
+    },
+    "Custom Paper Color…": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couleur de papier personnalisée…"
+          }
+        }
+      }
+    },
+    "Custom Page Size…": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Taille de page personnalisée…"
+          }
+        }
+      }
+    },
+    "Click the color to choose any paper color.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cliquez sur la couleur pour choisir n'importe quelle couleur de papier."
+          }
+        }
+      }
+    },
+    "Set Color": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Appliquer la couleur"
+          }
+        }
+      }
+    },
+    "Custom Page Size": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Taille de page personnalisée"
+          }
+        }
+      }
+    },
+    "Set Size": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Appliquer la taille"
+          }
+        }
+      }
+    },
+    "Height": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hauteur"
+          }
+        }
+      }
+    },
+    "Unit": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unité"
+          }
+        }
+      }
+    },
+    "Millimetres": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Millimètres"
+          }
+        }
+      }
+    },
+    "Centimetres": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Centimètres"
+          }
+        }
+      }
+    },
+    "Inches": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pouces"
+          }
+        }
+      }
+    },
+    "Remove": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Supprimer"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

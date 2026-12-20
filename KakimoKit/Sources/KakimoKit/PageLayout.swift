@@ -100,3 +100,31 @@ public struct PageArrangement: Hashable, Sendable {
     return rows
   }
 }
+
+extension PageLayout {
+  /// A short text that names the layout, to save it between launches.
+  public var storageKey: String {
+    switch self {
+    case .single: "single"
+    case .pairs: "pairs"
+    case .horizontal: "horizontal"
+    case .columns(let count): "columns:\(count)"
+    case .rows(let count): "rows:\(count)"
+    }
+  }
+
+  /// Rebuilds a layout from its ``storageKey``.
+  ///
+  /// - Parameter storageKey: The saved text; the initializer fails when it names no layout.
+  public init?(storageKey: String) {
+    let parts = storageKey.split(separator: ":")
+    switch (parts.first, parts.count > 1 ? Int(parts[1]) : nil) {
+    case ("single", nil): self = .single
+    case ("pairs", nil): self = .pairs
+    case ("horizontal", nil): self = .horizontal
+    case ("columns", let count?): self = .columns(count)
+    case ("rows", let count?): self = .rows(count)
+    default: return nil
+    }
+  }
+}
