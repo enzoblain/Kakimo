@@ -1347,6 +1347,8 @@ final class StrokeInputView: NSView, NSUserInterfaceValidations {
   /// Draws the snapping grid under the ink.
   private func drawGrid(in context: CGContext, dirtyRect: NSRect) {
     let spacing = gridSpacing
+    // A fine paper lattice seen from afar would be a smear of lines, as the paper itself skips.
+    guard spacing * viewZoom >= 2 else { return }
     context.saveGState()
     context.setStrokeColor(NSColor.systemBlue.withAlphaComponent(0.25).cgColor)
     context.setLineWidth(0.5)
