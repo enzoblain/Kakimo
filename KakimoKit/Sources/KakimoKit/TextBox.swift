@@ -33,6 +33,9 @@ public struct TextBox: Identifiable, Hashable, Sendable {
   public var alignment: Alignment
   /// The color, as red, green, blue and alpha in 0...1.
   public var color: [Double]
+  /// The address the box opens when clicked, or `nil`. Kept as typed by the user after
+  /// ``ObjectLink/normalized(_:)``.
+  public var link: String?
 
   /// The font new boxes get.
   public static let defaultFontName = "Helvetica"
@@ -45,7 +48,7 @@ public struct TextBox: Identifiable, Hashable, Sendable {
     id: UUID = UUID(), text: String = "", x: Double, y: Double,
     width: Double = TextBox.defaultWidth, fontName: String = TextBox.defaultFontName,
     size: Double = 14, isBold: Bool = false, alignment: Alignment = .left,
-    color: [Double] = [0, 0, 0, 1]
+    color: [Double] = [0, 0, 0, 1], link: String? = nil
   ) {
     self.id = id
     self.text = text
@@ -57,6 +60,7 @@ public struct TextBox: Identifiable, Hashable, Sendable {
     self.isBold = isBold
     self.alignment = alignment
     self.color = color
+    self.link = link
   }
 
   /// The box's rectangle on the page, with the height the text needs.

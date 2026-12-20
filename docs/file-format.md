@@ -62,6 +62,7 @@ A page with a `pdf` is drawn on white paper, then the PDF page fitted into the p
 | `id` | string | A UUID. |
 | `attachment` | string | The file name of the picture in `attachments/`, kept byte for byte as inserted (PNG, JPEG, HEIC...). A valid attachment name. |
 | `rect` | array of 4 numbers | x, y, width, height in page points, origin at the top left. Finite, with a positive width and height. |
+| `link` | string | Optional. The address the picture opens when clicked; see [Links](#links). |
 
 The picture is stretched over `rect`. A reader that finds the attachment missing or unreadable skips the image and keeps the reference, so no data is lost on save.
 
@@ -221,6 +222,11 @@ A page annotating the first page of an attached `lecture.pdf`, with one highligh
 | `bold` | boolean | Whether the bold face is used. |
 | `alignment` | `left`, `center` or `right` | Line alignment. |
 | `color` | four numbers | Red, green, blue, alpha in 0...1. |
+| `link` | string | Optional. The address the box opens when clicked; see [Links](#links). |
+
+### Links
+
+A `link` is an absolute `http`, `https` or `mailto` address with a host (or a mailto recipient). A reader refuses a file whose `link` is anything else, including an address with surrounding spaces or without a scheme. Exports to PDF turn each link into a clickable link over the object's area.
 
 ## Versions and compatibility
 
@@ -240,3 +246,4 @@ A page annotating the first page of an attached `lecture.pdf`, with one highligh
 | 5 | Stroke `pen` (kind, color and opacity, width, pressure share, dash, fill) and `polyline`. Strokes of earlier versions open with the standard pen, as freehand. |
 | 6 | Page `texts`: text boxes. Older pages have none. |
 | 6 | Page `images`: pictures stored as attachments and placed on the page. |
+| 6 | Optional `link` on text boxes and images. |

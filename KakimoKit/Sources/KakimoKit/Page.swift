@@ -378,6 +378,28 @@ public final class Page: Identifiable {
     return true
   }
 
+  /// Sets or clears the link of a picture, as one undo step.
+  ///
+  /// - Parameters:
+  ///   - link: The address to open, `nil` to remove the link. A string that
+  ///     ``ObjectLink/normalized(_:)`` rejects is refused.
+  ///   - id: The picture's identity.
+  /// - Returns: Whether the picture changed.
+  @discardableResult
+  public func setImageLink(_ link: String?, for id: PageImage.ID) -> Bool {
+    guard let index = images.firstIndex(where: { $0.id == id }) else { return false }
+    var stored: String?
+    if let link {
+      guard let normalized = ObjectLink.normalized(link) else { return false }
+      stored = normalized
+    }
+    guard images[index].link != stored else { return false }
+    let old = images
+    images[index].link = stored
+    recordSetting(old: old, new: images, actionName: "Edit Link") { $0.images = $1 }
+    return true
+  }
+
   // MARK: Strokes
 
   /// Adds a finished stroke on top of the active layer, as one undo step. Drawing on a hidden
