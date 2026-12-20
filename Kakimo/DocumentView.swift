@@ -240,6 +240,9 @@ struct DocumentView: View {
         }
         .onEnded { _ in pinchStartZoom = nil }
     )
+    // Also on the scroll view, inside the sidebars' insets: the toolbox floats in the visible
+    // document area and never covers the thumbnails or the outline.
+    .overlay { toolboxOverlay }
     .safeAreaInset(edge: .leading, spacing: 0) {
       if showsThumbnails {
         HStack(spacing: 0) {
@@ -261,7 +264,6 @@ struct DocumentView: View {
         }
       }
     }
-    .overlay { toolboxOverlay }
   }
 
   /// The document being edited: the canvas with its panels, menus' actions and sheets.
