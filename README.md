@@ -2,7 +2,7 @@
 
 > A native Mac app to handwrite and annotate PDFs with a stylus, with the full toolset of Xournal++ and a modern macOS interface.
 
-**Status: early development.** The drawing engine (milestone M1) and the document model (M2) are done: documents have pages, layers, paper backgrounds and templates, and save as `.kakimo` packages with autosave, versions and crash recovery. PDF opening and text selection are in (M3); outline, search and export come next, see the [roadmap](docs/roadmap.md).
+**Status: early development.** The drawing engine (milestone M1) and the document model (M2) are done: documents have pages, layers, paper backgrounds and templates, and save as `.kakimo` packages with autosave, versions and crash recovery. PDF opening, text selection and PDF export and printing are in (M3); outline, search and image export come next, see the [roadmap](docs/roadmap.md).
 
 ## Why
 

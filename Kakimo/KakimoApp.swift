@@ -7,6 +7,7 @@ struct KakimoApp: App {
   @FocusedValue(\.zoomActions) private var zoomActions
   @FocusedValue(\.pageActions) private var pageActions
   @FocusedValue(\.textActions) private var textActions
+  @FocusedValue(\.exportActions) private var exportActions
 
   var body: some Scene {
     // SwiftUI backs each document with an `NSDocument`, which brings the Open Recent menu,
@@ -35,6 +36,16 @@ struct KakimoApp: App {
         PaperCommands(actions: pageActions)
         Divider()
         TemplateCommands(actions: pageActions)
+      }
+      CommandGroup(after: .importExport) {
+        Button("Export as PDF…") { exportActions?.exportPDF() }
+          .keyboardShortcut("e", modifiers: [.command, .shift])
+          .disabled(exportActions == nil)
+      }
+      CommandGroup(replacing: .printItem) {
+        Button("Print…") { exportActions?.printDocument() }
+          .keyboardShortcut("p", modifiers: .command)
+          .disabled(exportActions == nil)
       }
       CommandGroup(after: .pasteboard) {
         Button("Copy Selected Text") { textActions?.copy() }
