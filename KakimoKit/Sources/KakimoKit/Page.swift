@@ -23,6 +23,10 @@ public final class Page: Identifiable {
   /// layers, so a reference never points at another stroke.
   public internal(set) var selection: Set<StrokeReference> = []
 
+  /// The selected text boxes, pictures and formulas. Not an undo step. They are named by
+  /// identity, so edits keep them selected; one that leaves the page leaves the selection.
+  public internal(set) var selectedObjects: Set<PageObject> = []
+
   /// The identity of the active layer. Selection is not undoable; if an undo removes the
   /// active layer, ``activeLayer`` falls back to the top one.
   public private(set) var activeLayerID: Layer.ID
@@ -41,12 +45,18 @@ public final class Page: Identifiable {
   public private(set) var highlights: [Highlight]
 
   /// The text boxes, in the order they were made; later ones draw over earlier ones.
-  public private(set) var textBoxes: [TextBox]
+  public private(set) var textBoxes: [TextBox] {
+    didSet { pruneSelectedObjects() }
+  }
   /// The pictures on the page, bottom first. They sit over the paper and the highlights, under
   /// the strokes.
-  public private(set) var images: [PageImage]
+  public private(set) var images: [PageImage] {
+    didSet { pruneSelectedObjects() }
+  }
   /// The LaTeX formulas on the page, bottom first. They draw with the pictures.
-  public private(set) var formulas: [PageFormula]
+  public private(set) var formulas: [PageFormula] {
+    didSet { pruneSelectedObjects() }
+  }
 
   /// Where edits are recorded. The window's manager makes ⌘Z and ⇧⌘Z work through the Edit
   /// menu; with `nil`, edits apply but cannot be undone.
@@ -151,9 +161,66 @@ public final class Page: Identifiable {
     selection = extending ? selection.union(valid) : valid
   }
 
-  /// Empties the selection.
+  /// Selects strokes and objects, replacing the current selection or adding to it.
+  /// References to strokes that do not exist or sit on a hidden layer, and to objects that are
+  /// not on the page, are dropped.
+  ///
+  /// - Parameters:
+  ///   - references: The strokes to select.
+  ///   - objects: The text boxes, pictures and formulas to select.
+  ///   - extending: Whether to keep the current selection and add to it.
+  public func select(
+    _ references: Set<StrokeReference>, objects: Set<PageObject>, extending: Bool = false
+  ) {
+    select(references, extending: extending)
+    let valid = objects.filter(contains)
+    selectedObjects = extending ? selectedObjects.union(valid) : valid
+  }
+
+  /// Selects every stroke of the visible layers and every text box, picture and formula, as
+  /// Edit > Select All does. Not an undo step.
+  public func selectAll() {
+    var all: Set<StrokeReference> = []
+    for layer in layers where layer.isVisible {
+      for index in layer.strokes.indices where !layer.strokes[index].isEmpty {
+        all.insert(StrokeReference(layerID: layer.id, index: index))
+      }
+    }
+    selection = all
+    selectedObjects = Set(
+      textBoxes.map { .textBox($0.id) } + images.map { .image($0.id) }
+        + formulas.map { .formula($0.id) })
+  }
+
+  /// Whether anything is selected: a stroke or an object.
+  public var hasSelection: Bool { !selection.isEmpty || !selectedObjects.isEmpty }
+
+  /// Whether the page has anything Select All would select.
+  public var hasSelectableContent: Bool {
+    layers.contains { $0.isVisible && $0.strokes.contains { !$0.isEmpty } }
+      || !textBoxes.isEmpty || !images.isEmpty || !formulas.isEmpty
+  }
+
+  /// Whether an object is on the page.
+  public func contains(_ object: PageObject) -> Bool {
+    switch object {
+    case .textBox(let id): textBoxes.contains { $0.id == id }
+    case .image(let id): images.contains { $0.id == id }
+    case .formula(let id): formulas.contains { $0.id == id }
+    }
+  }
+
+  /// Empties the selection, strokes and objects alike.
   public func clearSelection() {
     if !selection.isEmpty { selection = [] }
+    if !selectedObjects.isEmpty { selectedObjects = [] }
+  }
+
+  /// Drops selected objects that are no longer on the page.
+  private func pruneSelectedObjects() {
+    guard !selectedObjects.isEmpty else { return }
+    let kept = selectedObjects.filter(contains)
+    if kept != selectedObjects { selectedObjects = kept }
   }
 
   /// The selected strokes, bottom layer first and in drawing order within a layer.
@@ -569,6 +636,51 @@ public final class Page: Identifiable {
   }
 
   // MARK: Undo
+
+  /// Everything a selection edit can change at once: the layers and the objects.
+  struct Contents: Equatable {
+    var layers: [Layer]
+    var textBoxes: [TextBox]
+    var images: [PageImage]
+    var formulas: [PageFormula]
+  }
+
+  /// The layers and objects as they are now.
+  var contents: Contents {
+    Contents(layers: layers, textBoxes: textBoxes, images: images, formulas: formulas)
+  }
+
+  /// Replaces the layers and the objects together and records the change as one undo step.
+  /// The stroke selection is cleared, as by any change to the layers.
+  func replaceContents(with new: Contents, actionName: String) {
+    let old = contents
+    apply(new)
+    recordContents(from: old, to: new, actionName: actionName)
+  }
+
+  private func apply(_ new: Contents) {
+    layers = new.layers
+    textBoxes = new.textBoxes
+    images = new.images
+    formulas = new.formulas
+  }
+
+  /// Registers the undo that restores `old` contents; running it registers the redo.
+  private func recordContents(from old: Contents, to new: Contents, actionName: String) {
+    guard let undoManager else { return }
+    undoManager.registerUndo(withTarget: self) { page in
+      MainActor.assumeIsolated {
+        page.apply(old)
+        // Strokes lose their selection with the layers; objects go with them, so a later
+        // Delete never removes only part of what was selected.
+        page.clearSelection()
+        page.recordContents(from: new, to: old, actionName: actionName)
+      }
+    }
+    if !undoManager.isUndoing && !undoManager.isRedoing {
+      undoManager.setActionName(localized(actionName))
+    }
+  }
 
   /// Replaces the layers and records the change.
   func replace(with new: [Layer], actionName: String) {

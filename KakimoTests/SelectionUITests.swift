@@ -89,4 +89,28 @@ struct SelectionUITests {
     #expect(StrokePasteboard.hasStrokes(in: pasteboard))
     #expect(StrokePasteboard.read(from: pasteboard) == clipboard)
   }
+
+  @Test func objectsAndLegacyStrokeListsReadFromThePasteboard() throws {
+    let pasteboard = NSPasteboard(name: NSPasteboard.Name("app.kakimo.tests.\(UUID())"))
+    defer { pasteboard.releaseGlobally() }
+    let clipboard = StrokeClipboard(
+      strokes: [], textBoxes: [TextBox(text: "Hello", x: 10, y: 10)],
+      images: [PageImage(attachment: "a.png", rect: CGRect(x: 0, y: 0, width: 4, height: 4))],
+      attachments: ["a.png": Data([1, 2, 3])])
+    #expect(StrokePasteboard.write(clipboard, to: pasteboard))
+    #expect(StrokePasteboard.read(from: pasteboard) == clipboard)
+    // Earlier versions wrote a bare list of strokes.
+    let strokes = [Stroke(points: [StrokePoint(x: 1, y: 2), StrokePoint(x: 3, y: 4, time: 1)])]
+    pasteboard.clearContents()
+    pasteboard.setData(try JSONEncoder().encode(strokes), forType: StrokePasteboard.type)
+    #expect(StrokePasteboard.read(from: pasteboard)?.strokes == strokes)
+  }
+
+  @Test func everyToolHasAShortcutCommandOfItsOwn() {
+    let tools =
+      DrawingTool.mainTools + DrawingTool.shapeTools + DrawingTool.selectionTools
+      + DrawingTool.geometryTools + [.verticalSpace]
+    #expect(Set(tools.map(\.command)).count == tools.count)
+    #expect(Set(tools.map(\.systemImage)).count == tools.count)
+  }
 }

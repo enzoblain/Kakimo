@@ -4,7 +4,7 @@ import Foundation
 /// A LaTeX formula placed on a page. It keeps its source, so it can be edited again, and the
 /// PDF TeX made from it, stored as an attachment, so the document opens and exports without
 /// TeX installed.
-public struct PageFormula: Identifiable, Hashable, Sendable {
+public struct PageFormula: Identifiable, Hashable, Sendable, Codable {
   /// Identifies the formula on its page.
   public let id: UUID
   /// The math, without the surrounding `$`.

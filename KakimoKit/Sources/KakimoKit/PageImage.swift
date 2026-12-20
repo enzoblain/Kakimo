@@ -4,7 +4,7 @@ import ImageIO
 
 /// A picture placed on a page. The bytes live in the document's attachments, untouched, so the
 /// original resolution survives saving and exporting; the page only says where to show them.
-public struct PageImage: Identifiable, Hashable, Sendable {
+public struct PageImage: Identifiable, Hashable, Sendable, Codable {
   /// Identifies the image on its page.
   public let id: UUID
   /// The file name of the picture in the document's attachments.

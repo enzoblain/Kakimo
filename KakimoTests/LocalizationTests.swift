@@ -29,6 +29,18 @@ struct LocalizationTests {
     }
   }
 
+  @Test func toolAndNavigationStringsAreTranslated() {
+    #expect(fr("Tools") == "Outils")
+    #expect(fr("Next Page") == "Page suivante")
+    for key in [
+      "Previous Page", "First Page", "Last Page", "Go to Page…", "Image", "Fine", "Medium",
+      "Thick", "Colors", "Widths", "Delete", "Cut", "%@ (%@)",
+      "Enter a page number from 1 to %lld.",
+    ] {
+      #expect(fr(key) != "MISSING", "\(key) has no French translation")
+    }
+  }
+
   @Test func colorNamesAreTranslated() {
     for key in ["Black", "Light Green", "Cream", "Ruled with Margin", "Dash-Dot"] {
       #expect(fr(key) != "MISSING", "\(key) has no French translation")

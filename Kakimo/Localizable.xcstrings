@@ -1,6 +1,16 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "%@ (%@)": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ (%@)"
+          }
+        }
+      }
+    },
     "%@ is already used by %@.": {
       "localizations": {
         "fr": {
@@ -481,16 +491,6 @@
         }
       }
     },
-    "Choose a drawing tool, an eraser, the laser pointer, text selection, text boxes or the hand, which follows links": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Choisissez un outil de dessin, une gomme, le pointeur laser, la sélection de texte, les zones de texte ou la main, qui suit les liens"
-          }
-        }
-      }
-    },
     "Choose the folder that will receive one image per page.": {
       "localizations": {
         "fr": {
@@ -527,6 +527,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Couleur, opacité, épaisseur, pointillés et remplissage ; police, taille et alignement pour le texte"
+          }
+        }
+      }
+    },
+    "Colors": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couleurs"
           }
         }
       }
@@ -582,6 +592,17 @@
         }
       }
     },
+    "Cut": {
+      "extractionState": "manual",
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couper"
+          }
+        }
+      }
+    },
     "Dash-Dot": {
       "localizations": {
         "fr": {
@@ -608,6 +629,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Outil par défaut"
+          }
+        }
+      }
+    },
+    "Delete": {
+      "extractionState": "manual",
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Supprimer"
           }
         }
       }
@@ -733,16 +765,6 @@
         }
       }
     },
-    "Drag down from a height of the page to push everything below it down": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Faites glisser vers le bas à partir d’une hauteur de la page pour repousser tout ce qui se trouve en dessous"
-          }
-        }
-      }
-    },
     "Drag to move the toolbox": {
       "localizations": {
         "fr": {
@@ -857,6 +879,16 @@
         }
       }
     },
+    "Enter a page number from 1 to %lld.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saisissez un numéro de page entre 1 et %lld."
+          }
+        }
+      }
+    },
     "Erase": {
       "extractionState": "manual",
       "localizations": {
@@ -948,6 +980,26 @@
         }
       }
     },
+    "Fine": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fin"
+          }
+        }
+      }
+    },
+    "First Page": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Première page"
+          }
+        }
+      }
+    },
     "Fix the plugin, then choose Reload Plugins.": {
       "localizations": {
         "fr": {
@@ -1004,6 +1056,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Aller"
+          }
+        }
+      }
+    },
+    "Go to Page": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aller à la page"
+          }
+        }
+      }
+    },
+    "Go to Page…": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aller à la page…"
           }
         }
       }
@@ -1151,6 +1223,16 @@
         }
       }
     },
+    "Image": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Image"
+          }
+        }
+      }
+    },
     "Input": {
       "localizations": {
         "fr": {
@@ -1199,16 +1281,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Insérer de l’espace"
-          }
-        }
-      }
-    },
-    "Instrument": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Instrument"
           }
         }
       }
@@ -1376,6 +1448,16 @@
         }
       }
     },
+    "Last Page": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dernière page"
+          }
+        }
+      }
+    },
     "Layer %lld": {
       "extractionState": "manual",
       "localizations": {
@@ -1498,6 +1580,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Magenta"
+          }
+        }
+      }
+    },
+    "Medium": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Moyen"
           }
         }
       }
@@ -1641,6 +1733,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Les nouvelles pages et les nouveaux documents peuvent partir de ce format et de ce papier."
+          }
+        }
+      }
+    },
+    "Next Page": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Page suivante"
           }
         }
       }
@@ -1933,6 +2035,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Aperçu"
+          }
+        }
+      }
+    },
+    "Previous Page": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Page précédente"
           }
         }
       }
@@ -2264,12 +2376,12 @@
         }
       }
     },
-    "Select strokes on any layer by tapping, dragging a rectangle or a lasso; drag the handles to resize or rotate them": {
+    "Select strokes, shapes, text, pictures and formulas by clicking them, or with a rectangle or a lasso": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sélectionnez des traits sur n’importe quel calque en touchant, ou avec un rectangle ou un lasso ; faites glisser les poignées pour les redimensionner ou les pivoter"
+            "value": "Sélectionnez des traits, des formes, du texte, des images et des formules en cliquant dessus, ou avec un rectangle ou un lasso"
           }
         }
       }
@@ -2350,16 +2462,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Équerre et compas pour tracer des droites et des arcs ; aimantation à une grille ou par pas de 15°"
-          }
-        }
-      }
-    },
-    "Shape": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Forme"
           }
         }
       }
@@ -2746,6 +2848,16 @@
         }
       }
     },
+    "Thick": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Épais"
+          }
+        }
+      }
+    },
     "Thumbnails": {
       "localizations": {
         "fr": {
@@ -2762,16 +2874,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Inclinaison"
-          }
-        }
-      }
-    },
-    "Tool": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Outil"
           }
         }
       }
@@ -2884,6 +2986,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Épaisseur"
+          }
+        }
+      }
+    },
+    "Widths": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Épaisseurs"
           }
         }
       }

@@ -3,8 +3,10 @@ import SwiftUI
 
 /// The selection commands of the focused document window, called by the Edit and Arrange menus.
 struct SelectionActions {
-  /// Whether the current page has strokes selected.
+  /// Whether the current page has anything selected: strokes or objects.
   var hasSelection: Bool
+  /// Whether strokes are selected, which the Arrange menu orders, recolors and resizes.
+  var hasStrokeSelection: Bool
   var duplicate: () -> Void
   var reorder: (ZOrderMove) -> Void
   var recolor: ([Double]) -> Void
@@ -31,7 +33,7 @@ struct ArrangeCommands: View {
   /// The stroke widths offered, in points.
   private static let widths: [Double] = [0.5, 1, 2, 4, 8, 16]
 
-  private var isEnabled: Bool { actions?.hasSelection ?? false }
+  private var isEnabled: Bool { actions?.hasStrokeSelection ?? false }
 
   var body: some View {
     Group {

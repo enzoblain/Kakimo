@@ -71,7 +71,7 @@ import Testing
     #expect(
       layout.controls == [
         .thumbnails, .layers, .pageLayout, .nightMode, .presentation, .tools, .shapes, .selection,
-        .verticalSpace, .geometry, .defaultTool, .sidebar,
+        .verticalSpace, .geometry, .colors, .widths, .defaultTool, .sidebar,
       ])
     #expect(layout.hiddenControls == [.style])
   }
@@ -85,7 +85,7 @@ import Testing
 
   @Test func unknownControlsAreIgnoredWhenReading() throws {
     let json = Data(
-      #"{"controls":["tools","gone","layers"],"hidden":["thumbnails","shapes","selection","verticalSpace","geometry","style","defaultTool","sidebar","pageLayout","nightMode","presentation","gone"],"showsToolbox":true}"#
+      #"{"controls":["tools","gone","layers"],"hidden":["thumbnails","shapes","selection","verticalSpace","geometry","style","defaultTool","sidebar","pageLayout","nightMode","presentation","colors","widths","gone"],"showsToolbox":true}"#
         .utf8)
     let layout = try JSONDecoder().decode(ToolbarLayout.self, from: json)
     #expect(layout.controls == [.tools, .layers])

@@ -12,6 +12,8 @@ extension ToolbarControl {
     case .verticalSpace: "Vertical Space"
     case .geometry: "Geometry"
     case .style: "Style"
+    case .colors: "Colors"
+    case .widths: "Widths"
     case .defaultTool: "Default Tool"
     case .sidebar: "Outline and Search"
     case .layers: "Layers"
@@ -31,6 +33,8 @@ extension ToolbarControl {
     case .verticalSpace: "arrow.up.and.down.text.horizontal"
     case .geometry: "triangle"
     case .style: "paintpalette"
+    case .colors: "circle.fill"
+    case .widths: "lineweight"
     case .defaultTool: "arrow.uturn.backward.circle"
     case .sidebar: "sidebar.leading"
     case .layers: "square.3.layers.3d"
@@ -135,14 +139,8 @@ struct FloatingToolbox: View {
   let container: CGSize
 
   /// The tools offered, a short list of the ones used most.
-  private static let tools: [(tool: DrawingTool, title: LocalizedStringKey, image: String)] = [
-    (.pen, "Pen", "pencil.tip"),
-    (.highlighter, "Highlighter", "highlighter"),
-    (.partialEraser, "Eraser", "eraser"),
-    (.strokeEraser, "Stroke Eraser", "eraser.line.dashed"),
-    (.selectObject, "Select Object", "cursorarrow.click"),
-    (.text, "Text", "textformat"),
-    (.hand, "Hand", "hand.point.up"),
+  private static let tools: [DrawingTool] = [
+    .pen, .highlighter, .partialEraser, .strokeEraser, .selectObject, .text, .hand,
   ]
 
   @State private var size = CGSize(width: 44, height: 280)
@@ -163,13 +161,14 @@ struct FloatingToolbox: View {
         .accessibilityLabel("Move Toolbox")
         .help("Drag to move the toolbox")
         .gesture(dragGesture)
-      ForEach(Self.tools, id: \.image) { entry in
-        Toggle(isOn: Binding(get: { tool == entry.tool }, set: { if $0 { tool = entry.tool } })) {
-          Label(entry.title, systemImage: entry.image).labelStyle(.iconOnly)
+      ForEach(Self.tools, id: \.self) { item in
+        Toggle(isOn: Binding(get: { tool == item }, set: { if $0 { tool = item } })) {
+          Label(item.title, systemImage: item.systemImage).labelStyle(.iconOnly)
         }
         .toggleStyle(.button)
         .buttonStyle(.borderless)
-        .help(Text(entry.title))
+        .accessibilityLabel(Text(item.title))
+        .help(item.help)
       }
     }
     .padding(6)

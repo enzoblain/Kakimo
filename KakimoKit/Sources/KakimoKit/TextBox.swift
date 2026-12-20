@@ -6,7 +6,7 @@ import Foundation
 /// wrapped inside. Its height follows from the text, so it is not stored.
 ///
 /// It is an annotation of the page, saved with it and exported to PDF as real text.
-public struct TextBox: Identifiable, Hashable, Sendable {
+public struct TextBox: Identifiable, Hashable, Sendable, Codable {
   /// How the lines sit between the box's edges.
   public enum Alignment: String, Codable, CaseIterable, Sendable {
     case left, center, right

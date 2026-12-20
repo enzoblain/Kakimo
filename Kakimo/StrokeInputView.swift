@@ -54,13 +54,15 @@ enum DrawingTool: Hashable {
   case text
   /// Places a LaTeX formula with a click, or edits the one clicked, in a sheet.
   case latex
+  /// Places a picture chosen from a file where the page is clicked.
+  case image
 
   /// The eraser mode of this tool, or `nil` if it is not an eraser.
   var eraserMode: Eraser.Mode? {
     switch self {
     case .pen, .highlighter, .whiteout, .laser, .shape, .spline, .recognizer, .setSquare, .compass,
       .selectObject, .selectRectangle, .selectLasso, .verticalSpace, .selectText, .hand, .text,
-      .latex:
+      .latex, .image:
       nil
     case .partialEraser: .partial
     case .strokeEraser: .stroke
@@ -74,7 +76,7 @@ extension DrawingTool {
     switch self {
     case .pen, .highlighter, .whiteout, .shape, .spline, .recognizer, .setSquare, .compass: true
     case .partialEraser, .strokeEraser, .laser, .selectObject, .selectRectangle, .selectLasso,
-      .verticalSpace, .selectText, .hand, .text, .latex:
+      .verticalSpace, .selectText, .hand, .text, .latex, .image:
       false
     }
   }
@@ -129,6 +131,8 @@ struct StrokeInput: NSViewRepresentable {
   var layers: [Layer] = []
   /// The selected strokes, outlined over the ink.
   var selection: Set<StrokeReference> = []
+  /// The selected text boxes, pictures and formulas, framed over the page.
+  var selectedObjects: Set<PageObject> = []
   /// The selected tool. The eraser end of a tablet pen erases whatever tool is selected.
   var tool: DrawingTool = .pen
   /// The style of the strokes drawn by the selected tool.
@@ -179,9 +183,17 @@ struct StrokeInput: NSViewRepresentable {
   var onEraseStart: () -> Void = {}
   /// Called when an eraser gesture ends.
   var onEraseEnd: () -> Void = {}
-  /// Called with the strokes a selection gesture picked, and whether to add them to the
-  /// current selection (Shift held) instead of replacing it.
-  var onSelect: (Set<StrokeReference>, Bool) -> Void = { _, _ in }
+  /// Called with the strokes and objects a selection gesture picked, and whether to add them
+  /// to the current selection (Shift held) instead of replacing it.
+  var onSelect: (Set<StrokeReference>, Set<PageObject>, Bool) -> Void = { _, _, _ in }
+  /// Called when Delete, Backspace or Edit > Delete removes the selection.
+  var onDelete: () -> Void = {}
+  /// Called when Edit > Cut cuts the selection.
+  var onCut: () -> Void = {}
+  /// Called when Edit > Select All selects everything on the page.
+  var onSelectAll: () -> Void = {}
+  /// Called with the position of a click with the image tool.
+  var onImageTool: (CGPoint) -> Void = { _ in }
   /// Called with the height where a space gesture started and the distance dragged down, in
   /// points.
   var onInsertSpace: (Double, Double) -> Void = { _, _ in }
@@ -195,14 +207,8 @@ struct StrokeInput: NSViewRepresentable {
   var images: [PageImage] = []
   /// Finds the decoded picture of an attachment name.
   var imageSource: (String) -> CGImage? = { _ in nil }
-  /// The selected picture.
-  var selectedImage: PageImage.ID?
-  /// Called with the picture a press selected, `nil` when it cleared the selection.
-  var onSelectImage: (PageImage.ID?) -> Void = { _ in }
   /// Called with a picture and the rectangle a drag moved or resized it to.
   var onChangeImage: (PageImage.ID, CGRect) -> Void = { _, _ in }
-  /// Called when the Delete key removes the selected picture.
-  var onDeleteImage: (PageImage.ID) -> Void = { _ in }
   /// Called with the bytes of a picture dropped on the page and the drop position.
   var onDropImage: (Data, CGPoint) -> Void = { _, _ in }
   /// The LaTeX formulas on the page.
@@ -215,72 +221,26 @@ struct StrokeInput: NSViewRepresentable {
 
   func makeNSView(context: Context) -> StrokeInputView {
     let view = StrokeInputView()
-    view.pageSize = pageSize
-    view.background = background
-    view.pdfPage = pdfPage
-    view.links = links
-    view.matches = matches
-    view.onLink = onLink
-    view.strokes = strokes
-    view.strokesBelow = strokesBelow
-    view.strokesAbove = strokesAbove
-    view.layers = layers
-    view.selection = selection
-    view.onSelect = onSelect
-    view.onInsertSpace = onInsertSpace
-    view.onTransform = onTransform
-    view.onCopy = onCopy
-    view.onPaste = onPaste
-    view.tool = tool
-    view.pen = pen
-    view.penToolStyle = penToolStyle
-    view.snapsToGrid = snapsToGrid
-    view.snapsAngles = snapsAngles
-    view.onPress = onPress
-    view.isCurrentPage = isCurrentPage
-    view.highlights = highlights
-    view.textBoxes = textBoxes
-    view.textStyle = textStyle
-    view.onTextCommit = onTextCommit
-    view.onTextPreview = onTextPreview
-    view.onTextEditStart = onTextEditStart
-    view.textSelection = textSelection
-    view.onSelectText = onSelectText
-    view.onSample = onSample
-    view.onStroke = onStroke
-    view.onErase = onErase
-    view.onEraseStart = onEraseStart
-    view.onEraseEnd = onEraseEnd
-    view.images = images
-    view.imageSource = imageSource
-    view.selectedImage = selectedImage
-    view.onSelectImage = onSelectImage
-    view.onChangeImage = onChangeImage
-    view.onDeleteImage = onDeleteImage
-    view.onDropImage = onDropImage
-    view.formulas = formulas
-    view.formulaSource = formulaSource
-    view.onFormulaTap = onFormulaTap
+    configure(view)
     return view
   }
 
   func updateNSView(_ view: StrokeInputView, context: Context) {
+    configure(view)
+  }
+
+  /// Hands every value and callback to the view; the page size goes first, since it sets the
+  /// bounds the rest is drawn in.
+  private func configure(_ view: StrokeInputView) {
     view.pageSize = pageSize
     view.background = background
     view.pdfPage = pdfPage
-    view.links = links
-    view.matches = matches
-    view.onLink = onLink
     view.strokes = strokes
     view.strokesBelow = strokesBelow
     view.strokesAbove = strokesAbove
     view.layers = layers
     view.selection = selection
-    view.onSelect = onSelect
-    view.onInsertSpace = onInsertSpace
-    view.onTransform = onTransform
-    view.onCopy = onCopy
-    view.onPaste = onPaste
+    view.selectedObjects = selectedObjects
     view.tool = tool
     view.pen = pen
     view.penToolStyle = penToolStyle
@@ -296,17 +256,26 @@ struct StrokeInput: NSViewRepresentable {
     view.onTextEditStart = onTextEditStart
     view.textSelection = textSelection
     view.onSelectText = onSelectText
+    view.links = links
+    view.matches = matches
+    view.onLink = onLink
     view.onSample = onSample
     view.onStroke = onStroke
     view.onErase = onErase
     view.onEraseStart = onEraseStart
     view.onEraseEnd = onEraseEnd
+    view.onSelect = onSelect
+    view.onDelete = onDelete
+    view.onCut = onCut
+    view.onSelectAll = onSelectAll
+    view.onImageTool = onImageTool
+    view.onInsertSpace = onInsertSpace
+    view.onTransform = onTransform
+    view.onCopy = onCopy
+    view.onPaste = onPaste
     view.images = images
     view.imageSource = imageSource
-    view.selectedImage = selectedImage
-    view.onSelectImage = onSelectImage
     view.onChangeImage = onChangeImage
-    view.onDeleteImage = onDeleteImage
     view.onDropImage = onDropImage
     view.formulas = formulas
     view.formulaSource = formulaSource
@@ -343,8 +312,21 @@ final class StrokeInputView: NSView, NSUserInterfaceValidations {
   var selection: Set<StrokeReference> = [] {
     didSet { if selection != oldValue { needsDisplay = true } }
   }
-  /// Called with the strokes a selection gesture picked and whether to extend the selection.
-  var onSelect: (Set<StrokeReference>, Bool) -> Void = { _, _ in }
+  /// The selected text boxes, pictures and formulas, framed over the page.
+  var selectedObjects: Set<PageObject> = [] {
+    didSet { if selectedObjects != oldValue { needsDisplay = true } }
+  }
+  /// Called with the strokes and objects a selection gesture picked and whether to extend the
+  /// selection.
+  var onSelect: (Set<StrokeReference>, Set<PageObject>, Bool) -> Void = { _, _, _ in }
+  /// Called when Delete, Backspace or Edit > Delete removes the selection.
+  var onDelete: () -> Void = {}
+  /// Called when Edit > Cut cuts the selection.
+  var onCut: () -> Void = {}
+  /// Called when Edit > Select All selects everything on the page.
+  var onSelectAll: () -> Void = {}
+  /// Called with the position of a click with the image tool.
+  var onImageTool: (CGPoint) -> Void = { _ in }
   /// The points of the selection gesture in progress, `nil` between gestures.
   private var selectionPath: [CGPoint]?
   /// Called with the edit a handle or body drag of the selection produced.
@@ -364,12 +346,16 @@ final class StrokeInputView: NSView, NSUserInterfaceValidations {
   private var viewZoom: Double { pageSize.width > 0 ? frame.width / pageSize.width : 1 }
   /// Called with where a space gesture started and how far it was dragged down.
   var onInsertSpace: (Double, Double) -> Void = { _, _ in }
+  /// The hand drag in progress: where it began on the page, and where it began and is now in
+  /// the window, which does not move as the pages scroll under it.
+  private var handDrag: (start: CGPoint, startInWindow: CGPoint, lastInWindow: CGPoint)?
   /// The start and current heights of the space gesture, `nil` outside one.
   private var spaceDrag: (start: Double, current: Double)?
   /// How far a press may move and still count as a tap, in points.
   private let tapSlop = 3.0
-  /// How far from the ink a tap still hits it, in points.
-  private let tapReach = 4.0
+  /// How far from ink or a frame a click still hits it, in page points: 7 points on screen at
+  /// any zoom, so thin strokes stay easy to pick when zoomed out.
+  private var hitReach: Double { 7 / viewZoom }
   /// The page size, in points. Setting it keeps the bounds on the page, so a zoomed frame
   /// scales the drawing instead of changing the coordinates of input.
   var pageSize: CGSize = .zero {
@@ -391,6 +377,7 @@ final class StrokeInputView: NSView, NSUserInterfaceValidations {
     didSet {
       guard isCurrentPage != oldValue else { return }
       needsDisplay = true
+      if isCurrentPage { takeKeyboardFromOtherPage() }
       guard !isCurrentPage else { return }
       compass = nil
       // After the update that brought the change: committing hands the stroke to the page,
@@ -457,16 +444,16 @@ final class StrokeInputView: NSView, NSUserInterfaceValidations {
   }
   /// Finds the decoded picture of an attachment name.
   var imageSource: (String) -> CGImage? = { _ in nil }
-  /// The selected picture, framed with a handle on each corner.
-  var selectedImage: PageImage.ID? {
-    didSet { if selectedImage != oldValue { needsDisplay = true } }
+  /// The picture selected on its own, which shows a handle on each corner to resize it with
+  /// its proportions kept; `nil` when the selection holds anything else.
+  private var selectedImage: PageImage.ID? {
+    guard selection.isEmpty, selectedObjects.count == 1,
+      case .image(let id) = selectedObjects.first
+    else { return nil }
+    return id
   }
-  /// Called with the picture a press selected, `nil` when it cleared the selection.
-  var onSelectImage: (PageImage.ID?) -> Void = { _ in }
   /// Called with a picture and the rectangle a drag moved or resized it to.
   var onChangeImage: (PageImage.ID, CGRect) -> Void = { _, _ in }
-  /// Called when the Delete key removes the selected picture.
-  var onDeleteImage: (PageImage.ID) -> Void = { _ in }
   /// Called with the bytes of a picture dropped on the page and the drop position.
   var onDropImage: (Data, CGPoint) -> Void = { _, _ in }
   /// The LaTeX formulas on the page, drawn with the pictures.
@@ -542,7 +529,10 @@ final class StrokeInputView: NSView, NSUserInterfaceValidations {
         setSquare = SetSquare(origin: origin, angle: 0)
       }
       if tool != oldValue, tool != .text { endTextEditing() }
-      if tool != oldValue { needsDisplay = true }
+      if tool != oldValue {
+        needsDisplay = true
+        window?.invalidateCursorRects(for: self)
+      }
     }
   }
   /// The style given to each new stroke.
@@ -646,9 +636,25 @@ final class StrokeInputView: NSView, NSUserInterfaceValidations {
 
   @objc func paste(_ sender: Any?) { onPaste() }
 
+  @objc func cut(_ sender: Any?) { onCut() }
+
+  @objc func delete(_ sender: Any?) { onDelete() }
+
+  override func selectAll(_ sender: Any?) { onSelectAll() }
+
+  /// Whether a stroke or an object is selected.
+  private var hasSelection: Bool { !selection.isEmpty || !selectedObjects.isEmpty }
+
+  /// Whether the page shows anything Select All would pick.
+  private var hasContent: Bool {
+    layers.contains { $0.isVisible && $0.strokes.contains { !$0.isEmpty } } || !textBoxes.isEmpty
+      || !images.isEmpty || !formulas.isEmpty
+  }
+
   func validateUserInterfaceItem(_ item: any NSValidatedUserInterfaceItem) -> Bool {
     switch item.action {
-    case #selector(copy(_:)): !selection.isEmpty
+    case #selector(copy(_:)), #selector(cut(_:)), #selector(delete(_:)): hasSelection
+    case #selector(selectAll(_:)): hasContent
     case #selector(paste(_:)):
       StrokePasteboard.hasStrokes() || ImageSource.hasImage(on: .general)
     default: true
@@ -714,18 +720,22 @@ final class StrokeInputView: NSView, NSUserInterfaceValidations {
     onPress()
     window?.makeFirstResponder(self)
     let location = convert(event.locationInWindow, from: nil)
-    if gestureTool == .hand || event.modifierFlags.contains(.command) {
-      if let url = objectLink(at: location) {
-        onLink(.url(url))
-        return
-      }
-      if let link = links.last(where: { $0.rect.contains(location) }) { onLink(link.target) }
-      if gestureTool == .hand { return }
-      // A ⌘-click that missed every link draws like any other click.
-      if links.contains(where: { $0.rect.contains(location) }) { return }
+    if gestureTool == .hand {
+      // The hand drags the pages; a click that does not move follows the link under it.
+      handDrag = (location, event.locationInWindow, event.locationInWindow)
+      NSCursor.closedHand.push()
+      return
     }
+    if event.modifierFlags.contains(.command), followLink(at: location) { return }
     if gestureTool == .latex {
       onFormulaTap(formulas.last { $0.rect.contains(location) }?.id, location)
+      return
+    }
+    if gestureTool == .image {
+      // The file panel runs a modal loop that swallows this press's release, so the gesture
+      // ends here and the panel opens once the press is handled.
+      activeButton = nil
+      DispatchQueue.main.async { [weak self] in self?.onImageTool(location) }
       return
     }
     if gestureTool == .text {
@@ -760,15 +770,7 @@ final class StrokeInputView: NSView, NSUserInterfaceValidations {
       return
     }
     if gestureTool.selects {
-      if beginImageDrag(at: location, event: event) { return }
-      if selectedImage != nil { onSelectImage(nil) }
-      if let grip = grip(at: location, extending: event.modifierFlags.contains(.shift)) {
-        selectionDrag = (grip, location, location, event.modifierFlags.contains(.shift))
-        // A press on a selected stroke that never moves is a tap, which selects as usual.
-        if case .body = grip { selectionPath = [location] }
-        return
-      }
-      selectionPath = [location]
+      beginSelecting(at: location, event: event)
       return
     }
     if showsSquareFirst {
@@ -830,27 +832,136 @@ final class StrokeInputView: NSView, NSUserInterfaceValidations {
     }
   }
 
-  /// Starts dragging a picture if the press lands on the selected picture's corner or on a
-  /// picture with no stroke over it, which it also selects.
+  /// Starts resizing the picture selected on its own if the press lands on one of its corners.
   ///
   /// - Returns: Whether the press was taken.
-  private func beginImageDrag(at location: CGPoint, event: NSEvent) -> Bool {
-    let reach = 7 / viewZoom
-    if let selected = images.first(where: { $0.id == selectedImage }),
-      let corner = selected.corner(at: location, tolerance: reach)
-    {
-      imageDrag = (selected.id, .corner(corner), location, location, selected.rect, false)
+  private func beginImageResize(at location: CGPoint) -> Bool {
+    guard let id = selectedImage, let selected = images.first(where: { $0.id == id }),
+      let corner = selected.corner(at: location, tolerance: hitReach)
+    else { return false }
+    imageDrag = (selected.id, .corner(corner), location, location, selected.rect, false)
+    return true
+  }
+
+  /// What a press with a selection tool does: a double click edits the text box or formula
+  /// under it; a press on a handle or inside the selection drags it; with the object tool, a
+  /// press on an unselected element selects it and drags it at once; anything else starts a
+  /// tap, a rectangle or a lasso, decided when the pointer lifts.
+  private func beginSelecting(at location: CGPoint, event: NSEvent) {
+    let extending = event.modifierFlags.contains(.shift)
+    if event.clickCount == 2, !extending, editObject(at: location) { return }
+    if beginImageResize(at: location) { return }
+    if let grip = grip(at: location, extending: extending) {
+      selectionDrag = (grip, location, location, false)
+      // A press inside the selection that never moves is a tap, which selects as usual.
+      if case .body = grip { selectionPath = [location] }
+      return
+    }
+    if gestureTool == .selectObject, !extending, let hit = hit(at: location) {
+      let picked = Self.split([hit])
+      // Shown at once, before the owner's update arrives, so the drag preview has a box.
+      selection = picked.strokes
+      selectedObjects = picked.objects
+      onSelect(picked.strokes, picked.objects, false)
+      selectionDrag = (.body, location, location, false)
+      selectionPath = [location]
+      return
+    }
+    selectionPath = [location]
+  }
+
+  /// Opens the text box or formula under a point for editing, as a double click with a
+  /// selection tool does.
+  ///
+  /// - Returns: Whether there was one.
+  private func editObject(at location: CGPoint) -> Bool {
+    guard case .object(let object) = hit(at: location) else { return false }
+    switch object {
+    case .textBox(let id):
+      guard let box = textBoxes.first(where: { $0.id == id }) else { return false }
+      selection = []
+      selectedObjects = []
+      onSelect([], [], false)
+      editingOriginal = box
+      beginTextEditing(box)
+      return true
+    case .formula(let id):
+      onFormulaTap(id, location)
+      return true
+    case .image:
+      return false
+    }
+  }
+
+  /// The topmost element under a point, within the screen-sized reach.
+  private func hit(at location: CGPoint) -> PageHit? {
+    HitTesting.hit(
+      atX: location.x, y: location.y, tolerance: hitReach, layers: layers,
+      textBoxes: textBoxes.map { ($0.id, $0.bounds) }, images: images.map { ($0.id, $0.rect) },
+      formulas: formulas.map { ($0.id, $0.rect) })
+  }
+
+  /// Splits hits into the strokes and the objects they name.
+  private static func split(_ hits: [PageHit]) -> (
+    strokes: Set<StrokeReference>, objects: Set<PageObject>
+  ) {
+    var strokes: Set<StrokeReference> = []
+    var objects: Set<PageObject> = []
+    for hit in hits {
+      switch hit {
+      case .stroke(let reference): strokes.insert(reference)
+      case .object(let object): objects.insert(object)
+      }
+    }
+    return (strokes, objects)
+  }
+
+  /// The frame of every object on the page.
+  private var objectFrames: [(object: PageObject, frame: CGRect)] {
+    textBoxes.map { (.textBox($0.id), $0.bounds) } + images.map { (.image($0.id), $0.rect) }
+      + formulas.map { (.formula($0.id), $0.rect) }
+  }
+
+  /// The box around the selected strokes and objects, `nil` when nothing is selected.
+  private var selectionBounds: StrokeBounds? {
+    var result = HitTesting.bounds(of: selection, in: layers)
+    for entry in objectFrames where selectedObjects.contains(entry.object) {
+      let f = entry.frame.standardized
+      let box = StrokeBounds(minX: f.minX, minY: f.minY, maxX: f.maxX, maxY: f.maxY)
+      result = result.map { $0.union(box) } ?? box
+    }
+    return result
+  }
+
+  /// Follows the link of a text box, a picture or the PDF under a point.
+  ///
+  /// - Returns: Whether there was a link there.
+  private func followLink(at location: CGPoint) -> Bool {
+    if let url = objectLink(at: location) {
+      onLink(.url(url))
       return true
     }
-    // Strokes are drawn over pictures, so a press on ink grabs the ink.
-    guard
-      HitTesting.stroke(atX: location.x, y: location.y, tolerance: tapReach, in: layers) == nil,
-      let hit = images.last(where: { $0.rect.contains(location) })
-    else { return false }
-    if hit.id != selectedImage { onSelectImage(hit.id) }
-    onSelect([], false)
-    imageDrag = (hit.id, .body, location, location, hit.rect, false)
-    return true
+    if let link = links.last(where: { $0.rect.contains(location) }) {
+      onLink(link.target)
+      return true
+    }
+    return false
+  }
+
+  /// Scrolls the pages by a drag of the hand, in window points.
+  private func pan(byX dx: CGFloat, y dy: CGFloat) {
+    guard let scrollView = enclosingScrollView else { return }
+    let clip = scrollView.contentView
+    var origin = clip.bounds.origin
+    origin.x -= dx
+    origin.y += clip.isFlipped ? dy : -dy
+    let target = clip.constrainBoundsRect(NSRect(origin: origin, size: clip.bounds.size))
+    clip.scroll(to: target.origin)
+    scrollView.reflectScrolledClipView(clip)
+  }
+
+  override func resetCursorRects() {
+    if tool == .hand { addCursorRect(visibleRect, cursor: .openHand) }
   }
 
   /// The address of the linked text box or picture under a point, the top one first.
@@ -881,13 +992,30 @@ final class StrokeInputView: NSView, NSUserInterfaceValidations {
     context.restoreGState()
   }
 
-  // Delete removes the selected picture, as it would a selected file in Finder.
+  // Delete and Backspace remove the selection, as they would a selected file in Finder;
+  // Escape ends the spline being placed, then clears the selection.
   override func keyDown(with event: NSEvent) {
     let deleteKeys: Set<UInt16> = [51, 117]
-    if deleteKeys.contains(event.keyCode), let id = selectedImage {
-      onDeleteImage(id)
+    let escape: UInt16 = 53
+    let plain = event.modifierFlags.intersection([.command, .control, .option]).isEmpty
+    if plain, deleteKeys.contains(event.keyCode), hasSelection {
+      onDelete()
+    } else if plain, event.keyCode == escape {
+      cancelOperation(nil)
     } else {
       super.keyDown(with: event)
+    }
+  }
+
+  override func cancelOperation(_ sender: Any?) {
+    if !splineControls.isEmpty {
+      finishSpline()
+    } else if hasSelection {
+      selection = []
+      selectedObjects = []
+      onSelect([], [], false)
+    } else {
+      super.cancelOperation(sender)
     }
   }
 
@@ -903,29 +1031,28 @@ final class StrokeInputView: NSView, NSUserInterfaceValidations {
     return true
   }
 
-  /// What a press at a point grabs on the selection: a handle, or a selected stroke to move.
-  /// Shift keeps adding to the selection instead.
+  /// What a press at a point grabs on the selection: a handle, or the inside of its box to
+  /// move it. Shift keeps adding to the selection instead.
   private func grip(at location: CGPoint, extending: Bool) -> Grip? {
-    guard !extending, let box = HitTesting.bounds(of: selection, in: layers) else { return nil }
+    guard !extending, let box = selectionBounds else { return nil }
     let zoom = viewZoom
-    if let handle = SelectionGeometry(box: box).handle(
-      at: location, tolerance: 7 / zoom, zoom: zoom)
+    // A picture selected alone is resized by its own corners, which keep its proportions.
+    if selectedImage == nil,
+      let handle = SelectionGeometry(box: box).handle(
+        at: location, tolerance: hitReach, zoom: zoom)
     {
       return .handle(handle)
     }
-    if let hit = HitTesting.stroke(
-      atX: location.x, y: location.y, tolerance: tapReach, in: layers), selection.contains(hit)
-    {
-      return .body
-    }
-    return nil
+    let reach = hitReach
+    let inside =
+      location.x >= box.minX - reach && location.x <= box.maxX + reach
+      && location.y >= box.minY - reach && location.y <= box.maxY + reach
+    return inside ? .body : nil
   }
 
   /// The edit the drag in progress would make, `nil` before it moves or for a collapsed box.
   private func pendingEdit() -> SelectionEdit? {
-    guard let drag = selectionDrag, let box = HitTesting.bounds(of: selection, in: layers) else {
-      return nil
-    }
+    guard let drag = selectionDrag, let box = selectionBounds else { return nil }
     switch drag.grip {
     case .body:
       let dx = drag.current.x - drag.start.x
@@ -953,30 +1080,34 @@ final class StrokeInputView: NSView, NSUserInterfaceValidations {
     if let edit { onTransform(edit) }
   }
 
-  /// Turns the finished selection gesture into the strokes it picks: a tap hits the topmost
-  /// stroke, a drag selects inside the rectangle or the outline, and an empty result clears
-  /// the selection.
+  /// Turns the finished selection gesture into what it picks: a tap hits the topmost element,
+  /// a drag selects what the rectangle touches (the object tool drags a rectangle too) or what
+  /// lies inside the outline, and an empty result clears the selection.
   private func finishSelection(extending: Bool) {
     guard let path = selectionPath, let start = path.first, let end = path.last else { return }
     selectionPath = nil
     needsDisplay = true
     let isTap = path.allSatisfy { hypot($0.x - start.x, $0.y - start.y) <= tapSlop }
-    var picked: Set<StrokeReference> = []
+    var strokes: Set<StrokeReference> = []
+    var objects: Set<PageObject> = []
     if isTap {
-      if let hit = HitTesting.stroke(
-        atX: start.x, y: start.y, tolerance: tapReach, in: layers)
-      {
-        picked = [hit]
-      }
-    } else if gestureTool == .selectRectangle {
+      if let hit = hit(at: start) { (strokes, objects) = Self.split([hit]) }
+    } else if gestureTool == .selectRectangle || gestureTool == .selectObject {
       let box = StrokeBounds(
         minX: min(start.x, end.x), minY: min(start.y, end.y), maxX: max(start.x, end.x),
         maxY: max(start.y, end.y))
-      picked = HitTesting.strokes(in: box, of: layers)
+      strokes = HitTesting.strokes(in: box, of: layers)
+      objects = HitTesting.objects(in: box, of: objectFrames)
     } else if gestureTool == .selectLasso {
-      picked = HitTesting.strokes(inLasso: path.map { (x: $0.x, y: $0.y) }, of: layers)
+      let lasso = path.map { (x: Double($0.x), y: Double($0.y)) }
+      strokes = HitTesting.strokes(inLasso: lasso, of: layers)
+      objects = HitTesting.objects(inLasso: lasso, of: objectFrames)
     }
-    onSelect(picked, extending)
+    if !extending {
+      selection = strokes
+      selectedObjects = objects
+    }
+    onSelect(strokes, objects, extending)
   }
 
   /// Shades the space being opened, between the press height and the pointer.
@@ -1016,9 +1147,13 @@ final class StrokeInputView: NSView, NSUserInterfaceValidations {
       }
     }
     context.setStrokeColor(NSColor.controlAccentColor.cgColor)
-    context.setLineWidth(1)
-    context.setLineDash(phase: 0, lengths: [4, 3])
-    if let box = HitTesting.bounds(of: selection, in: layers) {
+    let zoom = viewZoom
+    context.setLineWidth(1 / zoom)
+    for entry in objectFrames where selectedObjects.contains(entry.object) {
+      context.stroke(entry.frame.standardized.insetBy(dx: -2 / zoom, dy: -2 / zoom))
+    }
+    context.setLineDash(phase: 0, lengths: [4 / zoom, 3 / zoom])
+    if let box = selectionBounds, selectedImage == nil || pendingEdit() != nil {
       let geometry = SelectionGeometry(box: box)
       let edit = pendingEdit()
       if let edit {
@@ -1028,8 +1163,10 @@ final class StrokeInputView: NSView, NSUserInterfaceValidations {
         drawHandles(of: geometry, in: context)
       }
     }
-    if let path = selectionPath, let first = path.first, let last = path.last {
-      if gestureTool == .selectRectangle {
+    if selectionDrag == nil, let path = selectionPath, let first = path.first,
+      let last = path.last
+    {
+      if gestureTool == .selectRectangle || gestureTool == .selectObject {
         context.setFillColor(NSColor.controlAccentColor.withAlphaComponent(0.1).cgColor)
         let rect = CGRect(
           x: min(first.x, last.x), y: min(first.y, last.y), width: abs(last.x - first.x),
@@ -1058,6 +1195,9 @@ final class StrokeInputView: NSView, NSUserInterfaceValidations {
     context.setAlpha(0.6)
     StrokeRenderer.draw(moved, in: context, dirtyRect: bounds, whiteout: whiteoutColor)
     context.restoreGState()
+    for entry in objectFrames where selectedObjects.contains(entry.object) {
+      context.stroke(entry.frame.standardized.transformed(by: transform))
+    }
     let box = geometry.box
     let corners = [
       (box.minX, box.minY), (box.maxX, box.minY), (box.maxX, box.maxY), (box.minX, box.maxY),
@@ -1129,7 +1269,13 @@ final class StrokeInputView: NSView, NSUserInterfaceValidations {
 
   private func move(_ event: NSEvent) {
     guard event.buttonNumber == activeButton, !ignoringGesture else { return }
-    if gestureTool == .text || gestureTool == .latex { return }
+    if gestureTool == .text || gestureTool == .latex || gestureTool == .image { return }
+    if let drag = handDrag {
+      let now = event.locationInWindow
+      pan(byX: now.x - drag.lastInWindow.x, y: now.y - drag.lastInWindow.y)
+      handDrag?.lastInWindow = now
+      return
+    }
     if let start = selectionStart {
       onSelectText((start, convert(event.locationInWindow, from: nil)))
       return
@@ -1230,7 +1376,15 @@ final class StrokeInputView: NSView, NSUserInterfaceValidations {
       ignoringGesture = false
       return
     }
-    if gestureTool == .text || gestureTool == .latex { return }
+    if gestureTool == .text || gestureTool == .latex || gestureTool == .image { return }
+    if let drag = handDrag {
+      handDrag = nil
+      NSCursor.pop()
+      let now = event.locationInWindow
+      let moved = hypot(now.x - drag.startInWindow.x, now.y - drag.startInWindow.y)
+      if moved <= tapSlop { _ = followLink(at: drag.start) }
+      return
+    }
     if selectionStart != nil {
       selectionStart = nil
       return
@@ -1299,12 +1453,30 @@ final class StrokeInputView: NSView, NSUserInterfaceValidations {
   /// miss them. The local monitor sees them whichever view is first responder; the global one
   /// sees those that arrive while another app is active, so a pen flipped before the first
   /// click into this window is still known.
+  /// Makes this page the keyboard target when the window has none or another page has it, so
+  /// Edit commands and the Delete key act on the current page, also after Go > Next Page. A
+  /// text field or text box being edited keeps the keyboard.
+  private func takeKeyboardFromOtherPage() {
+    DispatchQueue.main.async { [weak self] in
+      guard let self, let window = self.window, self.isCurrentPage else { return }
+      let responder = window.firstResponder
+      guard
+        responder === window || responder == nil
+          || (responder is StrokeInputView && responder !== self)
+      else { return }
+      window.makeFirstResponder(self)
+    }
+  }
+
   override func viewDidMoveToWindow() {
     super.viewDidMoveToWindow()
     removeProximityMonitors()
     if let closeObserver { NotificationCenter.default.removeObserver(closeObserver) }
     closeObserver = nil
     guard let window else { return }
+    // The current page takes the keyboard when the window opens, so Edit > Select All, Paste
+    // and the Delete key work before the first click.
+    if isCurrentPage { takeKeyboardFromOtherPage() }
     // A window closing with an edit open commits it before the view is torn down.
     closeObserver = NotificationCenter.default.addObserver(
       forName: NSWindow.willCloseNotification, object: window, queue: .main
