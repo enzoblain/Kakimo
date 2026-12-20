@@ -128,7 +128,7 @@ Counts are at the end.
 | Arrow, double arrow | Yes | Same | ✅ | `Kit/ShapeKind.swift` |
 | Coordinate system (axes) | Yes | Same | ✅ "Axes" | `ShapeKind.axes` |
 | Spline: click adds knots, double-click ends | Click adds a knot, **drag sets the tangent**, double-click or Escape ends | Same; Return also ends | ✅ dragging from a new knot sets its tangent (Bézier spans); double click, Esc or Return ends; 🖐 click-drag while placing a spline: the curve bends towards the drag | `SIV.begin`/`move` (`.spline`), `Kit/ShapeBuilder.spline(knots:)`, `Kit/SplineKnot` |
-| Spline: Backspace removes last knot; arrows move it; r/R rotate, s/S scale tangent | Yes | Same | ✅ Delete removes the last knot, arrows move it (⇧ 10 pt, ⌥ fine), R/⇧R turn and S/⇧S scale its tangent (⌥ fine) | `SIV.handleSplineKey`, `Kit/SplineKnot` |
+| Spline: Backspace removes last knot; arrows move it; r/R rotate, s/S scale tangent | Yes | Same | ✅ Delete removes the last knot, arrows move it (⇧ 10 pt, ⌥ fine), R/⇧R turn and S/⇧S scale its tangent (⌥ fine); 🖐 while placing a spline, drag a tangent then press ⌥R: it turns by 1°, not 15° | `SIV.handleSplineKey`, `Kit/SplineKnot` |
 | Spline ends when switching tool/page | Yes | Same | ✅ | `SIV.tool didSet`, `isCurrentPage didSet` |
 | Shape recognizer shapes | Lines (snapped to horizontal/vertical), triangles, rectangles, circles, arrows; **multi-stroke** polygons built from successive strokes | Same | ✅ lines (within 5° of horizontal/vertical made exact), triangles, axis-aligned rectangles, other quadrilaterals, ellipses; successive lines closing a triangle or quadrilateral become it, a line then a "V" at its end becomes an arrow | `Kit/ShapeRecognizer.swift`, `SIV.recognize` |
 | Recognized shapes snap to grid | Setting "Use snapping for recognized shapes" | Same | ✅ Settings ▸ Drawing ▸ Snapping ▸ "Snap recognized shapes to the grid" | `SnappingDefaults`, `ShapeRecognizer.recognize(_:after:gridSpacing:)` |
@@ -141,7 +141,7 @@ Counts are at the end.
 | Set square as an overlay toggle | Tools ▸ Setsquare toggles an instrument that stays while you draw with the pen | Same | ✅ Tools ▸ Geometry ▸ Set Square (⌃⌘U) and the toolbar item show or hide it over the selected tool; pen, highlighter, whiteout and recognizer presses on it move it or draw along its edges; 🖐 show it, draw with the pen across an edge: the line is straight | `DV.showsSetSquare`, `SIV.squareCatches` |
 | Draw along set square edges | Pen strokes near an edge are drawn straight along it | Same | ✅ | `Kit/SetSquare.stroke(along:)` |
 | Move set square | Drag with mouse/touch | Same | ✅ drag inside | `SIV.beginInstrument` |
-| Rotate set square | Two-finger rotate; keys r/R (Alt = small steps) | Trackpad rotate | ✅ trackpad rotation (15° steps when snapping on); R/⇧R turn it by 15° (⌥ 1°) | `SIV.rotate(with:)`, `SIV.handleInstrumentKey` |
+| Rotate set square | Two-finger rotate; keys r/R (Alt = small steps) | Trackpad rotate | ✅ trackpad rotation (15° steps when snapping on); R/⇧R turn it by 15° (⌥ 1°); 🖐 show the set square and press ⌥R: it turns by 1° | `SIV.rotate(with:)`, `SIV.handleInstrumentKey` |
 | Scale set square | Pinch; keys s/S | Pinch | ✅ pinch over the square scales it (elsewhere the pinch zooms); S/⇧S (⌥ fine); 🖐 pinch over the square | `SIV.magnify(with:)`, `Kit/SetSquare.scaled` |
 | Move with arrow keys (Shift = along its own axes), mark origin with m | Yes | Same | ✅ arrows move it 5 pt (⌥ 0.5), ⇧ along its own legs; M marks its corner on the page with a cross | `SIV.handleInstrumentKey`, `Kit/SetSquare.moved(along:across:)` |
 | Ruler marks on the set square | cm/mm marks, angle marks | Same | ✅ millimetre scale on both legs (longer every 5 mm and cm), degree marks every 5° on a half circle | `Kit/SetSquare.marks`, `SIV.drawInstruments` |
@@ -449,7 +449,7 @@ Counts are at the end.
 | 🟡 partial / different | 57 |
 | ❌ missing | 53 |
 | ⏭ out of scope or handed to another task | 7 |
-| 🖐 hand test needed | 3 rows whose status is 🖐 only, plus 16 🖐 checks attached to other rows |
+| 🖐 hand test needed | 3 rows whose status is 🖐 only, plus 18 🖐 checks attached to other rows |
 
 ## The 15 most important gaps (priority order)
 

@@ -1311,7 +1311,10 @@ final class StrokeInputView: NSView, NSUserInterfaceValidations {
   /// knot, the arrows move it (Shift: 10 points), R and Shift-R turn its tangent and S and
   /// Shift-S scale it (Option: finer steps).
   private func handleSplineKey(_ event: NSEvent) -> Bool {
-    guard !splineControls.isEmpty, let key = event.characters?.first else { return false }
+    // Ignoring the modifiers keeps Shift's case but drops Option, which would turn R into ®.
+    guard !splineControls.isEmpty, let key = event.charactersIgnoringModifiers?.first else {
+      return false
+    }
     let fine = event.modifierFlags.contains(.option)
     let last = splineControls.count - 1
     let step = event.modifierFlags.contains(.shift) ? 10.0 : fine ? 0.25 : 1
@@ -1349,7 +1352,9 @@ final class StrokeInputView: NSView, NSUserInterfaceValidations {
   /// (Shift: along the set square's own axes), R and Shift-R turn the set square, S and
   /// Shift-S scale either (Option: finer steps), M marks the set square's corner on the page.
   private func handleInstrumentKey(_ event: NSEvent) -> Bool {
-    guard isCurrentPage, !hasSelection, let key = event.characters?.first else { return false }
+    // Ignoring the modifiers keeps Shift's case but drops Option, which would turn R into ®.
+    guard isCurrentPage, !hasSelection, let key = event.charactersIgnoringModifiers?.first
+    else { return false }
     let fine = event.modifierFlags.contains(.option)
     let shift = event.modifierFlags.contains(.shift)
     let step = fine ? 0.5 : 5.0
