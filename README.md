@@ -2,7 +2,7 @@
 
 > A native Mac app to handwrite and annotate PDFs with a stylus, with the full toolset of Xournal++ and a modern macOS interface.
 
-**Status: early development.** The drawing engine (milestone M1), the document model (M2) and PDF annotation (M3) are done: documents have pages, layers, paper backgrounds and templates, save as `.kakimo` packages with autosave, versions and crash recovery, and annotate PDFs with outline, links, search, text selection, highlights, and PDF, PNG and SVG export. From M4, stroke styles, shapes, geometry tools, selection with transforms and the vertical space tool work too, from M5 text boxes, images, links and LaTeX formulas, and from M6 the thumbnails sidebar, page layouts, night mode and real-scale calibration; see the [roadmap](docs/roadmap.md).
+**Status: early development.** The drawing engine (milestone M1), the document model (M2) and PDF annotation (M3) are done: documents have pages, layers, paper backgrounds and templates, save as `.kakimo` packages with autosave, versions and crash recovery, and annotate PDFs with outline, links, search, text selection, highlights, and PDF, PNG and SVG export. From M4, stroke styles, shapes, geometry tools, selection with transforms and the vertical space tool work too, from M5 text boxes, images, links and LaTeX formulas, and from M6 the thumbnails sidebar, page layouts, presentation, night mode and real-scale calibration; see the [roadmap](docs/roadmap.md).
 
 ## Why
 
@@ -34,10 +34,11 @@ What works now:
 - **Links**: a text box takes a link in the Style popover, and a selected picture through Edit > Link… (⌘K); ⌘-click (or the Hand tool) opens it. Links are saved with the page and become clickable links in File > Export as PDF.
 - **PDF**: File > Open on a PDF makes a document with one page per PDF page, drawn as the paper under your ink; the PDF is stored inside the `.kakimo` package, and long PDFs scroll without building every page. The toolbar's Outline and Search button shows the PDF's outline, and Find in PDF (⌘F) searches its text and highlights every match; both jump to the page. Links in the PDF are followed with the Hand tool or a ⌘-click, and Go > Back (⌘[) returns to the page you jumped from. The Select Text tool picks PDF text to copy (⇧⌘C) or highlight (⇧⌘H); highlights are saved with the page. File > Export as PDF flattens the annotations into a PDF, and Export as PNG or SVG writes one image per page, or one per layer: SVG strokes are vector paths.
 - **Layouts**: the View menu's Page Layout arranges pages in a single column, in pairs, in one horizontally scrolling row, or in 2 to 6 columns; pages of different sizes line up on their top edge.
+- **Presentation**: View > Start Presentation (⌥⌘P) shows the current page alone, fitted to the window and in full screen, with the laser pointer following the pointer. The arrow keys, Page Up and Page Down, Space, Return, Home and End (so a clicker) change page; Esc ends the presentation and gives back the tool you had.
 - **Night mode and real scale**: View > Night Mode (⌥⌘N) inverts the pages on screen only; exports are never inverted. In Settings, match the calibration bar to a ruler, and Actual Size then shows pages at their printed size with a centimetre ruler.
 - **Files**: documents open and save as `.kakimo` packages, with File > Open Recent, autosave in place, Revert To > Browse All Versions, and recovery of unsaved work after a crash or force quit.
 
-Planned, in order (see the [roadmap](docs/roadmap.md)): presentation and full screen, customizable toolbars and shortcuts.
+Planned, in order (see the [roadmap](docs/roadmap.md)): customizable toolbars and shortcuts.
 
 ## Install
 
