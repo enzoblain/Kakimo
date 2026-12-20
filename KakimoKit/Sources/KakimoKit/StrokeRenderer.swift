@@ -153,9 +153,10 @@ public enum StrokeRenderer {
   ///   - size: The page size, in points.
   ///   - scale: Pixels per point.
   ///   - draw: Called with a context in page orientation (origin top left).
+  ///   - clearsToWhite: Whether to fill the bitmap white first; `false` leaves it transparent.
   /// - Returns: The image, or `nil` if the bitmap cannot be created.
   public static func makeImage(
-    size: PageSize, scale: Double = 1, draw: (CGContext) -> Void
+    size: PageSize, scale: Double = 1, draw: (CGContext) -> Void, clearsToWhite: Bool = true
   ) -> CGImage? {
     let width = Int((size.width * scale).rounded(.up))
     let height = Int((size.height * scale).rounded(.up))
@@ -165,8 +166,10 @@ public enum StrokeRenderer {
         space: CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB(),
         bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
     else { return nil }
-    context.setFillColor(CGColor(red: 1, green: 1, blue: 1, alpha: 1))
-    context.fill(CGRect(x: 0, y: 0, width: width, height: height))
+    if clearsToWhite {
+      context.setFillColor(CGColor(red: 1, green: 1, blue: 1, alpha: 1))
+      context.fill(CGRect(x: 0, y: 0, width: width, height: height))
+    }
     // Flip to the page's top-left origin.
     context.translateBy(x: 0, y: CGFloat(height))
     context.scaleBy(x: scale, y: -scale)

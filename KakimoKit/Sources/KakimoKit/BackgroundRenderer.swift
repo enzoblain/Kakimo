@@ -33,8 +33,10 @@ public enum BackgroundRenderer {
     context.saveGState()
     defer { context.restoreGState() }
     context.clip(to: area)
-    context.setFillColor(color(background.paperColor))
+    context.setFillColor(
+      color(background.isHidden ? PageBackground.whitePaper : background.paperColor))
     context.fill(area)
+    if background.isHidden { return }
 
     let zoom = max(zoom, 0.01)
     // Below two device pixels between lines the pattern is a smear, not a pattern.
@@ -66,6 +68,8 @@ public enum BackgroundRenderer {
       dots(spacing: spacing, radius: max(width, 0.5 / zoom * 1.5), area: area, in: context)
     case .isometric:
       isometric(spacing: spacing, size: size, area: area, in: context)
+    case .isometricDots:
+      isometricDots(spacing: spacing, radius: max(width, 0.5 / zoom * 1.5), area: area, in: context)
     }
   }
 
@@ -120,6 +124,53 @@ public enum BackgroundRenderer {
     }
   }
 
+  /// Dots on the crossings of the isometric lines: columns `spacing * cos(30°)` apart, the
+  /// dots of a column `spacing` apart and those of the next column half a spacing lower.
+  private static func isometricDots(
+    spacing: Double, radius: Double, area: CGRect, in context: CGContext
+  ) {
+    let columnStep = spacing * 3.0.squareRoot() / 2
+    let firstColumn = max(1, Int((area.minX / columnStep).rounded(.down)))
+    let lastColumn = Int((area.maxX / columnStep).rounded(.up))
+    let firstRow = Int((area.minY / spacing).rounded(.down)) - 1
+    let lastRow = Int((area.maxY / spacing).rounded(.up))
+    guard firstColumn <= lastColumn, firstRow <= lastRow else { return }
+    for column in firstColumn...lastColumn {
+      let x = Double(column) * columnStep
+      let shift = column % 2 == 0 ? 0 : spacing / 2
+      for row in firstRow...lastRow {
+        let y = Double(row) * spacing + shift
+        guard y > 0 else { continue }
+        context.fillEllipse(
+          in: CGRect(x: x - radius, y: y - radius, width: 2 * radius, height: 2 * radius))
+      }
+    }
+  }
+
+  /// Draws the paper of a page the way every view and export shows it: the PDF page on plain
+  /// white when there is one, the pattern otherwise, and nothing but white when the paper is
+  /// hidden.
+  ///
+  /// - Parameters:
+  ///   - background: The page's paper.
+  ///   - pdfPage: The PDF page behind the page, if any.
+  ///   - size: The page size.
+  ///   - context: The context to draw into, with the page's top-left orientation.
+  ///   - zoom: The zoom factor the context is shown at.
+  ///   - dirtyRect: The region being redrawn, or `nil` for the whole page.
+  public static func drawPaper(
+    _ background: PageBackground, pdfPage: CGPDFPage?, size: PageSize, in context: CGContext,
+    zoom: Double = 1, dirtyRect: CGRect? = nil
+  ) {
+    guard let pdfPage, !background.isHidden else {
+      draw(background, size: size, in: context, zoom: zoom, dirtyRect: dirtyRect)
+      return
+    }
+    // The PDF brings its own ruling; only the paper color shows through its transparency.
+    draw(.plain, size: size, in: context, zoom: zoom, dirtyRect: dirtyRect)
+    PDFBackground.draw(pdfPage, size: size, in: context, dirtyRect: dirtyRect)
+  }
+
   /// Three families of lines: vertical, and rising and falling at 30° from the horizontal,
   /// which form the triangles of isometric paper.
   private static func isometric(
@@ -159,5 +210,32 @@ public enum BackgroundRenderer {
   private static func color(_ components: [Double]) -> CGColor {
     CGColor(
       srgbRed: components[0], green: components[1], blue: components[2], alpha: components[3])
+  }
+}
+
+/// Draws the paper of a page for an export, honoring what the export keeps of it.
+enum PaperExport {
+  /// Draws the paper, the PDF page, both or nothing.
+  ///
+  /// - Parameters:
+  ///   - page: The page.
+  ///   - pdfPage: The PDF page behind it, if any.
+  ///   - background: What to keep: all, the color and PDF without pattern, or nothing.
+  ///   - context: The context to draw into, with the page's top-left orientation.
+  @MainActor
+  static func draw(
+    _ page: Page, pdfPage: CGPDFPage?, background: ExportBackground, in context: CGContext
+  ) {
+    switch background {
+    case .all:
+      BackgroundRenderer.drawPaper(
+        page.background, pdfPage: pdfPage, size: page.size, in: context)
+    case .noRuling:
+      var paper = page.background
+      paper.style = .plain
+      BackgroundRenderer.drawPaper(paper, pdfPage: pdfPage, size: page.size, in: context)
+    case .none:
+      break
+    }
   }
 }

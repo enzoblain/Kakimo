@@ -41,6 +41,7 @@ extension KeyShortcut {
     case "downArrow": .downArrow
     case "leftArrow": .leftArrow
     case "rightArrow": .rightArrow
+    case "delete": .delete
     default: KeyEquivalent(key.first ?? " ")
     }
   }
@@ -78,6 +79,7 @@ extension KeyShortcut {
     case NSDownArrowFunctionKey: key = "downArrow"
     case NSLeftArrowFunctionKey: key = "leftArrow"
     case NSRightArrowFunctionKey: key = "rightArrow"
+    case NSDeleteCharacter, NSBackspaceCharacter: key = "delete"
     default: key = characters
     }
     self.init(key, modifiers)
@@ -108,8 +110,15 @@ extension ShortcutCommand {
   var title: LocalizedStringResource {
     switch self {
     case .newPage: "New Page"
+    case .deletePage: "Delete Page"
     case .movePageUp: "Move Page Up"
     case .movePageDown: "Move Page Down"
+    case .addLayer: "Add Layer"
+    case .deleteLayer: "Delete Layer"
+    case .nextLayer: "Next Layer"
+    case .previousLayer: "Previous Layer"
+    case .mergeLayerDown: "Merge Layer Down"
+    case .renameLayer: "Rename Layer…"
     case .insertImage: "Insert Image…"
     case .screenshot: "Screenshot of Area…"
     case .editLink: "Link…"
@@ -117,11 +126,16 @@ extension ShortcutCommand {
     case .duplicate: "Duplicate"
     case .copyText: "Copy Selected Text"
     case .highlightText: "Highlight Selected Text"
+    case .underlineText: "Underline Selected Text"
+    case .strikethroughText: "Strike Through Selected Text"
     case .bringToFront: "Bring to Front"
     case .bringForward: "Bring Forward"
     case .sendBackward: "Send Backward"
     case .sendToBack: "Send to Back"
     case .back: "Back"
+    case .forward: "Forward"
+    case .nextAnnotatedPage: "Next Annotated Page"
+    case .previousAnnotatedPage: "Previous Annotated Page"
     case .find: "Find in PDF…"
     case .zoomIn: "Zoom In"
     case .zoomOut: "Zoom Out"

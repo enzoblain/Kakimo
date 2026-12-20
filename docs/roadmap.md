@@ -2,7 +2,7 @@
 
 The task breakdown of Kakimo. Every agent picks a task here, works only on it in a session of its own, and updates its status in its own pull request.
 
-Last updated: 2026-12-20.
+Last updated: 2026-12-21.
 
 A dependency on a task of another milestone is met once that milestone is merged into `main`.
 
@@ -116,17 +116,17 @@ Every task makes Kakimo behave like Xournal++ for its rows of [`docs/parity.md`]
 
 | # | Task | Depends on | Branch | Files | Done when | Status |
 |---|------|------------|--------|-------|-----------|--------|
-| 9.1 | Selection: picking, editing, keyboard, handles, context menu (hard) | 5.5 | `feat/parity-selection` | selection, input view | Rows of §1–2 in `docs/parity.md` are ✅ | ⬜ |
-| 9.2 | Pen, highlighter and erasers: sizes, presets, pressure, smoothing, cursors | 9.1 | `feat/parity-pen` | tools, settings | Rows of §3–5 are ✅ | ⬜ |
-| 9.3 | Shapes, recognizer, geometry and vertical space (hard) | 9.2 | `feat/parity-shapes` | shapes, geometry | Rows of §6–8 are ✅ | ⬜ |
-| 9.4 | Text, LaTeX, images, links | 9.3 | `feat/parity-objects` | text, LaTeX, images | Rows of §9–12 are ✅ | ⬜ |
-| 9.5 | Hand, laser, undo, navigation and current page | 9.4 | `feat/parity-navigation` | navigation, document view | Rows of §13, §14 and §19 are ✅ | ⬜ |
-| 9.6 | Pages and layers | 9.5 | `feat/parity-pages-layers` | pages, layers, sidebar | Rows of §15–16 are ✅ | ⬜ |
-| 9.7 | PDF tools | 9.6 | `feat/parity-pdf` | PDF | Rows of §17 are ✅ | ⬜ |
-| 9.8 | View: zoom, layouts, presentation, modes | 9.7 | `feat/parity-view` | document view | Rows of §18 are ✅ | ⬜ |
-| 9.9 | Files and export options | 9.8 | `feat/parity-files` | export, document | Rows of §20 are ✅ | ⬜ |
-| 9.10 | Input, customisation and saved settings | 9.9 | `feat/parity-input` | input, settings | Rows of §21–22 are ✅ | ⬜ |
-| 9.11 | Menus, shortcuts, status bar, sidebar, cursors, accessibility (hard) | 9.10 | `feat/parity-menus` | menus, shortcuts | Rows of §23–26 are ✅ | ⬜ |
+| 9.1 | Selection: picking, editing, keyboard, handles, context menu (hard) | 5.5 | `feat/parity-selection` | selection, input view | Rows of §1–2 in `docs/parity.md` are ✅ | ✅ |
+| 9.2 | Pen, highlighter and erasers: sizes, presets, pressure, smoothing, cursors | 9.1 | `feat/parity-pen` | tools, settings | Rows of §3–5 are ✅, and the §2 row "Change size / line style / fill of selection" (line style and fill, handed over by 9.1) | ✅ |
+| 9.3 | Shapes, recognizer, geometry and vertical space (hard) | 9.2 | `feat/parity-shapes` | shapes, geometry | Rows of §6–8 are ✅ | ✅ |
+| 9.4 | Text, LaTeX, images, links | 9.3 | `feat/parity-objects` | text, LaTeX, images | Rows of §9–12 are ✅, and the §2 rows "Rotation of images/text" and "Change font of selected text" (handed over by 9.1) | ✅ |
+| 9.5 | Hand, laser, undo, navigation and current page | 9.4 | `feat/parity-navigation` | navigation, document view | Rows of §13, §14 and §19 are ✅ or ⏭, the two ⏭ rows being handed to 9.6 and 9.11 | ✅ |
+| 9.6 | Pages and layers | 9.5 | `feat/parity-pages-layers` | pages, layers, sidebar | Rows of §15–16 are ✅, and the §14 row "Undo selects the restored objects" (handed over by 9.5); §15–16 rows that need the format, the PDF or the settings are ⏭ and handed to 9.7, 9.9 and 9.10 | ✅ |
+| 9.7 | PDF tools | 9.6 | `feat/parity-pdf` | PDF | Rows of §17 are ✅, and the §15 row "Append new PDF pages" (handed over by 9.6) | ✅ |
+| 9.8 | View: zoom, layouts, presentation, modes | 9.7 | `feat/parity-view` | document view | Rows of §18 are ✅, except the two settings rows "Night mode / recolour pages" (custom colours) and "Scroll beyond page edges", handed to 9.10 | ✅ |
+| 9.9 | Files and export options | 9.8 | `feat/parity-files` | export, document | Rows of §20 are ✅, and the §15 row "Backgrounds" (isometric graph) and the §16 row "Background pseudo-layer" (handed over by 9.6) | ✅ |
+| 9.10 | Input, customisation and saved settings | 9.9 | `feat/parity-input` | input, settings | Rows of §21–22 are ✅, the editable colour palette (handed over by 9.2), and the §15 rows "Auto-add empty last page", "Paper format dialog" (custom size) and "Paper colour" (free chooser) (handed over by 9.6), and the §2 row "Line width on resize" (the Preserve line width setting, handed over by 9.1), and the §20 row "Autoload last document on start" (a setting, handed over by 9.9), and the §18 rows "Night mode / recolour pages" (custom dark/light colours) and "Scroll beyond page edges" (extra scroll space setting) (handed over by 9.8). Rows cut as ⏭ by decision (PR #77): device test area, NSToolbar customization palette, pointer-following floating toolbox, Lua-style plugin manager | ✅ |
+| 9.11 | Menus, shortcuts, status bar, sidebar, cursors, accessibility (hard) | 9.10 | `feat/parity-menus` | menus, shortcuts | Rows of §23–26 are ✅, and the §19 row "Arrow keys scroll, Shift+arrows by page, Space/Shift+Space by screen" (handed over by 9.5) | ✅ |
 
 ## Later
 - iPad version, sharing `KakimoKit` (scope note, plus tard).

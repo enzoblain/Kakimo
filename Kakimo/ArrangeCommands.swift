@@ -9,8 +9,12 @@ struct SelectionActions {
   var hasStrokeSelection: Bool
   var duplicate: () -> Void
   var reorder: (ZOrderMove) -> Void
+  /// Moves the selected strokes to the nearest visible layer above (`true`) or below.
+  var moveToLayer: (Bool) -> Void
   var recolor: ([Double]) -> Void
   var setWidth: (Double) -> Void
+  var setDash: (Pen.Dash) -> Void
+  var setFill: (Double) -> Void
 }
 
 private struct SelectionActionsKey: FocusedValueKey {
@@ -33,6 +37,9 @@ struct ArrangeCommands: View {
   /// The stroke widths offered, in points.
   private static let widths: [Double] = [0.5, 1, 2, 4, 8, 16]
 
+  /// The fill opacities offered; 0 removes the fill.
+  private static let fills: [Double] = [0, 0.25, 0.5, 0.75, 1]
+
   private var isEnabled: Bool { actions?.hasStrokeSelection ?? false }
 
   var body: some View {
@@ -47,14 +54,27 @@ struct ArrangeCommands: View {
       Button("Send to Back") { actions?.reorder(.toBack) }
         .shortcut(.sendToBack)
       Divider()
+      Button("Move to Layer Above") { actions?.moveToLayer(true) }
+      Button("Move to Layer Below") { actions?.moveToLayer(false) }
+      Divider()
       Menu("Color") {
-        ForEach(ColorPalette.swatches, id: \.name) { swatch in
-          Button(LocalizedStringKey(swatch.name)) { actions?.recolor(swatch.color) }
+        ForEach(PaletteStore.shared.entries) { entry in
+          Button(LocalizedStringKey(entry.swatch.name)) { actions?.recolor(entry.swatch.color) }
         }
       }
       Menu("Stroke Width") {
         ForEach(Self.widths, id: \.self) { width in
           Button("\(width.formatted()) pt") { actions?.setWidth(width) }
+        }
+      }
+      Menu("Line Style") {
+        ForEach(Pen.Dash.allCases, id: \.self) { dash in
+          Button(dash.title) { actions?.setDash(dash) }
+        }
+      }
+      Menu("Fill") {
+        ForEach(Self.fills, id: \.self) { fill in
+          Button(fill == 0 ? "No Fill" : "\(Int(fill * 100)) %") { actions?.setFill(fill) }
         }
       }
     }

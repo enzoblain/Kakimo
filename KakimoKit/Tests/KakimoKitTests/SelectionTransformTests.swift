@@ -80,7 +80,8 @@ struct SelectionTransformTests {
     #expect(page.selection == [StrokeReference(layerID: page.activeLayerID, index: 3)])
     manager.undo()
     #expect(page.strokes.count == 3)
-    #expect(page.copySelection() == nil)
+    // Undo selects again what was selected before the paste.
+    #expect(page.selection.count == 1)
   }
 
   @Test func duplicateIsOneUndoStep() {
@@ -117,6 +118,27 @@ struct SelectionTransformTests {
     #expect(!page.reorderSelection(.backward))
   }
 
+  @Test func moveSelectionToTheLayerAboveOrBelow() {
+    let (page, manager) = makePage()
+    let original = page.strokes
+    let bottom = page.layers[0].id
+    var top = bottom
+    undoable(manager) { top = page.addLayer().id }
+    page.select([StrokeReference(layerID: bottom, index: 0)])
+    undoable(manager) { page.moveSelectionToLayer(up: true) }
+    #expect(page.layers[0].strokes == [original[1], original[2]])
+    #expect(page.layers[1].strokes == [original[0]])
+    #expect(page.selection == [StrokeReference(layerID: top, index: 0)])
+    #expect(!page.moveSelectionToLayer(up: true))
+    undoable(manager) { page.moveSelectionToLayer(up: false) }
+    #expect(page.layers[0].strokes == [original[1], original[2], original[0]])
+    #expect(page.layers[1].strokes.isEmpty)
+    #expect(page.selection == [StrokeReference(layerID: bottom, index: 2)])
+    manager.undo()
+    manager.undo()
+    #expect(page.layers[0].strokes == original)
+  }
+
   @Test func recolorKeepsOpacityAndUndoes() {
     let (page, manager) = makePage()
     var tinted = stroke(0, 60)
@@ -140,6 +162,20 @@ struct SelectionTransformTests {
     manager.undo()
     #expect(page.strokes == original)
     #expect(!page.setSelectionWidth(-1))
+  }
+
+  @Test func lineStyleAndFillUndo() {
+    let (page, manager) = makePage()
+    let original = page.strokes
+    selecting([0], in: page)
+    undoable(manager) { page.setSelectionDash(.dashed) }
+    undoable(manager) { page.setSelectionFill(0.4) }
+    #expect(page.strokes[0].pen.dash == .dashed && page.strokes[0].pen.fill == 0.4)
+    #expect(page.strokes[1].pen.dash == original[1].pen.dash)
+    manager.undo()
+    manager.undo()
+    #expect(page.strokes == original)
+    #expect(!page.setSelectionFill(.nan))
   }
 
   @Test func emptySelectionDoesNothing() {

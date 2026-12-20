@@ -1,6 +1,76 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "Italic": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Italique"
+          }
+        }
+      }
+    },
+    "Justified": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Justifié"
+          }
+        }
+      }
+    },
+    "Change Font": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Changer la police"
+          }
+        }
+      }
+    },
+    "Change Link": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Changer le lien"
+          }
+        }
+      }
+    },
+    "Add Link": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajouter le lien"
+          }
+        }
+      }
+    },
+    "Opens when you ⌘-click the object.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "S’ouvre par un clic avec ⌘ sur l’objet."
+          }
+        }
+      }
+    },
+    "Adds text that opens the address when you ⌘-click it.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajoute un texte qui ouvre l’adresse par un clic avec ⌘."
+          }
+        }
+      }
+    },
     "%@ (%@)": {
       "localizations": {
         "fr": {
@@ -491,16 +561,6 @@
         }
       }
     },
-    "Choose the folder that will receive one image per page.": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Choisissez le dossier qui recevra une image par page."
-          }
-        }
-      }
-    },
     "Click a shortcut, then press the new keys. Escape cancels, Delete removes it.": {
       "localizations": {
         "fr": {
@@ -547,6 +607,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Compas"
+          }
+        }
+      }
+    },
+    "Copy": {
+      "extractionState": "manual",
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copier"
           }
         }
       }
@@ -1305,16 +1376,6 @@
         }
       }
     },
-    "Isometric": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Isométrique"
-          }
-        }
-      }
-    },
     "Its script threw: %@": {
       "localizations": {
         "fr": {
@@ -1351,16 +1412,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Kakimo n’a pas pu créer le PDF."
-          }
-        }
-      }
-    },
-    "Kakimo could not create the image for %@.": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Kakimo n’a pas pu créer l’image de %@."
           }
         }
       }
@@ -1465,16 +1516,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Calque %lld"
-          }
-        }
-      }
-    },
-    "Layer by layer": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Calque par calque"
           }
         }
       }
@@ -1693,6 +1734,39 @@
           "stringUnit": {
             "state": "translated",
             "value": "Déplacer la boîte à outils"
+          }
+        }
+      }
+    },
+    "Move to Layer": {
+      "extractionState": "manual",
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Déplacer vers un calque"
+          }
+        }
+      }
+    },
+    "Move to Layer Above": {
+      "extractionState": "manual",
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Déplacer vers le calque au-dessus"
+          }
+        }
+      }
+    },
+    "Move to Layer Below": {
+      "extractionState": "manual",
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Déplacer vers le calque en dessous"
           }
         }
       }
@@ -2332,6 +2406,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Recherche"
+          }
+        }
+      }
+    },
+    "Select All": {
+      "extractionState": "manual",
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tout sélectionner"
           }
         }
       }
@@ -3186,6 +3271,1186 @@
           "stringUnit": {
             "state": "translated",
             "value": "« %@ » a échoué : %@"
+          }
+        }
+      }
+    },
+    "Very Fine": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Très fin"
+          }
+        }
+      }
+    },
+    "Very Thick": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Très épais"
+          }
+        }
+      }
+    },
+    "Ink": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Encre"
+          }
+        }
+      }
+    },
+    "Line Style": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Style de trait"
+          }
+        }
+      }
+    },
+    "No Fill": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sans remplissage"
+          }
+        }
+      }
+    },
+    "%lld %%": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld %%"
+          }
+        }
+      }
+    },
+    "Drawing": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dessin"
+          }
+        }
+      }
+    },
+    "Line width follows pressure": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L’épaisseur suit la pression"
+          }
+        }
+      }
+    },
+    "Minimum Pressure": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pression minimale"
+          }
+        }
+      }
+    },
+    "Pressure Multiplier": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Multiplicateur de pression"
+          }
+        }
+      }
+    },
+    "Stabilizer": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stabilisateur"
+          }
+        }
+      }
+    },
+    "Averaging": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Moyenne"
+          }
+        }
+      }
+    },
+    "Arithmetic": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Arithmétique"
+          }
+        }
+      }
+    },
+    "Weighted toward the newest points": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Favorise les derniers points"
+          }
+        }
+      }
+    },
+    "Points averaged: %lld": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Points moyennés : %lld"
+          }
+        }
+      }
+    },
+    "Dead Zone": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zone morte"
+          }
+        }
+      }
+    },
+    "Ignores points closer than this to the last one, which removes hand tremor": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ignore les points plus proches que cette distance du précédent, ce qui retire les tremblements"
+          }
+        }
+      }
+    },
+    "Accidental Strokes": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Traits accidentels"
+          }
+        }
+      }
+    },
+    "Ignore short, quick strokes": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ignorer les traits courts et rapides"
+          }
+        }
+      }
+    },
+    "Longest Ignored Stroke": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Longueur maximale ignorée"
+          }
+        }
+      }
+    },
+    "Longest Ignored Time": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Durée maximale ignorée"
+          }
+        }
+      }
+    },
+    "Pointer": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pointeur"
+          }
+        }
+      }
+    },
+    "Dot or Circle": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Point ou cercle"
+          }
+        }
+      }
+    },
+    "Snapping": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Magnétisme"
+          }
+        }
+      }
+    },
+    "Grid Tolerance": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tolérance de la grille"
+          }
+        }
+      }
+    },
+    "Rotation Tolerance": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tolérance de rotation"
+          }
+        }
+      }
+    },
+    "Snap recognized shapes to the grid": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aligner les formes reconnues sur la grille"
+          }
+        }
+      }
+    },
+    "How close to a grid line a point must be to snap to it; at the maximum it always snaps": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Distance à laquelle un point s’aligne sur une ligne de la grille ; au maximum, il s’aligne toujours"
+          }
+        }
+      }
+    },
+    "How close to a 15° step a line must be to snap to it, when angle snapping is on": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Écart à partir duquel une ligne s’aligne sur un pas de 15°, quand l’alignement des angles est activé"
+          }
+        }
+      }
+    },
+    "New Page Before": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nouvelle page avant"
+          }
+        }
+      }
+    },
+    "New Page at End": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nouvelle page à la fin"
+          }
+        }
+      }
+    },
+    "New Page After": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nouvelle page après"
+          }
+        }
+      }
+    },
+    "Apply Paper to All Pages": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Appliquer le papier à toutes les pages"
+          }
+        }
+      }
+    },
+    "Layer": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Calque"
+          }
+        }
+      }
+    },
+    "Add Layer Below": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajouter un calque dessous"
+          }
+        }
+      }
+    },
+    "Duplicate Layer": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dupliquer le calque"
+          }
+        }
+      }
+    },
+    "Delete Layer": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Supprimer le calque"
+          }
+        }
+      }
+    },
+    "Move Layer Up": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Monter le calque"
+          }
+        }
+      }
+    },
+    "Move Layer Down": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Descendre le calque"
+          }
+        }
+      }
+    },
+    "Merge Layer Down": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fusionner avec le calque dessous"
+          }
+        }
+      }
+    },
+    "Show All Layers": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Afficher tous les calques"
+          }
+        }
+      }
+    },
+    "Hide All Layers": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Masquer tous les calques"
+          }
+        }
+      }
+    },
+    "Next Layer": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Calque suivant"
+          }
+        }
+      }
+    },
+    "Previous Layer": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Calque précédent"
+          }
+        }
+      }
+    },
+    "Top Layer": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Calque du dessus"
+          }
+        }
+      }
+    },
+    "Active Layer": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Calque actif"
+          }
+        }
+      }
+    },
+    "%@ copy": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ copie"
+          }
+        }
+      }
+    },
+    "Move Layer": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Déplacer le calque"
+          }
+        }
+      }
+    },
+    "US Legal": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "US Legal"
+          }
+        }
+      }
+    },
+    "Fit Width": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajuster à la largeur"
+          }
+        }
+      }
+    },
+    "Fit Page": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajuster à la page"
+          }
+        }
+      }
+    },
+    "Zoom": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zoom"
+          }
+        }
+      }
+    },
+    "Open Documents at": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ouvrir les documents à"
+          }
+        }
+      }
+    },
+    "Cover Page Alone": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Première page seule"
+          }
+        }
+      }
+    },
+    "Right to Left": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De droite à gauche"
+          }
+        }
+      }
+    },
+    "Bottom to Top": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De bas en haut"
+          }
+        }
+      }
+    },
+    "2 Rows": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "2 lignes"
+          }
+        }
+      }
+    },
+    "3 Rows": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "3 lignes"
+          }
+        }
+      }
+    },
+    "4 Rows": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "4 lignes"
+          }
+        }
+      }
+    },
+    "5 Rows": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "5 lignes"
+          }
+        }
+      }
+    },
+    "6 Rows": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "6 lignes"
+          }
+        }
+      }
+    },
+    "Layers progressively": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Calques progressivement"
+          }
+        }
+      }
+    },
+    "Each layer on its own": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chaque calque seul"
+          }
+        }
+      }
+    },
+    "All pages, or such as 1-3,5": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toutes les pages, ou par ex. 1-3,5"
+          }
+        }
+      }
+    },
+    "Paper and PDF": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Papier et PDF"
+          }
+        }
+      }
+    },
+    "No ruling": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sans motif"
+          }
+        }
+      }
+    },
+    "No background": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sans fond"
+          }
+        }
+      }
+    },
+    "Pages:": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pages :"
+          }
+        }
+      }
+    },
+    "Background:": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fond :"
+          }
+        }
+      }
+    },
+    "Resolution (dpi):": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Résolution (ppp) :"
+          }
+        }
+      }
+    },
+    "One output per layer, each adding a layer to the previous one": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Une sortie par calque, chacune ajoutant un calque à la précédente"
+          }
+        }
+      }
+    },
+    "One image per layer holding that layer's ink alone": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Une image par calque, avec l'encre de ce seul calque"
+          }
+        }
+      }
+    },
+    "The pages or the resolution are not valid. Use pages such as 1-3,5 within the document, and a resolution from 1 to 2400 dpi.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les pages ou la résolution ne sont pas valides. Indiquez des pages du document, par exemple 1-3,5, et une résolution de 1 à 2400 ppp."
+          }
+        }
+      }
+    },
+    "Kakimo could not create the images.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kakimo n'a pas pu créer les images."
+          }
+        }
+      }
+    },
+    "Choose the folder that will receive the images of %@.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choisissez le dossier qui recevra les images de %@."
+          }
+        }
+      }
+    },
+    "Isometric Graph": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Isométrique à lignes"
+          }
+        }
+      }
+    },
+    "Isometric Dots": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Isométrique à points"
+          }
+        }
+      }
+    },
+    "Show Background": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Afficher le fond"
+          }
+        }
+      }
+    },
+    "Hide Background": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Masquer le fond"
+          }
+        }
+      }
+    },
+    "Background": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fond"
+          }
+        }
+      }
+    },
+    "Button 4": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bouton 4"
+          }
+        }
+      }
+    },
+    "Button 5": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bouton 5"
+          }
+        }
+      }
+    },
+    "Pen Workaround": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Contournement du stylet"
+          }
+        }
+      }
+    },
+    "Drops the first drag events of each pen stroke, for tablets that report a stray point": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ignore les premiers événements de chaque trait, pour les tablettes qui signalent un point parasite"
+          }
+        }
+      }
+    },
+    "Keep line width when resizing": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Garder l'épaisseur au redimensionnement"
+          }
+        }
+      }
+    },
+    "Palette": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Palette"
+          }
+        }
+      }
+    },
+    "General": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Général"
+          }
+        }
+      }
+    },
+    "Add Color": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajouter une couleur"
+          }
+        }
+      }
+    },
+    "Import…": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Importer…"
+          }
+        }
+      }
+    },
+    "Export…": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Exporter…"
+          }
+        }
+      }
+    },
+    "New Color": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nouvelle couleur"
+          }
+        }
+      }
+    },
+    "The first ten colors answer to the keys 1 to 9 and 0 while drawing.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les dix premières couleurs répondent aux touches 1 à 9 et 0 pendant le dessin."
+          }
+        }
+      }
+    },
+    "Could Not Use the Palette": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Palette inutilisable"
+          }
+        }
+      }
+    },
+    "The file is not a GIMP palette with at least one color.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le fichier n'est pas une palette GIMP contenant au moins une couleur."
+          }
+        }
+      }
+    },
+    "Documents": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Documents"
+          }
+        }
+      }
+    },
+    "Reopen the last document at launch": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rouvrir le dernier document au lancement"
+          }
+        }
+      }
+    },
+    "Add a page when drawing on the last one": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajouter une page en dessinant sur la dernière"
+          }
+        }
+      }
+    },
+    "Scrolling": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Défilement"
+          }
+        }
+      }
+    },
+    "Extra Space Around Pages": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Espace supplémentaire autour des pages"
+          }
+        }
+      }
+    },
+    "Night Mode Colors": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couleurs du mode nuit"
+          }
+        }
+      }
+    },
+    "Paper": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Papier"
+          }
+        }
+      }
+    },
+    "Reset Colors": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Réinitialiser les couleurs"
+          }
+        }
+      }
+    },
+    "Night mode inverts the pages, then tints white ink and black paper with these.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le mode nuit inverse les pages, puis teinte l'encre blanche et le papier noir avec ces couleurs."
+          }
+        }
+      }
+    },
+    "Custom Paper Color…": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couleur de papier personnalisée…"
+          }
+        }
+      }
+    },
+    "Custom Page Size…": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Taille de page personnalisée…"
+          }
+        }
+      }
+    },
+    "Click the color to choose any paper color.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cliquez sur la couleur pour choisir n'importe quelle couleur de papier."
+          }
+        }
+      }
+    },
+    "Set Color": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Appliquer la couleur"
+          }
+        }
+      }
+    },
+    "Custom Page Size": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Taille de page personnalisée"
+          }
+        }
+      }
+    },
+    "Set Size": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Appliquer la taille"
+          }
+        }
+      }
+    },
+    "Height": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hauteur"
+          }
+        }
+      }
+    },
+    "Unit": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unité"
+          }
+        }
+      }
+    },
+    "Millimetres": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Millimètres"
+          }
+        }
+      }
+    },
+    "Centimetres": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Centimètres"
+          }
+        }
+      }
+    },
+    "Inches": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pouces"
+          }
+        }
+      }
+    },
+    "Remove": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Supprimer"
+          }
+        }
+      }
+    },
+    "Sidebar Position": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Position des barres latérales"
+          }
+        }
+      }
+    },
+    "Rename Layer…": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Renommer le calque…"
+          }
+        }
+      }
+    },
+    "Keyboard Shortcuts": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Raccourcis clavier"
           }
         }
       }

@@ -23,7 +23,7 @@ struct PaperCommands: View {
   ]
 
   private static let sizes: [(name: LocalizedStringKey, size: PageSize)] = [
-    ("A4", .a4), ("A5", .a5), ("US Letter", .letter),
+    ("A3", .a3), ("A4", .a4), ("A5", .a5), ("US Letter", .letter), ("US Legal", .legal),
   ]
 
   private static func name(of style: PageBackground.Style) -> LocalizedStringKey {
@@ -33,7 +33,8 @@ struct PaperCommands: View {
     case .ruledWithMargin: "Ruled with Margin"
     case .grid: "Grid"
     case .dots: "Dots"
-    case .isometric: "Isometric"
+    case .isometric: "Isometric Graph"
+    case .isometricDots: "Isometric Dots"
     }
   }
 
@@ -42,12 +43,32 @@ struct PaperCommands: View {
       ForEach(PageBackground.Style.allCases, id: \.self) { Text(Self.name(of: $0)).tag($0) }
     }
     .disabled(actions == nil)
+    Toggle("Show Background", isOn: shownPaper)
+      .disabled(actions == nil)
     Picker("Paper Color", selection: paper(\.paperColor)) {
       ForEach(Self.colors) { Text($0.name).tag($0.components) }
     }
     .disabled(actions == nil)
     Picker("Page Size", selection: pageSize) {
       ForEach(Self.sizes, id: \.size) { Text($0.name).tag($0.size) }
+    }
+    .disabled(actions == nil)
+    Button("Custom Paper Color…") {
+      guard let actions else { return }
+      PaperDialogs.chooseColor(current: actions.paper.paperColor) { color in
+        var paper = actions.paper
+        paper.paperColor = color
+        actions.setPaper(paper)
+      }
+    }
+    .disabled(actions == nil)
+    Button("Custom Page Size…") {
+      guard let actions else { return }
+      PaperDialogs.chooseSize(current: actions.pageSize) { actions.setPageSize($0) }
+    }
+    .disabled(actions == nil)
+    Button("Apply Paper to All Pages") {
+      if let paper = actions?.paper { actions?.setPaperOnAllPages(paper) }
     }
     .disabled(actions == nil)
     Button("Rotate Page") { actions?.setPageSize(actions?.pageSize.rotated ?? .a4) }
@@ -61,6 +82,18 @@ struct PaperCommands: View {
       set: { value in
         guard var paper = actions?.paper else { return }
         paper[keyPath: keyPath] = value
+        actions?.setPaper(paper)
+      })
+  }
+
+  /// A binding to whether the paper, and the PDF behind it, is shown: the Background
+  /// pseudo-layer's eye.
+  private var shownPaper: Binding<Bool> {
+    Binding(
+      get: { !(actions?.paper ?? .plain).isHidden },
+      set: { shown in
+        guard var paper = actions?.paper else { return }
+        paper.isHidden = !shown
         actions?.setPaper(paper)
       })
   }

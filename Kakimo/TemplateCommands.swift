@@ -48,16 +48,17 @@ struct TemplateCommands: View {
     alert.accessoryView = field
     alert.addButton(withTitle: String(localized: "Save Template"))
     alert.addButton(withTitle: String(localized: "Cancel"))
-    guard alert.runModal() == .alertFirstButtonReturn else { return }
-    let name = field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
-    guard !name.isEmpty else { return }
-    fail { try pageTemplates.save(actions.makeTemplate(name)) }
+    alert.present { response in
+      let name = field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+      guard response == .alertFirstButtonReturn, !name.isEmpty else { return }
+      fail { try pageTemplates.save(actions.makeTemplate(name)) }
+    }
   }
 
   /// Runs a change to the store and tells the user if it could not be saved.
   private func fail(_ change: () throws -> Void) {
     do { try change() } catch {
-      NSAlert(error: error).runModal()
+      NSAlert(error: error).present()
     }
   }
 }

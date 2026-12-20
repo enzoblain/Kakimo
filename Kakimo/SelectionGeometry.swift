@@ -79,10 +79,13 @@ struct SelectionGeometry {
   ///   - start: Where the drag began.
   ///   - point: The pointer now.
   ///   - snapsAngle: Whether a rotation snaps to 15° steps.
+  ///   - keepsAspectRatio: Whether a corner scales both axes by the same factor, as in
+  ///     Xournal++; sides always stretch one axis.
+  ///   - gridSpacing: The grid the dragged edge snaps to, `nil` for no snapping.
   /// - Returns: The edit, or `nil` when it would do nothing or collapse the selection.
   func edit(
     dragging handle: SelectionHandle, from start: CGPoint, to point: CGPoint,
-    snapsAngle: Bool = false
+    snapsAngle: Bool = false, keepsAspectRatio: Bool = false, gridSpacing: Double? = nil
   ) -> SelectionEdit? {
     if handle == .rotate {
       let before = atan2(start.y - center.y, start.x - center.x)
@@ -92,6 +95,11 @@ struct SelectionGeometry {
         angle = (angle / step).rounded() * step
       }
       return angle == 0 ? nil : .rotate(angle: angle)
+    }
+    var point = point
+    if let spacing = gridSpacing, spacing > 0 {
+      point = CGPoint(
+        x: (point.x / spacing).rounded() * spacing, y: (point.y / spacing).rounded() * spacing)
     }
     // Each handle fixes the opposite edge or corner and scales along the axes it controls.
     let movesLeft = [.topLeft, .left, .bottomLeft].contains(handle)
@@ -112,10 +120,47 @@ struct SelectionGeometry {
       anchorY = movesTop ? box.maxY : box.minY
       scaleY = (movesTop ? anchorY - point.y : point.y - anchorY) / box.height
     }
+    if keepsAspectRatio, (movesLeft || movesRight) && (movesTop || movesBottom) {
+      let uniform = max(scaleX, scaleY)
+      scaleX = uniform
+      scaleY = uniform
+    }
     scaleX = max(scaleX, Self.minimumScale)
     scaleY = max(scaleY, Self.minimumScale)
     guard scaleX != 1 || scaleY != 1 else { return nil }
     return .resize(scaleX: scaleX, scaleY: scaleY, anchorX: anchorX, anchorY: anchorY)
+  }
+
+  /// The move a drag of the selection's body asks for, with the box's top-left corner snapped
+  /// to a grid when one is given, as Xournal++ snaps a moved selection.
+  ///
+  /// - Parameters:
+  ///   - dx: The horizontal distance dragged, in points.
+  ///   - dy: The vertical distance dragged, in points.
+  ///   - gridSpacing: The grid's spacing, `nil` for no snapping.
+  /// - Returns: The move, or `nil` when it would not move the selection.
+  func move(dx: Double, dy: Double, gridSpacing: Double? = nil) -> SelectionEdit? {
+    var dx = dx
+    var dy = dy
+    if let spacing = gridSpacing, spacing > 0 {
+      dx = ((box.minX + dx) / spacing).rounded() * spacing - box.minX
+      dy = ((box.minY + dy) / spacing).rounded() * spacing - box.minY
+    }
+    return dx == 0 && dy == 0 ? nil : .move(dx: dx, dy: dy)
+  }
+
+  /// The move an arrow key asks for, as Xournal++ nudges a selection.
+  ///
+  /// - Parameters:
+  ///   - direction: The arrow's direction, each component -1, 0 or 1, y pointing down.
+  ///   - small: Whether Option is held, which nudges by 1 point.
+  ///   - large: Whether Shift is held, which nudges by 10 points; otherwise 3.
+  /// - Returns: The move.
+  static func nudge(
+    direction: (x: Double, y: Double), small: Bool, large: Bool
+  ) -> SelectionEdit {
+    let step = small ? 1.0 : large ? 10.0 : 3.0
+    return .move(dx: direction.x * step, dy: direction.y * step)
   }
 
   /// The transform that previews an edit.
@@ -137,12 +182,16 @@ struct SelectionGeometry {
 extension Page {
   /// Applies a selection edit as one undo step.
   ///
-  /// - Parameter edit: The edit a drag produced.
-  func apply(_ edit: SelectionEdit) {
+  /// - Parameters:
+  ///   - edit: The edit a drag produced.
+  ///   - preservesLineWidth: Whether a resize keeps the pen widths.
+  func apply(_ edit: SelectionEdit, preservesLineWidth: Bool = true) {
     switch edit {
     case .move(let dx, let dy): moveSelection(dx: dx, dy: dy)
     case .resize(let scaleX, let scaleY, let anchorX, let anchorY):
-      resizeSelection(scaleX: scaleX, scaleY: scaleY, anchorX: anchorX, anchorY: anchorY)
+      resizeSelection(
+        scaleX: scaleX, scaleY: scaleY, anchorX: anchorX, anchorY: anchorY,
+        preservesLineWidth: preservesLineWidth)
     case .rotate(let angle): rotateSelection(by: angle)
     }
   }

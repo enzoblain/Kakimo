@@ -19,11 +19,14 @@ struct LocalizationTests {
     #expect(fr("Zoom In") == "Zoom avant")
     #expect(fr("Save Page Setup as Template") == "Enregistrer la mise en page comme modèle")
     #expect(fr("Selected Eraser") == "Gomme sélectionnée")
+    #expect(fr("Select All") == "Tout sélectionner")
+    #expect(fr("Move to Layer Above") == "Déplacer vers le calque au-dessus")
   }
 
   @Test func stringsLookedUpByThePackageAreTranslated() {
     for key in [
-      "Layer %lld", "Draw", "Add Page", "Type a formula to preview it.", "a { is not closed.",
+      "Layer %lld", "Page", "Draw", "Add Page", "Move to Layer", "Type a formula to preview it.",
+      "a { is not closed.",
     ] {
       #expect(fr(key) != "MISSING", "\(key) has no French translation")
     }
@@ -35,7 +38,8 @@ struct LocalizationTests {
     for key in [
       "Previous Page", "First Page", "Last Page", "Go to Page…", "Image", "Fine", "Medium",
       "Thick", "Colors", "Widths", "Delete", "Cut", "%@ (%@)",
-      "Enter a page number from 1 to %lld.",
+      "Enter a page number from 1 to %lld.", "Rename Layer…", "Keyboard Shortcuts",
+      "Sidebar Position",
     ] {
       #expect(fr(key) != "MISSING", "\(key) has no French translation")
     }

@@ -113,12 +113,16 @@ extension Document {
 
   /// Appends an empty page that follows a template, as one undo step.
   ///
-  /// - Parameter template: The page setup of the new page.
+  /// - Parameters:
+  ///   - template: The page setup of the new page.
+  ///   - index: Where the page goes; at the end by default.
   /// - Returns: The new page.
   @discardableResult
-  public func addPage(template: PageTemplate) -> Page {
+  public func addPage(template: PageTemplate, at index: Int? = nil) -> Page {
     let page = Page(template: template, undoManager: undoManager)
-    replace(with: pages + [page], actionName: "Add Page")
+    var new = pages
+    new.insert(page, at: min(max(index ?? pages.count, 0), pages.count))
+    replace(with: new, actionName: "Add Page")
     return page
   }
 }

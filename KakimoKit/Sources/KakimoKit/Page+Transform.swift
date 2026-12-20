@@ -16,23 +16,26 @@ extension Page {
     return transformSelection(StrokeTransform(translateX: dx, translateY: dy), name: "Move")
   }
 
-  /// Scales the selected strokes around the opposite corner or any anchor. Pen widths are kept;
-  /// use ``setSelectionWidth(_:)`` to change them.
+  /// Scales the selected strokes around the opposite corner or any anchor. Pen widths are kept
+  /// unless `preservesLineWidth` is `false`; use ``setSelectionWidth(_:)`` to change them.
   ///
   /// - Parameters:
   ///   - scaleX: Horizontal factor, above 0.
   ///   - scaleY: Vertical factor, above 0.
   ///   - anchorX: Horizontal coordinate of the fixed point.
   ///   - anchorY: Vertical coordinate of the fixed point.
+  ///   - preservesLineWidth: Whether pen widths stay as they are; when `false` they scale with
+  ///     the selection.
   /// - Returns: Whether the selection was resized.
   @discardableResult
   public func resizeSelection(
-    scaleX: Double, scaleY: Double, anchorX: Double, anchorY: Double
+    scaleX: Double, scaleY: Double, anchorX: Double, anchorY: Double,
+    preservesLineWidth: Bool = true
   ) -> Bool {
     guard scaleX > 0, scaleY > 0, scaleX.isFinite, scaleY.isFinite else { return false }
     return transformSelection(
       StrokeTransform(anchorX: anchorX, anchorY: anchorY, scaleX: scaleX, scaleY: scaleY),
-      name: "Resize")
+      name: "Resize", scalingWidth: !preservesLineWidth)
   }
 
   /// Rotates the selected strokes around the center of their bounds.
@@ -79,6 +82,25 @@ extension Page {
     return editSelection(name: "Change Stroke Width") { $0.pen.width = width }
   }
 
+  /// Gives the selected strokes a line style, as one undo step.
+  ///
+  /// - Parameter dash: The new line style.
+  /// - Returns: Whether a stroke changed.
+  @discardableResult
+  public func setSelectionDash(_ dash: Pen.Dash) -> Bool {
+    editSelection(name: "Change Line Style") { $0.pen.dash = dash }
+  }
+
+  /// Gives the selected strokes a fill opacity, as one undo step.
+  ///
+  /// - Parameter fill: The opacity of the fill, from 0 (no fill) to 1.
+  /// - Returns: Whether a stroke changed.
+  @discardableResult
+  public func setSelectionFill(_ fill: Double) -> Bool {
+    guard fill.isFinite else { return false }
+    return editSelection(name: "Change Fill") { $0.pen.fill = min(max(fill, 0), 1) }
+  }
+
   /// Copies the selected strokes and objects.
   ///
   /// - Returns: The clipboard, or `nil` if nothing is selected. It names the attachments of
@@ -122,7 +144,6 @@ extension Page {
     new.textBoxes.removeAll { selectedObjects.contains(.textBox($0.id)) }
     new.images.removeAll { selectedObjects.contains(.image($0.id)) }
     new.formulas.removeAll { selectedObjects.contains(.formula($0.id)) }
-    selectedObjects = []
     replaceContents(with: new, actionName: actionName)
     return true
   }
@@ -153,7 +174,8 @@ extension Page {
     }
     for image in clipboard.images {
       var copy = PageImage(
-        attachment: image.attachment, rect: image.rect.offsetBy(dx: dx, dy: dy), link: image.link)
+        attachment: image.attachment, rect: image.rect.offsetBy(dx: dx, dy: dy), link: image.link,
+        angle: image.angle)
       copy.rect = copy.rect.standardized
       new.images.append(copy)
       objects.insert(.image(copy.id))
@@ -163,7 +185,7 @@ extension Page {
         PageFormula(
           source: formula.source, packages: formula.packages,
           rect: formula.rect.offsetBy(dx: dx, dy: dy), color: formula.color,
-          fontSize: formula.fontSize, attachment: formula.attachment))
+          fontSize: formula.fontSize, attachment: formula.attachment, angle: formula.angle))
       objects.insert(.formula(new.formulas[new.formulas.count - 1].id))
     }
     replaceContents(with: new, actionName: "Paste")
@@ -250,39 +272,109 @@ extension Page {
     var new = layers
     var newSelection: Set<StrokeReference> = []
     for (layerIndex, layer) in layers.enumerated() {
-      var items = layer.strokes.enumerated().map {
-        (stroke: $1, selected: selection.contains(StrokeReference(layerID: layer.id, index: $0)))
-      }
-      guard items.contains(where: \.selected) else { continue }
-      switch move {
-      case .toFront:
-        items = items.filter { !$0.selected } + items.filter(\.selected)
-      case .toBack:
-        items = items.filter(\.selected) + items.filter { !$0.selected }
-      case .forward:
-        for i in stride(from: items.count - 2, through: 0, by: -1)
-        where items[i].selected && !items[i + 1].selected {
-          items.swapAt(i, i + 1)
-        }
-      case .backward:
-        for i in 1..<max(items.count, 1) where items[i].selected && !items[i - 1].selected {
-          items.swapAt(i, i - 1)
-        }
-      }
-      new[layerIndex].strokes = items.map(\.stroke)
-      for (i, item) in items.enumerated() where item.selected {
+      let ordered = Self.reordered(
+        layer.strokes.enumerated().map { $0 }, move: move,
+        isSelected: { selection.contains(StrokeReference(layerID: layer.id, index: $0.offset)) })
+      guard ordered.moved.contains(where: { $0 }) else { continue }
+      new[layerIndex].strokes = ordered.items.map(\.element)
+      for (i, isSelected) in ordered.moved.enumerated() where isSelected {
         newSelection.insert(StrokeReference(layerID: layer.id, index: i))
       }
     }
-    guard new != layers else { return false }
-    replace(with: new, actionName: "Arrange")
+    // Pictures, formulas and text boxes keep their own drawing order, within their kind.
+    var changed = contents
+    changed.layers = new
+    changed.images =
+      Self.reordered(
+        images, move: move, isSelected: { selectedObjects.contains(.image($0.id)) }
+      ).items
+    changed.formulas =
+      Self.reordered(
+        formulas, move: move, isSelected: { selectedObjects.contains(.formula($0.id)) }
+      ).items
+    changed.textBoxes =
+      Self.reordered(
+        textBoxes, move: move, isSelected: { selectedObjects.contains(.textBox($0.id)) }
+      ).items
+    guard changed != contents else { return false }
+    let kept = selectedObjects
+    replaceContents(with: changed, actionName: "Arrange")
+    selection = newSelection
+    selectedObjects = kept
+    return true
+  }
+
+  /// Moves the selected items of a list in the drawing order.
+  ///
+  /// - Returns: The new list, and for each of its positions whether it holds a selected item.
+  private static func reordered<T>(
+    _ list: [T], move: ZOrderMove, isSelected: (T) -> Bool
+  ) -> (items: [T], moved: [Bool]) {
+    var items = list.map { (item: $0, selected: isSelected($0)) }
+    switch move {
+    case .toFront:
+      items = items.filter { !$0.selected } + items.filter(\.selected)
+    case .toBack:
+      items = items.filter(\.selected) + items.filter { !$0.selected }
+    case .forward:
+      for i in stride(from: items.count - 2, through: 0, by: -1)
+      where items[i].selected && !items[i + 1].selected {
+        items.swapAt(i, i + 1)
+      }
+    case .backward:
+      for i in 1..<max(items.count, 1) where items[i].selected && !items[i - 1].selected {
+        items.swapAt(i, i - 1)
+      }
+    }
+    return (items.map(\.item), items.map(\.selected))
+  }
+
+  /// Moves each selected stroke to the nearest visible layer above or below its own, on top of
+  /// that layer's strokes, as Xournal++'s Move Selection Layer Up and Down do. Strokes with no
+  /// such layer stay where they are. One undo step; the strokes stay selected.
+  ///
+  /// - Parameter up: Whether to move to the layer above, otherwise below.
+  /// - Returns: Whether any stroke moved.
+  @discardableResult
+  public func moveSelectionToLayer(up: Bool) -> Bool {
+    var new = layers
+    var moved: [(target: Int, stroke: Stroke)] = []
+    var removed: [Int: Set<Int>] = [:]
+    for (layerIndex, layer) in layers.enumerated() {
+      let steps =
+        up
+        ? Array(layers.indices.suffix(from: layerIndex + 1))
+        : Array(layers.indices.prefix(upTo: layerIndex).reversed())
+      guard let target = steps.first(where: { layers[$0].isVisible }) else { continue }
+      for index in layer.strokes.indices
+      where selection.contains(StrokeReference(layerID: layer.id, index: index)) {
+        moved.append((target, layer.strokes[index]))
+        removed[layerIndex, default: []].insert(index)
+      }
+    }
+    guard !moved.isEmpty else { return false }
+    for (layerIndex, indices) in removed {
+      new[layerIndex].strokes = new[layerIndex].strokes.enumerated()
+        .filter { !indices.contains($0.offset) }.map(\.element)
+    }
+    var newSelection = selection.filter { reference in
+      !removed.contains { layers[$0.key].id == reference.layerID }
+    }
+    for entry in moved {
+      new[entry.target].strokes.append(entry.stroke)
+      newSelection.insert(
+        StrokeReference(layerID: new[entry.target].id, index: new[entry.target].strokes.count - 1))
+    }
+    replace(with: new, actionName: "Move to Layer")
     selection = newSelection
     return true
   }
 
-  private func transformSelection(_ transform: StrokeTransform, name: String) -> Bool {
+  private func transformSelection(
+    _ transform: StrokeTransform, name: String, scalingWidth: Bool = false
+  ) -> Bool {
     editSelection(name: name) {
-      $0 = $0.transformed(by: transform)
+      $0 = $0.transformed(by: transform, scalingWidth: scalingWidth)
     } objects: { contents in
       for index in contents.textBoxes.indices
       where selectedObjects.contains(.textBox(contents.textBoxes[index].id)) {
@@ -291,13 +383,34 @@ extension Page {
       for index in contents.images.indices
       where selectedObjects.contains(.image(contents.images[index].id)) {
         contents.images[index].rect = contents.images[index].rect.transformed(by: transform)
+        contents.images[index].angle += transform.rotation
       }
       for index in contents.formulas.indices
       where selectedObjects.contains(.formula(contents.formulas[index].id)) {
         var formula = contents.formulas[index]
         formula.rect = formula.rect.transformed(by: transform)
+        formula.angle += transform.rotation
         formula.fontSize = max(formula.fontSize * abs(transform.scaleY), 1)
         contents.formulas[index] = formula
+      }
+    }
+  }
+
+  /// Restyles the selected text boxes (font, size, weight, alignment), as one undo step.
+  ///
+  /// - Parameters:
+  ///   - name: The undo step's name.
+  ///   - edit: Changes one box's style.
+  /// - Returns: Whether anything changed.
+  @discardableResult
+  public func restyleSelectedText(
+    named name: String = "Change Font", _ edit: (inout TextBox) -> Void
+  ) -> Bool {
+    editSelection(name: name) { _ in
+    } objects: { contents in
+      for index in contents.textBoxes.indices
+      where selectedObjects.contains(.textBox(contents.textBoxes[index].id)) {
+        edit(&contents.textBoxes[index])
       }
     }
   }
@@ -327,8 +440,8 @@ extension Page {
 
   /// The frame of every object on the page, text boxes first, then pictures and formulas.
   public var objectFrames: [(object: PageObject, frame: CGRect)] {
-    textBoxes.map { (.textBox($0.id), $0.bounds) } + images.map { (.image($0.id), $0.rect) }
-      + formulas.map { (.formula($0.id), $0.rect) }
+    textBoxes.map { (.textBox($0.id), $0.frame) } + images.map { (.image($0.id), $0.frame) }
+      + formulas.map { (.formula($0.id), $0.frame) }
   }
 
   /// The smallest rectangle holding the selected strokes (with half their width) and objects.
@@ -347,8 +460,8 @@ extension Page {
   public func hit(atX x: Double, y: Double, tolerance: Double) -> PageHit? {
     HitTesting.hit(
       atX: x, y: y, tolerance: tolerance, layers: layers,
-      textBoxes: textBoxes.map { ($0.id, $0.bounds) }, images: images.map { ($0.id, $0.rect) },
-      formulas: formulas.map { ($0.id, $0.rect) })
+      textBoxes: textBoxes.map { ($0.id, $0.frame) }, images: images.map { ($0.id, $0.frame) },
+      formulas: formulas.map { ($0.id, $0.frame) })
   }
 }
 
@@ -363,8 +476,8 @@ extension StrokeBounds {
 
 extension CGRect {
   /// The rectangle an object framed by this one occupies after a transform: its center
-  /// follows the transform and its size the scale, while it stays upright, since pictures,
-  /// formulas and text are never drawn turned.
+  /// follows the transform and its size the scale; the objects add the rotation to their own
+  /// ``PageImage/angle``, so the rectangle itself stays unrotated.
   public func transformed(by transform: StrokeTransform) -> CGRect {
     let center = transform.apply(x: Double(midX), y: Double(midY))
     let w = Double(width) * abs(transform.scaleX)
@@ -377,9 +490,9 @@ extension TextBox {
   /// The box after a transform: its center follows it, its width and font size follow the
   /// scale, and the text stays upright.
   func transformed(by transform: StrokeTransform) -> TextBox {
-    let frame = bounds
-    let center = transform.apply(x: Double(frame.midX), y: Double(frame.midY))
+    let center = transform.apply(x: Double(bounds.midX), y: Double(bounds.midY))
     var copy = self
+    copy.angle += transform.rotation
     copy.width = max(width * abs(transform.scaleX), 10)
     copy.size = max(size * abs(transform.scaleY), 1)
     let height = Double(copy.bounds.height)
@@ -392,6 +505,6 @@ extension TextBox {
   func withNewIdentity() -> TextBox {
     TextBox(
       text: text, x: x, y: y, width: width, fontName: fontName, size: size, isBold: isBold,
-      alignment: alignment, color: color, link: link)
+      alignment: alignment, color: color, link: link, isItalic: isItalic, angle: angle)
   }
 }

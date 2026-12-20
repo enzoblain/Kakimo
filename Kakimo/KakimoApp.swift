@@ -4,8 +4,10 @@ import SwiftUI
 /// The application entry point.
 @main
 struct KakimoApp: App {
+  @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
   @FocusedValue(\.zoomActions) private var zoomActions
   @FocusedValue(\.pageActions) private var pageActions
+  @FocusedValue(\.layerActions) private var layerActions
   @AppStorage(DisplayDefaults.nightMode) private var nightMode = false
   @FocusedValue(\.layoutActions) private var layoutActions
   @FocusedValue(\.presentationActions) private var presentationActions
@@ -37,9 +39,16 @@ struct KakimoApp: App {
         Button("New Page") { pageActions?.add() }
           .shortcut(.newPage)
           .disabled(pageActions == nil)
+        Button("New Page Before") { pageActions?.addBefore() }
+          .disabled(pageActions == nil)
+        Button("New Page at End") { pageActions?.addAtEnd() }
+          .disabled(pageActions == nil)
         Button("Duplicate Page") { pageActions?.duplicate() }
           .disabled(pageActions == nil)
+        Button("Append PDF Pages…") { pageActions?.appendPDF() }
+          .disabled(pageActions == nil)
         Button("Delete Page") { pageActions?.delete() }
+          .shortcut(.deletePage)
           .disabled(!(pageActions?.canDelete ?? false))
         Divider()
         Button("Move Page Up") { pageActions?.moveUp() }
@@ -64,7 +73,6 @@ struct KakimoApp: App {
       CommandGroup(after: .pasteboard) {
         Button("Link…") { imageActions?.editLink?() }
           .shortcut(.editLink)
-          .disabled(imageActions?.editLink == nil)
       }
       CommandGroup(after: .importExport) {
         Button("Export as PDF…") { exportActions?.exportPDF() }
@@ -88,8 +96,14 @@ struct KakimoApp: App {
         Button("Copy Selected Text") { textActions?.copy() }
           .shortcut(.copyText)
           .disabled(!(textActions?.hasSelection ?? false))
-        Button("Highlight Selected Text") { textActions?.highlight() }
+        Button("Highlight Selected Text") { textActions?.mark(.highlight) }
           .shortcut(.highlightText)
+          .disabled(!(textActions?.hasSelection ?? false))
+        Button("Underline Selected Text") { textActions?.mark(.underline) }
+          .shortcut(.underlineText)
+          .disabled(!(textActions?.hasSelection ?? false))
+        Button("Strike Through Selected Text") { textActions?.mark(.strikethrough) }
+          .shortcut(.strikethroughText)
           .disabled(!(textActions?.hasSelection ?? false))
       }
       CommandMenu("Arrange") {
@@ -100,8 +114,14 @@ struct KakimoApp: App {
         CommandMenu("Plugins") {
           PluginCommands(host: plugins, target: pluginTarget)
         }
+        CommandMenu("Layer") {
+          LayerCommands(actions: layerActions)
+        }
         CommandMenu("Tools") {
           ToolCommands(actions: toolActions)
+        }
+        CommandGroup(replacing: .help) {
+          HelpCommands()
         }
         CommandMenu("Go") {
           Button("Previous Page") { navigationActions?.previousPage() }
@@ -123,12 +143,29 @@ struct KakimoApp: App {
           Button("Back") { navigationActions?.back() }
             .shortcut(.back)
             .disabled(!(navigationActions?.canGoBack ?? false))
+          Button("Forward") { navigationActions?.forward() }
+            .shortcut(.forward)
+            .disabled(!(navigationActions?.canGoForward ?? false))
+          Divider()
+          Button("Next Annotated Page") { navigationActions?.nextAnnotatedPage() }
+            .shortcut(.nextAnnotatedPage)
+            .disabled(!(navigationActions?.canGoNextAnnotated ?? false))
+          Button("Previous Annotated Page") { navigationActions?.previousAnnotatedPage() }
+            .shortcut(.previousAnnotatedPage)
+            .disabled(!(navigationActions?.canGoPreviousAnnotated ?? false))
         }
       }
       CommandGroup(after: .textEditing) {
         Button("Find in PDF…") { navigationActions?.find() }
           .shortcut(.find)
           .disabled(!(navigationActions?.hasPDF ?? false))
+        // ⌘G and ⇧⌘G are the Find submenu's own keys, so they are not configurable.
+        Button("Find Next") { navigationActions?.findNext() }
+          .keyboardShortcut("g", modifiers: .command)
+          .disabled(!(navigationActions?.hasHits ?? false))
+        Button("Find Previous") { navigationActions?.findPrevious() }
+          .keyboardShortcut("g", modifiers: [.command, .shift])
+          .disabled(!(navigationActions?.hasHits ?? false))
       }
       CommandGroup(after: .toolbar) {
         Button("Customize Toolbar…") { toolbarActions?.customize() }
@@ -150,6 +187,8 @@ struct KakimoApp: App {
         Button("Actual Size") { zoomActions?.actualSize() }
           .shortcut(.actualSize)
           .disabled(zoomActions == nil)
+        Button("Fit Width") { zoomActions?.fitWidth() }
+          .disabled(zoomActions == nil)
         Button("Zoom to Fit") { zoomActions?.fit() }
           .shortcut(.zoomToFit)
           .disabled(zoomActions == nil)
@@ -170,6 +209,28 @@ struct KakimoApp: App {
 
     Settings {
       SettingsView()
+    }
+  }
+}
+
+/// Reopens the most recent document at launch when the General setting asks for it.
+final class AppDelegate: NSObject, NSApplicationDelegate {
+  func applicationDidFinishLaunching(_ notification: Notification) {
+    // After restoration had its say: only a launch left with nothing but a new, untitled
+    // document is replaced.
+    DispatchQueue.main.async {
+      MainActor.assumeIsolated {
+        guard GeneralSettingsStore.shared.settings.reopensLastDocument else { return }
+        let controller = NSDocumentController.shared
+        guard controller.documents.allSatisfy({ $0.fileURL == nil && !$0.isDocumentEdited }),
+          let url = controller.recentDocumentURLs.first
+        else { return }
+        controller.openDocument(withContentsOf: url, display: true) { _, _, _ in
+          for document in controller.documents where document.fileURL == nil {
+            document.close()
+          }
+        }
+      }
     }
   }
 }

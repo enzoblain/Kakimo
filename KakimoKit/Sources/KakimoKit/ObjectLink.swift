@@ -61,8 +61,8 @@ public enum ObjectLink {
   static func addAnnotations(
     images: [PageImage], textBoxes: [TextBox], pageHeight: Double, in context: CGContext
   ) {
-    for (link, rect) in images.map({ ($0.link, $0.rect) })
-      + textBoxes.filter({ !$0.text.isEmpty }).map({ ($0.link, $0.bounds) })
+    for (link, rect) in images.map({ ($0.link, $0.frame) })
+      + textBoxes.filter({ !$0.text.isEmpty }).map({ ($0.link, $0.frame) })
     {
       // Link areas are taken in PDF space, which ignores the flip the page is drawn with.
       let area = CGRect(

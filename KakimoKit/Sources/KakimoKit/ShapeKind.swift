@@ -89,30 +89,86 @@ public enum ShapeBuilder {
   ///   - pen: The style of the resulting stroke.
   /// - Returns: The stroke, or `nil` with fewer than two distinct control points.
   public static func spline(through controls: [StrokePoint], pen: Pen = .standard) -> Stroke? {
-    var distinct: [StrokePoint] = []
-    for point in controls where !(distinct.last?.hasSamePosition(as: point) ?? false) {
-      distinct.append(point)
+    spline(knots: controls.map { SplineKnot(point: $0) }, pen: pen)
+  }
+
+  /// Builds a spline through knots, each with an optional tangent.
+  ///
+  /// Each span between two knots is a cubic Bézier curve whose control points are the knots'
+  /// tangent ends: `point + tangent` after a knot and `point - tangent` before the next. A knot
+  /// without a tangent takes the Catmull-Rom one, a sixth of the vector from its previous to its
+  /// next knot, which is the curve the points alone give.
+  ///
+  /// - Parameters:
+  ///   - knots: The knots to pass through, in order.
+  ///   - pen: The style of the resulting stroke.
+  /// - Returns: The stroke, or `nil` with fewer than two distinct knots.
+  public static func spline(knots: [SplineKnot], pen: Pen = .standard) -> Stroke? {
+    var distinct: [SplineKnot] = []
+    for knot in knots {
+      if let last = distinct.last, last.point.hasSamePosition(as: knot.point) {
+        // A tangent dragged from the same spot again replaces the earlier one.
+        if knot.tangent != nil { distinct[distinct.count - 1].tangent = knot.tangent }
+      } else {
+        distinct.append(knot)
+      }
     }
-    guard let first = distinct.first, let last = distinct.last, distinct.count >= 2 else {
-      return nil
+    guard let first = distinct.first?.point, let last = distinct.last?.point, distinct.count >= 2
+    else { return nil }
+    let tangents = distinct.indices.map { index -> (x: Double, y: Double) in
+      if let tangent = distinct[index].tangent { return tangent }
+      let previous = distinct[max(index - 1, 0)].point
+      let next = distinct[min(index + 1, distinct.count - 1)].point
+      return ((next.x - previous.x) / 6, (next.y - previous.y) / 6)
     }
     var vertices: [(x: Double, y: Double)] = [(first.x, first.y)]
     for index in 0..<(distinct.count - 1) {
-      // Duplicating the end points makes the curve start and stop at the first and last one.
-      let p0 = distinct[max(index - 1, 0)]
-      let p1 = distinct[index]
-      let p2 = distinct[index + 1]
-      let p3 = distinct[min(index + 2, distinct.count - 1)]
+      let p0 = distinct[index].point
+      let p3 = distinct[index + 1].point
+      let c1 = (x: p0.x + tangents[index].x, y: p0.y + tangents[index].y)
+      let c2 = (x: p3.x - tangents[index + 1].x, y: p3.y - tangents[index + 1].y)
       for step in 1...splineSamplesPerSpan {
         let t = Double(step) / Double(splineSamplesPerSpan)
-        vertices.append(
-          (
-            catmullRom(p0.x, p1.x, p2.x, p3.x, t),
-            catmullRom(p0.y, p1.y, p2.y, p3.y, t)
-          ))
+        vertices.append((bezier(p0.x, c1.x, c2.x, p3.x, t), bezier(p0.y, c1.y, c2.y, p3.y, t)))
       }
     }
     return makeStroke(vertices, start: first, end: last, pen: pen)
+  }
+
+  private static func bezier(_ p0: Double, _ p1: Double, _ p2: Double, _ p3: Double, _ t: Double)
+    -> Double
+  {
+    let u = 1 - t
+    return u * u * u * p0 + 3 * u * u * t * p1 + 3 * u * t * t * p2 + t * t * t * p3
+  }
+
+  /// The corners a rectangle or ellipse drag spans, after its modifiers.
+  ///
+  /// - Parameters:
+  ///   - anchor: Where the drag started.
+  ///   - current: Where the pointer is now.
+  ///   - square: Whether the shape is kept a square or a circle (Shift): the shorter side
+  ///     grows to the longer one, towards the pointer.
+  ///   - fromCenter: Whether the anchor is the shape's center instead of a corner (Option).
+  /// - Returns: The two opposite corners to pass to ``stroke(_:from:to:pen:)``.
+  public static func frame(
+    from anchor: StrokePoint, to current: StrokePoint, square: Bool, fromCenter: Bool
+  ) -> (start: StrokePoint, end: StrokePoint) {
+    var dx = current.x - anchor.x
+    var dy = current.y - anchor.y
+    if square {
+      let side = max(abs(dx), abs(dy))
+      dx = dx < 0 ? -side : side
+      dy = dy < 0 ? -side : side
+    }
+    var end = current
+    end.x = anchor.x + dx
+    end.y = anchor.y + dy
+    guard fromCenter else { return (anchor, end) }
+    var start = anchor
+    start.x = anchor.x - dx
+    start.y = anchor.y - dy
+    return (start, end)
   }
 
   /// The two barbs of an arrowhead whose tip is `tip`, as the path tip → barb → tip → barb.
@@ -129,16 +185,6 @@ public enum ShapeBuilder {
       (tip.x + size * cos(base + angle), tip.y + size * sin(base + angle))
     }
     return [barb(headAngle), tip, barb(-headAngle)]
-  }
-
-  private static func catmullRom(
-    _ p0: Double, _ p1: Double, _ p2: Double, _ p3: Double, _ t: Double
-  ) -> Double {
-    let t2 = t * t
-    let t3 = t2 * t
-    return 0.5
-      * (2 * p1 + (p2 - p0) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t2
-        + (3 * p1 - p0 - 3 * p2 + p3) * t3)
   }
 
   /// Turns vertices into a stroke, spreading the drag's duration over them so that times

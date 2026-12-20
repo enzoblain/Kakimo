@@ -22,6 +22,47 @@ struct SelectionUITests {
     #expect(edit == .resize(scaleX: 0.5, scaleY: 1, anchorX: 200, anchorY: 120))
   }
 
+  @Test func cornerHandleKeepsTheAspectRatio() {
+    let geometry = SelectionGeometry(box: box)
+    let edit = geometry.edit(
+      dragging: .bottomRight, from: CGPoint(x: 200, y: 140), to: CGPoint(x: 300, y: 150),
+      keepsAspectRatio: true)
+    #expect(edit == .resize(scaleX: 2, scaleY: 2, anchorX: 100, anchorY: 100))
+  }
+
+  @Test func sideHandleStretchesOneAxisEvenWhenKeepingTheAspectRatio() {
+    let geometry = SelectionGeometry(box: box)
+    let edit = geometry.edit(
+      dragging: .right, from: CGPoint(x: 200, y: 120), to: CGPoint(x: 300, y: 120),
+      keepsAspectRatio: true)
+    #expect(edit == .resize(scaleX: 2, scaleY: 1, anchorX: 100, anchorY: 120))
+  }
+
+  @Test func resizeSnapsTheDraggedEdgeToTheGrid() {
+    let geometry = SelectionGeometry(box: box)
+    let edit = geometry.edit(
+      dragging: .right, from: CGPoint(x: 200, y: 120), to: CGPoint(x: 296, y: 120),
+      gridSpacing: 50)
+    #expect(edit == .resize(scaleX: 2, scaleY: 1, anchorX: 100, anchorY: 120))
+  }
+
+  @Test func moveSnapsTheTopLeftCornerToTheGrid() {
+    let geometry = SelectionGeometry(box: box)
+    #expect(geometry.move(dx: 22, dy: -3, gridSpacing: 14) == .move(dx: 26, dy: -2))
+    #expect(geometry.move(dx: 22, dy: -3) == .move(dx: 22, dy: -3))
+    #expect(geometry.move(dx: 0, dy: 0) == nil)
+  }
+
+  @Test func arrowKeysNudgeByThreeOneOrTenPoints() {
+    #expect(
+      SelectionGeometry.nudge(direction: (1, 0), small: false, large: false) == .move(dx: 3, dy: 0))
+    #expect(
+      SelectionGeometry.nudge(direction: (0, -1), small: true, large: false) == .move(dx: 0, dy: -1)
+    )
+    #expect(
+      SelectionGeometry.nudge(direction: (0, 1), small: false, large: true) == .move(dx: 0, dy: 10))
+  }
+
   @Test func draggingAcrossTheBoxKeepsAMinimumScale() {
     let geometry = SelectionGeometry(box: box)
     let edit = geometry.edit(
@@ -88,6 +129,11 @@ struct SelectionUITests {
     #expect(StrokePasteboard.write(clipboard, to: pasteboard))
     #expect(StrokePasteboard.hasStrokes(in: pasteboard))
     #expect(StrokePasteboard.read(from: pasteboard) == clipboard)
+    // Other apps get the ink as a picture cropped to it, at twice its size.
+    let png = try #require(pasteboard.data(forType: .png))
+    let image = try #require(NSBitmapImageRep(data: png))
+    #expect(image.pixelsWide > 58 && image.pixelsHigh > 76)
+    #expect(StrokePasteboard.png(of: []) == nil)
   }
 
   @Test func objectsAndLegacyStrokeListsReadFromThePasteboard() throws {
