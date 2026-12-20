@@ -88,13 +88,16 @@ struct KakimoApp: App {
       CommandMenu("Arrange") {
         ArrangeCommands(actions: selectionActions)
       }
-      CommandMenu("Plugins") {
-        PluginCommands(host: plugins, target: pluginTarget)
-      }
-      CommandMenu("Go") {
-        Button("Back") { navigationActions?.back() }
-          .keyboardShortcut("[", modifiers: .command)
-          .disabled(!(navigationActions?.canGoBack ?? false))
+      // Grouped because a commands builder takes at most ten entries.
+      Group {
+        CommandMenu("Plugins") {
+          PluginCommands(host: plugins, target: pluginTarget)
+        }
+        CommandMenu("Go") {
+          Button("Back") { navigationActions?.back() }
+            .keyboardShortcut("[", modifiers: .command)
+            .disabled(!(navigationActions?.canGoBack ?? false))
+        }
       }
       CommandGroup(after: .textEditing) {
         Button("Find in PDF…") { navigationActions?.find() }
