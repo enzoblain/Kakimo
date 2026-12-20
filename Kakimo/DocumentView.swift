@@ -6,6 +6,8 @@ import SwiftUI
 struct DocumentView: View {
   /// The margin around the page, in points.
   private let margin: CGFloat = 24
+  /// The room between the window edge and the pages: the margin plus the extra scroll space.
+  private var contentMargin: CGFloat { margin + GeneralSettingsStore.shared.settings.extraScroll }
   /// How far a pasted copy sits from the original, so it does not hide it.
   private static let pasteOffset = 12.0
 
@@ -275,7 +277,7 @@ struct DocumentView: View {
   private var scroller: some View {
     ScrollView([.horizontal, .vertical]) {
       pageStack
-        .padding(margin + GeneralSettingsStore.shared.settings.extraScroll)
+        .padding(contentMargin)
         // At least the viewport, so a page smaller than the window stays centered.
         .frame(
           minWidth: viewport.size.width, minHeight: viewport.size.height
@@ -380,7 +382,8 @@ struct DocumentView: View {
     let rows = arrangement.rows(pageCount: document.pages.count)
     let sizes = document.pages.map(\.size)
     let rowHeights = rows.map { row in (row.map { sizes[$0].height }.max() ?? 0) * zoom }
-    let contentHeight = rowHeights.reduce(Double(margin) * Double(rows.count + 1), +)
+    let contentHeight = rowHeights.reduce(
+      Double(margin) * Double(rows.count - 1) + 2 * Double(contentMargin), +)
     let widths: [Double] = rows.map { row in
       row.reduce(0.0) { $0 + sizes[$1].width * zoom } + Double(margin) * Double(row.count - 1)
     }
@@ -392,8 +395,8 @@ struct DocumentView: View {
       y: viewport.offset.y + viewport.size.height / 2)
     guard
       let page = PageNavigation.page(
-        at: probe, rows: rows, sizes: sizes, zoom: zoom, margin: Double(margin),
-        canvasWidth: max(Double(viewport.size.width), widest + 2 * Double(margin)),
+        at: probe, rows: rows, sizes: sizes, zoom: zoom, margin: Double(contentMargin),
+        canvasWidth: max(Double(viewport.size.width), widest + 2 * Double(contentMargin)),
         horizontal: layout.scrollsHorizontally),
       page != current
     else { return }
@@ -413,7 +416,9 @@ struct DocumentView: View {
         }
         Divider()
         Button("Fit Width") { fitToWidth() }
-        Button("Fit Page") { setZoom(Zoom.fit(page: fitSize, in: viewport.size, margin: margin)) }
+        Button("Fit Page") {
+          setZoom(Zoom.fit(page: fitSize, in: viewport.size, margin: contentMargin))
+        }
       }
       .menuStyle(.button).buttonStyle(.plain).fixedSize()
       .accessibilityLabel("Zoom")
@@ -433,7 +438,7 @@ struct DocumentView: View {
           zoomIn: { setZoom(Zoom.stepped(from: zoom, zoomingIn: true)) },
           zoomOut: { setZoom(Zoom.stepped(from: zoom, zoomingIn: false)) },
           actualSize: { setZoom(realSizeZoom ?? 1) },
-          fit: { setZoom(Zoom.fit(page: fitSize, in: viewport.size, margin: margin)) },
+          fit: { setZoom(Zoom.fit(page: fitSize, in: viewport.size, margin: contentMargin)) },
           fitWidth: { fitToWidth() }
         )
       )
@@ -1266,7 +1271,7 @@ struct DocumentView: View {
 
   /// Zooms so the current row of pages fills the window's width, as Xournal++'s fit does.
   private func fitToWidth() {
-    setZoom(Zoom.fitWidth(fitSize.width, in: viewport.size, margin: margin))
+    setZoom(Zoom.fitWidth(fitSize.width, in: viewport.size, margin: contentMargin))
   }
 
   /// Applies the opening zoom the first time the window has a size.
@@ -1276,14 +1281,14 @@ struct DocumentView: View {
     switch openingZoom {
     case .actualSize: break
     case .fitWidth: fitToWidth()
-    case .fitPage: setZoom(Zoom.fit(page: fitSize, in: viewport.size, margin: margin))
+    case .fitPage: setZoom(Zoom.fit(page: fitSize, in: viewport.size, margin: contentMargin))
     }
   }
 
   /// Toggles between the width fit and the real size under the pointer, as a two-finger
   /// double tap does in Preview.
   private func smartZoom(at location: CGPoint) {
-    let width = Zoom.fitWidth(fitSize.width, in: viewport.size, margin: margin)
+    let width = Zoom.fitWidth(fitSize.width, in: viewport.size, margin: contentMargin)
     setZoom(abs(zoom - width) < 0.01 ? (realSizeZoom ?? 1) : width, anchor: location)
   }
 
@@ -1295,7 +1300,7 @@ struct DocumentView: View {
     let fixed = anchor ?? CGPoint(x: viewport.size.width / 2, y: viewport.size.height / 2)
     let offset = Zoom.offset(
       keeping: fixed, from: viewport.offset, page: pageSize, in: viewport.size,
-      margin: margin, oldZoom: zoom, newZoom: new)
+      margin: contentMargin, oldZoom: zoom, newZoom: new)
     zoom = new
     scrollPosition.scrollTo(point: offset)
   }
