@@ -7,7 +7,11 @@ struct DocumentView: View {
   /// The margin around the page, in points.
   private let margin: CGFloat = 24
   /// The room between the window edge and the pages: the margin plus the extra scroll space.
-  private var contentMargin: CGFloat { margin + GeneralSettingsStore.shared.settings.extraScroll }
+  private var contentMargin: CGFloat { metrics.contentMargin }
+  /// The canvas spacing under the current settings.
+  private var metrics: CanvasMetrics {
+    CanvasMetrics(margin: margin, extraScroll: GeneralSettingsStore.shared.settings.extraScroll)
+  }
   /// How far a pasted copy sits from the original, so it does not hide it.
   private static let pasteOffset = 12.0
 
@@ -418,7 +422,7 @@ struct DocumentView: View {
         Divider()
         Button("Fit Width") { fitToWidth() }
         Button("Fit Page") {
-          setZoom(Zoom.fit(page: fitSize, in: viewport.size, margin: contentMargin))
+          fit(metrics.fitPage(fitSize, in: viewport.size))
         }
       }
       .menuStyle(.button).buttonStyle(.plain).fixedSize()
@@ -439,7 +443,7 @@ struct DocumentView: View {
           zoomIn: { setZoom(Zoom.stepped(from: zoom, zoomingIn: true)) },
           zoomOut: { setZoom(Zoom.stepped(from: zoom, zoomingIn: false)) },
           actualSize: { setZoom(realSizeZoom ?? 1) },
-          fit: { setZoom(Zoom.fit(page: fitSize, in: viewport.size, margin: contentMargin)) },
+          fit: { fit(metrics.fitPage(fitSize, in: viewport.size)) },
           fitWidth: { fitToWidth() }
         )
       )
@@ -1272,7 +1276,7 @@ struct DocumentView: View {
 
   /// Zooms so the current row of pages fills the window's width, as Xournal++'s fit does.
   private func fitToWidth() {
-    setZoom(Zoom.fitWidth(fitSize.width, in: viewport.size, margin: contentMargin))
+    fit(metrics.fitWidth(fitSize.width, in: viewport.size))
   }
 
   /// Applies the opening zoom the first time the window has a size.
@@ -1282,15 +1286,26 @@ struct DocumentView: View {
     switch openingZoom {
     case .actualSize: break
     case .fitWidth: fitToWidth()
-    case .fitPage: setZoom(Zoom.fit(page: fitSize, in: viewport.size, margin: contentMargin))
+    case .fitPage: fit(metrics.fitPage(fitSize, in: viewport.size))
     }
   }
 
   /// Toggles between the width fit and the real size under the pointer, as a two-finger
   /// double tap does in Preview.
   private func smartZoom(at location: CGPoint) {
-    let width = Zoom.fitWidth(fitSize.width, in: viewport.size, margin: contentMargin)
-    setZoom(abs(zoom - width) < 0.01 ? (realSizeZoom ?? 1) : width, anchor: location)
+    let width = metrics.fitWidth(fitSize.width, in: viewport.size)
+    if abs(zoom - width) < 0.01 {
+      setZoom(realSizeZoom ?? 1, anchor: location)
+    } else {
+      fit(width)
+    }
+  }
+
+  /// Applies a fit zoom, then brings the current page into view: with extra scroll space the
+  /// anchored scroll alone could leave the window on the empty room around the pages.
+  private func fit(_ requested: Double) {
+    setZoom(requested)
+    if metrics.extraScroll > 0 { show(current) }
   }
 
   /// Sets the zoom and scrolls so the point under `anchor` (the viewport center by default)
