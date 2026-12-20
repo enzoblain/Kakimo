@@ -202,6 +202,8 @@ struct ObjectSelectionTests {
     #expect(page.selection.count == 1 && page.selectedObjects.count == 1)
     manager.undo()
     #expect(page.images[0].rect.origin == CGPoint(x: 100, y: 100))
+    // Undo drops the whole selection, never only its strokes.
+    #expect(!page.hasSelection)
   }
 
   @Test func selectionBoundsCoverObjects() throws {

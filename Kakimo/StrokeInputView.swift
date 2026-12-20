@@ -377,6 +377,7 @@ final class StrokeInputView: NSView, NSUserInterfaceValidations {
     didSet {
       guard isCurrentPage != oldValue else { return }
       needsDisplay = true
+      if isCurrentPage { takeKeyboardFromOtherPage() }
       guard !isCurrentPage else { return }
       compass = nil
       // After the update that brought the change: committing hands the stroke to the page,
@@ -731,7 +732,10 @@ final class StrokeInputView: NSView, NSUserInterfaceValidations {
       return
     }
     if gestureTool == .image {
-      onImageTool(location)
+      // The file panel runs a modal loop that swallows this press's release, so the gesture
+      // ends here and the panel opens once the press is handled.
+      activeButton = nil
+      DispatchQueue.main.async { [weak self] in self?.onImageTool(location) }
       return
     }
     if gestureTool == .text {
@@ -1449,6 +1453,21 @@ final class StrokeInputView: NSView, NSUserInterfaceValidations {
   /// miss them. The local monitor sees them whichever view is first responder; the global one
   /// sees those that arrive while another app is active, so a pen flipped before the first
   /// click into this window is still known.
+  /// Makes this page the keyboard target when the window has none or another page has it, so
+  /// Edit commands and the Delete key act on the current page, also after Go > Next Page. A
+  /// text field or text box being edited keeps the keyboard.
+  private func takeKeyboardFromOtherPage() {
+    DispatchQueue.main.async { [weak self] in
+      guard let self, let window = self.window, self.isCurrentPage else { return }
+      let responder = window.firstResponder
+      guard
+        responder === window || responder == nil
+          || (responder is StrokeInputView && responder !== self)
+      else { return }
+      window.makeFirstResponder(self)
+    }
+  }
+
   override func viewDidMoveToWindow() {
     super.viewDidMoveToWindow()
     removeProximityMonitors()
@@ -1457,14 +1476,7 @@ final class StrokeInputView: NSView, NSUserInterfaceValidations {
     guard let window else { return }
     // The current page takes the keyboard when the window opens, so Edit > Select All, Paste
     // and the Delete key work before the first click.
-    if isCurrentPage {
-      DispatchQueue.main.async { [weak self] in
-        guard let self, let window = self.window, self.isCurrentPage,
-          window.firstResponder === window
-        else { return }
-        window.makeFirstResponder(self)
-      }
-    }
+    if isCurrentPage { takeKeyboardFromOtherPage() }
     // A window closing with an edit open commits it before the view is torn down.
     closeObserver = NotificationCenter.default.addObserver(
       forName: NSWindow.willCloseNotification, object: window, queue: .main

@@ -174,8 +174,9 @@ extension Page {
 
   /// Where a paste of a clipboard should go: in place, unless the page still shows the very
   /// same content there (a copy pasted back on its own page), in which case it steps down and
-  /// to the right until it lands on free space, so the copy never hides the original. The
-  /// result is then nudged so the content stays on the page when it fits.
+  /// to the right until it lands on free space, so the copy does not hide the original. The
+  /// result is then nudged so the content stays on the page when it fits, which near an edge
+  /// can bring it back over the original.
   ///
   /// - Parameters:
   ///   - clipboard: The content about to be pasted.
@@ -185,8 +186,10 @@ extension Page {
     dx: Double, dy: Double
   ) {
     var offset = 0.0
+    let existing = Set(layers.flatMap(\.strokes))
     // A bounded search: after this many steps the copy is far enough to be seen anyway.
-    for _ in 0..<50 where overlapsExistingContent(clipboard, offset: offset) {
+    for _ in 0..<50 {
+      guard overlapsExistingContent(clipboard, offset: offset, strokes: existing) else { break }
       offset += step
     }
     var dx = offset
@@ -206,9 +209,10 @@ extension Page {
 
   /// Whether pasting a clipboard at an offset would put something exactly on top of the same
   /// thing already on the page.
-  private func overlapsExistingContent(_ clipboard: StrokeClipboard, offset: Double) -> Bool {
+  private func overlapsExistingContent(
+    _ clipboard: StrokeClipboard, offset: Double, strokes existing: Set<Stroke>
+  ) -> Bool {
     let shift = StrokeTransform(translateX: offset, translateY: offset)
-    let existing = Set(layers.flatMap(\.strokes))
     if clipboard.strokes.contains(where: { existing.contains($0.transformed(by: shift)) }) {
       return true
     }

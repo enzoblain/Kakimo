@@ -671,6 +671,9 @@ public final class Page: Identifiable {
     undoManager.registerUndo(withTarget: self) { page in
       MainActor.assumeIsolated {
         page.apply(old)
+        // Strokes lose their selection with the layers; objects go with them, so a later
+        // Delete never removes only part of what was selected.
+        page.clearSelection()
         page.recordContents(from: new, to: old, actionName: actionName)
       }
     }

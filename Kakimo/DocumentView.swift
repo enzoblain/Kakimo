@@ -642,6 +642,7 @@ struct DocumentView: View {
     let page = document.pages[current]
     return SelectionActions(
       hasSelection: page.hasSelection,
+      hasStrokeSelection: !page.selection.isEmpty,
       duplicate: { page.duplicateSelection(offset: Self.pasteOffset) },
       reorder: { page.reorderSelection($0) },
       recolor: { page.recolorSelection($0) },
@@ -690,7 +691,8 @@ struct DocumentView: View {
   private var navigationActions: NavigationActions {
     NavigationActions(
       back: goBack, canGoBack: history.canGoBack(among: document.pages.map(\.id)),
-      previousPage: { go(to: current - 1) }, nextPage: { go(to: current + 1) },
+      // Stepping a page is not a jump: Back returns from links and Go to Page, not each step.
+      previousPage: { show(current - 1) }, nextPage: { show(current + 1) },
       firstPage: { go(to: 0) }, lastPage: { go(to: document.pages.count - 1) },
       goToPage: askForPage,
       canGoPrevious: current > 0, canGoNext: current < document.pages.count - 1,
@@ -782,6 +784,7 @@ struct DocumentView: View {
   /// Scrolls a page to the top of the window and makes it the current page.
   private func show(_ index: Int) {
     guard document.pages.indices.contains(index) else { return }
+    if index != current { clearSelections() }
     currentIndex = index
     // Scroll targets are the lazy stack's children: the pages in the horizontal strip, the rows
     // otherwise, so a page that was never built can still be reached.
