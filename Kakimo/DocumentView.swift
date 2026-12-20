@@ -86,7 +86,8 @@ struct DocumentView: View {
     var size: CGSize = .zero
   }
 
-  var body: some View {
+  /// The pages on their scrollable canvas, with the toolbar and toolbox.
+  private var scroller: some View {
     ScrollView([.horizontal, .vertical]) {
       // Lazy: only the pages near the viewport are built, which keeps a 200-page PDF smooth.
       LazyVStack(spacing: margin) {
@@ -105,73 +106,77 @@ struct DocumentView: View {
       }
     }
     .overlay { toolboxOverlay }
-    .inspector(isPresented: $showsLayers) {
-      LayersPanel(page: document.pages[current])
-        .inspectorColumnWidth(min: 180, ideal: 220, max: 320)
-    }
-    .safeAreaInset(edge: .leading, spacing: 0) { sidebar }
-    .onAppear { navigator = PDFNavigator(document: document) }
-    .onChange(of: query) {
-      hits = navigator?.search(query) ?? []
-      selectedHit = nil
-    }
-    .focusedSceneValue(\.navigationActions, navigationActions)
-    .scrollPosition($scrollPosition)
-    .onScrollGeometryChange(for: Viewport.self) {
-      Viewport(offset: $0.contentOffset, size: $0.containerSize)
-    } action: { _, new in
-      viewport = new
-    }
-    .gesture(
-      MagnifyGesture()
-        .onChanged { value in
-          let start = pinchStartZoom ?? zoom
-          pinchStartZoom = start
-          let anchor = CGPoint(
-            x: value.startLocation.x, y: value.startLocation.y)
-          setZoom(start * value.magnification, anchor: anchor)
-        }
-        .onEnded { _ in pinchStartZoom = nil }
-    )
-    .focusedSceneValue(
-      \.zoomActions,
-      ZoomActions(
-        zoomIn: { setZoom(Zoom.stepped(from: zoom, zoomingIn: true)) },
-        zoomOut: { setZoom(Zoom.stepped(from: zoom, zoomingIn: false)) },
-        actualSize: { setZoom(1) },
-        fit: { setZoom(Zoom.fit(page: pageSize, in: viewport.size, margin: margin)) }
-      )
-    )
-    .focusedSceneValue(\.pageActions, pageActions)
-    .focusedSceneValue(\.selectionActions, selectionActions)
-    .focusedSceneValue(\.textActions, textActions)
-    .focusedSceneValue(\.exportActions, exportActions)
-    .focusedSceneValue(\.imageActions, imageActions)
-    .focusedSceneValue(\.toolbarActions, ToolbarActions(customize: { customizesToolbar = true }))
-    .sheet(isPresented: $customizesToolbar) { ToolbarCustomizationSheet() }
-    .sheet(item: $formulaRequest) { request in
-      FormulaEditor(
-        request: request,
-        onDone: { edit in
-          commit(edit, for: request)
-          formulaRequest = nil
-        },
-        onDelete: {
-          if let formula = request.formula { request.page.removeFormula(formula.id) }
-          formulaRequest = nil
-        },
-        onCancel: { formulaRequest = nil })
-    }
-    .onChange(of: tool) { textSelection = nil }
-    .onAppear { document.undoManager = undoManager }
-    .onChange(of: undoManager) { document.undoManager = undoManager }
-    .background(Color(nsColor: .underPageBackgroundColor))
-    #if DEBUG
-      .overlay(alignment: .topTrailing) {
-        InputDebugOverlay(sample: lastSample, strokeCount: document.pages[current].strokes.count)
-        .padding(margin)
+  }
+
+  var body: some View {
+    scroller
+      .inspector(isPresented: $showsLayers) {
+        LayersPanel(page: document.pages[current])
+          .inspectorColumnWidth(min: 180, ideal: 220, max: 320)
       }
-    #endif
+      .safeAreaInset(edge: .leading, spacing: 0) { sidebar }
+      .onAppear { navigator = PDFNavigator(document: document) }
+      .onChange(of: query) {
+        hits = navigator?.search(query) ?? []
+        selectedHit = nil
+      }
+      .focusedSceneValue(\.navigationActions, navigationActions)
+      .scrollPosition($scrollPosition)
+      .onScrollGeometryChange(for: Viewport.self) {
+        Viewport(offset: $0.contentOffset, size: $0.containerSize)
+      } action: { _, new in
+        viewport = new
+      }
+      .gesture(
+        MagnifyGesture()
+          .onChanged { value in
+            let start = pinchStartZoom ?? zoom
+            pinchStartZoom = start
+            let anchor = CGPoint(
+              x: value.startLocation.x, y: value.startLocation.y)
+            setZoom(start * value.magnification, anchor: anchor)
+          }
+          .onEnded { _ in pinchStartZoom = nil }
+      )
+      .focusedSceneValue(
+        \.zoomActions,
+        ZoomActions(
+          zoomIn: { setZoom(Zoom.stepped(from: zoom, zoomingIn: true)) },
+          zoomOut: { setZoom(Zoom.stepped(from: zoom, zoomingIn: false)) },
+          actualSize: { setZoom(1) },
+          fit: { setZoom(Zoom.fit(page: pageSize, in: viewport.size, margin: margin)) }
+        )
+      )
+      .focusedSceneValue(\.pageActions, pageActions)
+      .focusedSceneValue(\.selectionActions, selectionActions)
+      .focusedSceneValue(\.textActions, textActions)
+      .focusedSceneValue(\.exportActions, exportActions)
+      .focusedSceneValue(\.imageActions, imageActions)
+      .focusedSceneValue(\.toolbarActions, ToolbarActions(customize: { customizesToolbar = true }))
+      .sheet(isPresented: $customizesToolbar) { ToolbarCustomizationSheet() }
+      .sheet(item: $formulaRequest) { request in
+        FormulaEditor(
+          request: request,
+          onDone: { edit in
+            commit(edit, for: request)
+            formulaRequest = nil
+          },
+          onDelete: {
+            if let formula = request.formula { request.page.removeFormula(formula.id) }
+            formulaRequest = nil
+          },
+          onCancel: { formulaRequest = nil })
+      }
+      .onChange(of: tool) { textSelection = nil }
+      .onAppear { document.undoManager = undoManager }
+      .onChange(of: undoManager) { document.undoManager = undoManager }
+      .background(Color(nsColor: .underPageBackgroundColor))
+      #if DEBUG
+        .overlay(alignment: .topTrailing) {
+          InputDebugOverlay(sample: lastSample, strokeCount: document.pages[current].strokes.count)
+          .padding(margin)
+        }
+      #endif
   }
 
   /// The floating toolbox, when the layout shows it.
