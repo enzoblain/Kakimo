@@ -21,6 +21,7 @@ What works now:
 - **Templates**: the Page menu saves the current page's size and paper as a named template, applies a template to the page, opens a new window from one, and picks the template new pages and documents start from. Templates are kept across launches.
 - **Zoom and scroll**: pinch on a trackpad, scroll with the trackpad or mouse, and use the View menu's Zoom In (⌘+), Zoom Out (⌘-), Actual Size (⌘0) and Zoom to Fit (⌘9), from 25 % to 400 %.
 - **PDF**: File > Open on a PDF makes a document with one page per PDF page, drawn as the paper under your ink; the PDF is stored inside the `.kakimo` package, and long PDFs scroll without building every page. The toolbar's sidebar button shows the PDF's outline, and Find in PDF (⌘F) searches its text and highlights every match; both jump to the page. Links in the PDF are followed with the Hand tool or a ⌘-click, and Go > Back (⌘[) returns to the page you jumped from. The Select Text tool picks PDF text to copy (⇧⌘C) or highlight (⇧⌘H); highlights are saved with the page. File > Export as PDF flattens the annotations into a PDF, and Export as PNG or SVG writes one image per page, or one per layer: SVG strokes are vector paths.
+- **Command line**: the app bundle carries a `kakimo` tool at `Kakimo.app/Contents/Helpers/kakimo`; `kakimo export doc.kakimo --pdf out.pdf` writes a document as a flattened PDF without opening the app.
 - **Files**: documents open and save as `.kakimo` packages, with File > Open Recent, autosave in place, Revert To > Browse All Versions, and recovery of unsaved work after a crash or force quit.
 
 Planned, in order (see the [roadmap](docs/roadmap.md)): selection, shapes and geometry tools (set square, compass, grid snapping), text, images and LaTeX, display modes and presentation, customizable toolbars and shortcuts.
@@ -62,6 +63,7 @@ Formatting follows [`.swift-format`](.swift-format); `swift format --recursive -
 ```
 Kakimo.xcodeproj/   Xcode project of the app (the Kakimo scheme is shared)
 Kakimo/             app sources: SwiftUI, with AppKit where needed
+KakimoCLI/          the `kakimo` command-line tool, embedded in the app bundle
 KakimoTests/        app tests, hosted in the running app (documents through NSDocument)
 KakimoKit/          Swift package: document model and drawing engine, no UI code
   Sources/KakimoKit/
