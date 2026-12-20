@@ -21,6 +21,7 @@ struct KakimoApp: App {
     return host
   }()
   @FocusedValue(\.toolbarActions) private var toolbarActions
+  @FocusedBinding(\.showsThumbnails) private var showsThumbnails
   @Bindable private var toolbarLayout = ToolbarLayoutStore.shared
 
   var body: some Scene {
@@ -113,6 +114,12 @@ struct KakimoApp: App {
         Button("Customize Toolbar…") { toolbarActions?.customize() }
           .disabled(toolbarActions == nil)
         Toggle("Show Floating Toolbox", isOn: $toolbarLayout.layout.showsToolbox)
+        Toggle(
+          "Thumbnails",
+          isOn: Binding(get: { showsThumbnails ?? false }, set: { showsThumbnails = $0 })
+        )
+        .shortcut(.thumbnails)
+        .disabled(showsThumbnails == nil)
         Divider()
         Button("Zoom In") { zoomActions?.zoomIn() }
           .shortcut(.zoomIn)

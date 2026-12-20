@@ -31,7 +31,8 @@ public enum InputButton: String, CaseIterable, Codable, Sendable {
 
 /// What a button does when it starts a gesture.
 public enum ToolAssignment: String, CaseIterable, Codable, Sendable {
-  /// The tool selected in the toolbar.
+  /// The tool selected in the toolbar. For the eraser end, which never draws, the eraser
+  /// selected in the toolbar, or the partial eraser while another tool is selected.
   case selected
   /// The pen.
   case pen
@@ -59,10 +60,12 @@ public struct InputSettings: Codable, Equatable, Sendable {
     self.assignments = assignments
   }
 
-  /// What a button does until the user changes it.
+  /// What a button does until the user changes it. Flipping the stylus erases with the eraser
+  /// chosen in the toolbar, as it did before buttons could be assigned.
   public static func defaultAssignment(for button: InputButton) -> ToolAssignment {
     switch button {
-    case .stylusButton1, .eraserTip: .partialEraser
+    case .eraserTip: .selected
+    case .stylusButton1: .partialEraser
     case .stylusButton2, .mouseRight, .mouseMiddle: .none
     }
   }

@@ -139,8 +139,12 @@ struct StrokeInput: NSViewRepresentable {
   var snapsToGrid = false
   /// Whether shape directions snap to multiples of 15° and the set square turns in 15° steps.
   var snapsAngles = false
-  /// Called when the pointer or the pen presses on the page, whatever the tool.
+  /// Called when the pointer or the pen presses on the page, whatever the tool, or a rotation
+  /// gesture turns the set square on it.
   var onPress: () -> Void = {}
+  /// Whether this is the document's current page, the only one that shows the set square and
+  /// the compass.
+  var isCurrentPage = true
   /// The highlights over the page's text, drawn under the strokes.
   var highlights: [Highlight] = []
   /// The text boxes of the page, drawn over the strokes.
@@ -233,6 +237,7 @@ struct StrokeInput: NSViewRepresentable {
     view.snapsToGrid = snapsToGrid
     view.snapsAngles = snapsAngles
     view.onPress = onPress
+    view.isCurrentPage = isCurrentPage
     view.highlights = highlights
     view.textBoxes = textBoxes
     view.textStyle = textStyle
@@ -282,6 +287,7 @@ struct StrokeInput: NSViewRepresentable {
     view.snapsToGrid = snapsToGrid
     view.snapsAngles = snapsAngles
     view.onPress = onPress
+    view.isCurrentPage = isCurrentPage
     view.highlights = highlights
     view.textBoxes = textBoxes
     view.textStyle = textStyle
@@ -375,8 +381,28 @@ final class StrokeInputView: NSView, NSUserInterfaceValidations {
       if background != oldValue { needsDisplay = true }
     }
   }
-  /// Called when the pointer or the pen presses on the page, whatever the tool.
+  /// Called when the pointer or the pen presses on the page, whatever the tool, or a rotation
+  /// gesture turns the set square on it.
   var onPress: () -> Void = {}
+  /// Whether this is the document's current page. Only the current page shows the set square
+  /// and the compass; a page that stops being current commits the spline being placed on it
+  /// and drops its compass, so a press on another page sets a new one there.
+  var isCurrentPage = true {
+    didSet {
+      guard isCurrentPage != oldValue else { return }
+      needsDisplay = true
+      guard !isCurrentPage else { return }
+      compass = nil
+      // After the update that brought the change: committing hands the stroke to the page,
+      // which must not change while SwiftUI is updating its views.
+      if !splineControls.isEmpty {
+        DispatchQueue.main.async { [weak self] in
+          guard let self, !self.isCurrentPage, !self.splineControls.isEmpty else { return }
+          self.finishSpline()
+        }
+      }
+    }
+  }
   /// The text boxes of the page, drawn over the strokes. The one being edited is drawn by its
   /// text view instead.
   var textBoxes: [TextBox] = [] {
@@ -677,6 +703,9 @@ final class StrokeInputView: NSView, NSUserInterfaceValidations {
     }
     ignoringGesture = false
     gestureTool = mapped
+    // The set square of a page that was not current was hidden: the first press only makes the
+    // page current, which shows it, rather than grabbing or drawing along an unseen square.
+    let showsSquareFirst = mapped == .setSquare && !isCurrentPage
     // A button that switches to another tool ends the spline being placed, which shares the
     // stroke in progress.
     if mapped != .spline, !splineControls.isEmpty { finishSpline() }
@@ -740,6 +769,10 @@ final class StrokeInputView: NSView, NSUserInterfaceValidations {
         return
       }
       selectionPath = [location]
+      return
+    }
+    if showsSquareFirst {
+      needsDisplay = true
       return
     }
     if gestureTool == .setSquare || gestureTool == .compass {
@@ -1023,7 +1056,7 @@ final class StrokeInputView: NSView, NSUserInterfaceValidations {
     }
     context.saveGState()
     context.setAlpha(0.6)
-    StrokeRenderer.draw(moved, in: context, dirtyRect: bounds)
+    StrokeRenderer.draw(moved, in: context, dirtyRect: bounds, whiteout: whiteoutColor)
     context.restoreGState()
     let box = geometry.box
     let corners = [
@@ -1066,7 +1099,15 @@ final class StrokeInputView: NSView, NSUserInterfaceValidations {
     let location = convert(event.locationInWindow, from: nil)
     let point = StrokePoint(x: location.x, y: location.y, time: event.timestamp - strokeStart)
     return snapped && snapsToGrid
-      ? Snapping.snapToGrid(point, spacing: Snapping.defaultGridSpacing) : point
+      ? Snapping.snapToGrid(point, spacing: gridSpacing) : point
+  }
+
+  /// The color whiteout paints on this page: its paper's.
+  private var whiteoutColor: [Double] { background.whiteoutColor(showsPDF: pdfPage != nil) }
+
+  /// The snapping grid's spacing: the paper's own on grid and dot paper, so the grids match.
+  private var gridSpacing: Double {
+    Snapping.gridSpacing(for: background, showsPDF: pdfPage != nil)
   }
 
   /// Commits the spline being placed, if it has two distinct points.
@@ -1163,16 +1204,17 @@ final class StrokeInputView: NSView, NSUserInterfaceValidations {
       context.fill(textSelection)
     }
     // Each stroke carries its own style, so every layer is drawn with its strokes' pens.
-    StrokeRenderer.draw(strokesBelow, in: context, dirtyRect: dirtyRect)
-    StrokeRenderer.draw(strokes, in: context, dirtyRect: dirtyRect)
-    StrokeRenderer.draw(strokesAbove, in: context, dirtyRect: dirtyRect)
+    let whiteout = whiteoutColor
+    StrokeRenderer.draw(strokesBelow, in: context, dirtyRect: dirtyRect, whiteout: whiteout)
+    StrokeRenderer.draw(strokes, in: context, dirtyRect: dirtyRect, whiteout: whiteout)
+    StrokeRenderer.draw(strokesAbove, in: context, dirtyRect: dirtyRect, whiteout: whiteout)
     TextRenderer.draw(textBoxes.filter { $0.id != editing?.box.id }, in: context)
     if !matches.isEmpty {
       context.setFillColor(NSColor.systemYellow.withAlphaComponent(0.4).cgColor)
       for rect in matches where rect.intersects(dirtyRect) { context.fill(rect) }
     }
     if let stroke {
-      StrokeRenderer.draw([stroke], in: context, dirtyRect: dirtyRect)
+      StrokeRenderer.draw([stroke], in: context, dirtyRect: dirtyRect, whiteout: whiteout)
     }
     drawSelectedImage(in: context)
     drawSelection(in: context)
@@ -1304,7 +1346,9 @@ final class StrokeInputView: NSView, NSUserInterfaceValidations {
 
   /// Draws the snapping grid under the ink.
   private func drawGrid(in context: CGContext, dirtyRect: NSRect) {
-    let spacing = Snapping.defaultGridSpacing
+    let spacing = gridSpacing
+    // A fine paper lattice seen from afar would be a smear of lines, as the paper itself skips.
+    guard spacing * viewZoom >= 2 else { return }
     context.saveGState()
     context.setStrokeColor(NSColor.systemBlue.withAlphaComponent(0.25).cgColor)
     context.setLineWidth(0.5)
@@ -1326,6 +1370,7 @@ final class StrokeInputView: NSView, NSUserInterfaceValidations {
 
   /// Draws the set square and the compass over the ink; neither is ever saved.
   private func drawInstruments(in context: CGContext) {
+    guard isCurrentPage else { return }
     context.saveGState()
     if tool == .setSquare, let square = setSquare {
       let corners = square.vertices
@@ -1431,12 +1476,13 @@ final class StrokeInputView: NSView, NSUserInterfaceValidations {
   }
 
   /// Turns the set square by the trackpad's rotation gesture, in 15° steps when angle
-  /// snapping is on.
+  /// snapping is on. The page turned on becomes the current one, which shows its square.
   override func rotate(with event: NSEvent) {
     guard tool == .setSquare, let square = setSquare else {
       super.rotate(with: event)
       return
     }
+    onPress()
     // AppKit's rotation is counterclockwise in degrees; the page's y axis points down.
     // The unsnapped angle accumulates apart, so small gesture steps are not swallowed by
     // rounding.

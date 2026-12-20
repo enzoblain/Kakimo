@@ -70,7 +70,7 @@ struct DocumentView: View {
   /// The match last shown, an index into `hits`.
   @State private var selectedHit: Int?
   /// The pages jumps came from, for Back.
-  @State private var history = PageHistory()
+  @State private var history = PageHistory<Page.ID>()
   /// The toolbar controls shown and the toolbox's place, shared by every window.
   @Bindable private var toolbarLayout = ToolbarLayoutStore.shared
   /// Whether the toolbar customization sheet is open.
@@ -136,9 +136,25 @@ struct DocumentView: View {
     var selection: PDFTextSelection
   }
 
+  /// The visible document area: the scroll view less the sidebars and the toolbar over it.
   private struct Viewport: Equatable {
+    /// How far the content is scrolled from its top leading corner, as `scrollTo(point:)`
+    /// takes it.
     var offset: CGPoint = .zero
+    /// The size of the visible area.
     var size: CGSize = .zero
+
+    init() {}
+
+    init(_ geometry: ScrollGeometry) {
+      // At rest the scroll view reports an offset of minus its insets (the open sidebars and the
+      // toolbar), while `scrollTo(point:)` counts from the content's edge.
+      offset = CGPoint(
+        x: geometry.contentOffset.x + geometry.contentInsets.leading,
+        y: geometry.contentOffset.y + geometry.contentInsets.top)
+      // The container already leaves the insets out: it is the area the pages are seen in.
+      size = geometry.containerSize
+    }
   }
 
   var body: some View {
@@ -213,6 +229,20 @@ struct DocumentView: View {
         )
         .scrollTargetLayout()
     }
+    // On the scroll view itself, so the pinch location is in the visible document area, the
+    // coordinates anchored zooming works in, whichever sidebar is open.
+    .gesture(
+      MagnifyGesture()
+        .onChanged { value in
+          let start = pinchStartZoom ?? zoom
+          pinchStartZoom = start
+          setZoom(start * value.magnification, anchor: value.startLocation)
+        }
+        .onEnded { _ in pinchStartZoom = nil }
+    )
+    // Also on the scroll view, inside the sidebars' insets: the toolbox floats in the visible
+    // document area and never covers the thumbnails or the outline.
+    .overlay { toolboxOverlay }
     .safeAreaInset(edge: .leading, spacing: 0) {
       if showsThumbnails {
         HStack(spacing: 0) {
@@ -234,7 +264,6 @@ struct DocumentView: View {
         }
       }
     }
-    .overlay { toolboxOverlay }
   }
 
   /// The document being edited: the canvas with its panels, menus' actions and sheets.
@@ -259,21 +288,10 @@ struct DocumentView: View {
       .focusedSceneValue(\.navigationActions, navigationActions)
       .scrollPosition($scrollPosition)
       .onScrollGeometryChange(for: Viewport.self) {
-        Viewport(offset: $0.contentOffset, size: $0.containerSize)
+        Viewport($0)
       } action: { _, new in
         viewport = new
       }
-      .gesture(
-        MagnifyGesture()
-          .onChanged { value in
-            let start = pinchStartZoom ?? zoom
-            pinchStartZoom = start
-            let anchor = CGPoint(
-              x: value.startLocation.x, y: value.startLocation.y)
-            setZoom(start * value.magnification, anchor: anchor)
-          }
-          .onEnded { _ in pinchStartZoom = nil }
-      )
       .focusedSceneValue(
         \.zoomActions,
         ZoomActions(
@@ -291,6 +309,7 @@ struct DocumentView: View {
       .focusedSceneValue(\.imageActions, imageActions)
       .focusedSceneValue(\.pluginTarget, PluginTarget(document: document, currentPage: current))
       .focusedSceneValue(\.toolbarActions, ToolbarActions(customize: { customizesToolbar = true }))
+      .focusedSceneValue(\.showsThumbnails, $showsThumbnails)
       .sheet(isPresented: $customizesToolbar) { ToolbarCustomizationSheet() }
       .sheet(item: $formulaRequest) { request in
         FormulaEditor(
@@ -577,7 +596,7 @@ struct DocumentView: View {
   /// The Go menu's commands.
   private var navigationActions: NavigationActions {
     NavigationActions(
-      back: goBack, canGoBack: history.canGoBack,
+      back: goBack, canGoBack: history.canGoBack(among: document.pages.map(\.id)),
       find: {
         showsSidebar = true
         sidebarMode = .search
@@ -605,6 +624,7 @@ struct DocumentView: View {
       // Any press makes this the current page, whatever the tool, so the page and layer
       // commands act on the page last worked on.
       onPress: { if index != currentIndex { currentIndex = index } },
+      isCurrentPage: index == current,
       highlights: page.highlights,
       textBoxes: page.textBoxes, textStyle: textStyle,
       onTextCommit: { page.commitText($0, replacing: $1) },
@@ -678,13 +698,14 @@ struct DocumentView: View {
 
   /// Jumps to a page, remembering the one left so Back returns to it.
   private func go(to index: Int) {
-    history.record(leaving: current, for: index)
+    guard document.pages.indices.contains(index) else { return }
+    history.record(leaving: document.pages[current].id, for: document.pages[index].id)
     show(index)
   }
 
-  /// Returns to the page the last jump came from.
+  /// Returns to the page the last jump came from, wherever it is now; deleted pages are skipped.
   private func goBack() {
-    if let index = history.goBack() { show(index) }
+    if let index = history.goBack(among: document.pages.map(\.id)) { show(index) }
   }
 
   /// Follows a clicked link: to a page of the document, or to a URL in the default app.
@@ -800,6 +821,8 @@ struct PageView: View {
   var snapsAngles = false
   /// Called when the pointer or the pen presses on the page, whatever the tool.
   var onPress: () -> Void = {}
+  /// Whether this is the current page, the only one showing the set square and the compass.
+  var isCurrentPage = true
   /// The highlights over the page's text.
   var highlights: [Highlight] = []
   /// The text boxes of the page.
@@ -877,8 +900,8 @@ struct PageView: View {
           strokesBelow: strokesBelow, strokesAbove: strokesAbove,
           layers: layers, selection: selection,
           tool: tool, pen: pen, penToolStyle: penToolStyle, snapsToGrid: snapsToGrid,
-          snapsAngles: snapsAngles,
-          onPress: onPress, highlights: highlights, textBoxes: textBoxes, textStyle: textStyle,
+          snapsAngles: snapsAngles, onPress: onPress, isCurrentPage: isCurrentPage,
+          highlights: highlights, textBoxes: textBoxes, textStyle: textStyle,
           onTextCommit: onTextCommit, onTextPreview: onTextPreview,
           onTextEditStart: onTextEditStart, textSelection: textSelection,
           onSelectText: onSelectText, links: links, matches: matches,
@@ -1014,5 +1037,17 @@ extension FocusedValues {
   var navigationActions: NavigationActions? {
     get { self[NavigationActionsKey.self] }
     set { self[NavigationActionsKey.self] = newValue }
+  }
+}
+
+private struct ShowsThumbnailsKey: FocusedValueKey {
+  typealias Value = Binding<Bool>
+}
+
+extension FocusedValues {
+  /// Whether the focused window shows its thumbnails sidebar, `nil` when no document is focused.
+  var showsThumbnails: Binding<Bool>? {
+    get { self[ShowsThumbnailsKey.self] }
+    set { self[ShowsThumbnailsKey.self] = newValue }
   }
 }

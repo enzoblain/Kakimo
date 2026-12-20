@@ -50,8 +50,43 @@ import Testing
     #expect(decoded == layout)
   }
 
+  @Test func hiddenControlsStayHiddenAfterEncoding() throws {
+    var layout = ToolbarLayout()
+    layout.setShown(.thumbnails, false)
+    layout.setShown(.presentation, false)
+    let decoded = try JSONDecoder().decode(ToolbarLayout.self, from: JSONEncoder().encode(layout))
+    #expect(decoded == layout)
+  }
+
+  @Test func controlsAddedSinceSavingAreShownInTheirDefaultPlace() throws {
+    // Saved before Thumbnails, Page Layout, Night Mode and Start Presentation existed; the user
+    // had hidden the style button and moved the layers toggle first.
+    let json = Data(
+      #"""
+      {"controls":["layers","tools","shapes","selection","verticalSpace","geometry","defaultTool",
+      "sidebar"],"hidden":["style"]}
+      """#.utf8)
+    let layout = try JSONDecoder().decode(ToolbarLayout.self, from: json)
+    // Each new control follows the control before it in the default order, wherever it was moved.
+    #expect(
+      layout.controls == [
+        .thumbnails, .layers, .pageLayout, .nightMode, .presentation, .tools, .shapes, .selection,
+        .verticalSpace, .geometry, .defaultTool, .sidebar,
+      ])
+    #expect(layout.hiddenControls == [.style])
+  }
+
+  @Test func layoutWithoutAHiddenListShowsEveryMissingControl() throws {
+    let json = Data(#"{"controls":["tools","layers"]}"#.utf8)
+    let layout = try JSONDecoder().decode(ToolbarLayout.self, from: json)
+    #expect(layout.hiddenControls.isEmpty)
+    #expect(layout.controls.starts(with: [.thumbnails, .tools]))
+  }
+
   @Test func unknownControlsAreIgnoredWhenReading() throws {
-    let json = Data(#"{"controls":["tools","gone","layers"],"showsToolbox":true}"#.utf8)
+    let json = Data(
+      #"{"controls":["tools","gone","layers"],"hidden":["thumbnails","shapes","selection","verticalSpace","geometry","style","defaultTool","sidebar","pageLayout","nightMode","presentation","gone"],"showsToolbox":true}"#
+        .utf8)
     let layout = try JSONDecoder().decode(ToolbarLayout.self, from: json)
     #expect(layout.controls == [.tools, .layers])
     #expect(layout.showsToolbox)

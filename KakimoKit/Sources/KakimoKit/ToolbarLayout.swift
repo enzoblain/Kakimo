@@ -118,17 +118,58 @@ public struct ToolbarLayout: Codable, Equatable, Sendable {
     controls = ToolbarControl.allCases
   }
 
-  /// Reads a layout, ignoring controls a later version removed and adding none that are missing:
-  /// a control added by an update stays hidden until the user shows it.
+  /// Adds the controls a layout neither shows nor hides, those an update brought, each after
+  /// the nearest control that precedes it in the default order (first if none is shown).
+  ///
+  /// - Parameters:
+  ///   - controls: The shown controls, in display order.
+  ///   - hidden: The controls the user hid.
+  /// - Returns: The controls with the new ones added.
+  static func addingNewControls(
+    to controls: [ToolbarControl], hidden: Set<ToolbarControl>
+  ) -> [ToolbarControl] {
+    var result = controls
+    let all = ToolbarControl.allCases
+    for (position, control) in all.enumerated()
+    where !result.contains(control) && !hidden.contains(control) {
+      let before = all[..<position].reversed().lazy.compactMap { result.firstIndex(of: $0) }.first
+      result.insert(control, at: before.map { $0 + 1 } ?? 0)
+    }
+    return result
+  }
+
+  private enum CodingKeys: String, CodingKey {
+    case controls, hidden, showsToolbox, toolboxPlacement
+  }
+
+  /// Reads a layout, ignoring controls a later version removed and showing the controls added
+  /// since it was saved, which are neither in its shown nor in its hidden list.
+  ///
+  /// A layout saved before the hidden list was written has none: every control it does not
+  /// show counts as new and is shown.
   public init(from decoder: any Decoder) throws {
     let container = try decoder.container(keyedBy: CodingKeys.self)
     // Decoding each name apart so one unknown control does not discard the whole layout.
-    let names = try container.decodeIfPresent([String].self, forKey: .controls)
-    let controls = names.map { $0.compactMap(ToolbarControl.init(rawValue:)) }
+    func controls(_ key: CodingKeys) throws -> [ToolbarControl]? {
+      try container.decodeIfPresent([String].self, forKey: key)?
+        .compactMap(ToolbarControl.init(rawValue:))
+    }
+    let shown = try controls(.controls) ?? ToolbarControl.allCases
+    let hidden = Set(try controls(.hidden) ?? [])
     self.init(
-      controls: controls ?? ToolbarControl.allCases,
+      controls: Self.addingNewControls(to: shown, hidden: hidden),
       showsToolbox: try container.decodeIfPresent(Bool.self, forKey: .showsToolbox) ?? false,
       toolboxPlacement: try container.decodeIfPresent(
         ToolboxPlacement.self, forKey: .toolboxPlacement) ?? .default)
+  }
+
+  /// Writes the layout with the controls it hides, so a control added later can be told apart
+  /// from one the user hid.
+  public func encode(to encoder: any Encoder) throws {
+    var container = encoder.container(keyedBy: CodingKeys.self)
+    try container.encode(controls, forKey: .controls)
+    try container.encode(hiddenControls, forKey: .hidden)
+    try container.encode(showsToolbox, forKey: .showsToolbox)
+    try container.encode(toolboxPlacement, forKey: .toolboxPlacement)
   }
 }

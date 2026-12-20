@@ -24,6 +24,11 @@ import Testing
       InputButton.resolve(buttonNumber: 3, isTablet: false, isEraserEnd: false) == .mouseMiddle)
   }
 
+  @Test func eraserEndUsesTheSelectedEraserByDefault() {
+    #expect(InputSettings().assignment(for: .eraserTip) == .selected)
+    #expect(InputSettings().assignment(for: .stylusButton1) == .partialEraser)
+  }
+
   @Test func everyButtonMapsToATool() {
     var settings = InputSettings()
     for button in InputButton.allCases {

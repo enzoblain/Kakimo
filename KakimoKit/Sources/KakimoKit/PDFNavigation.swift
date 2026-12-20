@@ -170,27 +170,42 @@ public final class PDFNavigator {
 }
 
 /// The pages a reader jumped from, so going back returns to where they were.
-public struct PageHistory: Equatable, Sendable {
-  private var stack: [Int] = []
+///
+/// Pages are remembered by identity, not position, so Back still finds a page after pages
+/// were moved, and skips one that was deleted.
+public struct PageHistory<PageID: Hashable & Sendable>: Equatable, Sendable {
+  private var stack: [PageID] = []
 
   /// Creates an empty history.
   public init() {}
 
   /// Whether there is a page to go back to.
-  public var canGoBack: Bool { !stack.isEmpty }
+  ///
+  /// - Parameter pages: The identities of the document's pages, in order.
+  /// - Returns: `true` if a page left earlier is still in the document.
+  public func canGoBack(among pages: [PageID]) -> Bool {
+    stack.contains { pages.contains($0) }
+  }
 
   /// Records the page being left. Jumping to the page already shown records nothing.
   ///
   /// - Parameters:
   ///   - page: The page being left.
   ///   - destination: The page jumped to.
-  public mutating func record(leaving page: Int, for destination: Int) {
+  public mutating func record(leaving page: PageID, for destination: PageID) {
     guard page != destination, stack.last != page else { return }
     stack.append(page)
   }
 
-  /// Takes the page to return to.
+  /// Takes the page to return to, forgetting the deleted pages left after it.
   ///
-  /// - Returns: The most recently left page, or `nil` if there is none.
-  public mutating func goBack() -> Int? { stack.popLast() }
+  /// - Parameter pages: The identities of the document's pages, in order.
+  /// - Returns: The position in `pages` of the most recently left page that still exists, or
+  ///   `nil` if there is none.
+  public mutating func goBack(among pages: [PageID]) -> Int? {
+    while let page = stack.popLast() {
+      if let index = pages.firstIndex(of: page) { return index }
+    }
+    return nil
+  }
 }

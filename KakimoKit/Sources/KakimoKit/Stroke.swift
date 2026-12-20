@@ -39,19 +39,6 @@ public struct Stroke: Hashable, Sendable, Codable {
     self.points = rawPoints
   }
 
-  private enum CodingKeys: String, CodingKey {
-    case pen, points, isPolyline
-  }
-
-  /// Decodes a stroke; files saved before shapes existed have no `isPolyline` and decode as
-  /// freehand.
-  public init(from decoder: Decoder) throws {
-    let container = try decoder.container(keyedBy: CodingKeys.self)
-    pen = try container.decode(Pen.self, forKey: .pen)
-    points = try container.decode([StrokePoint].self, forKey: .points)
-    isPolyline = try container.decodeIfPresent(Bool.self, forKey: .isPolyline) ?? false
-  }
-
   /// Whether the stroke has no point yet.
   public var isEmpty: Bool { points.isEmpty }
 

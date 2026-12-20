@@ -16,6 +16,20 @@ struct SnappingTests {
     #expect(Snapping.snapToGrid(point, spacing: 0) == point)
   }
 
+  @Test func gridAndDotPapersGiveTheirSpacing() {
+    let spacing = 20.0
+    for style in [PageBackground.Style.grid, .dots] {
+      let paper = PageBackground(style: style, spacing: spacing)
+      #expect(Snapping.gridSpacing(for: paper) == spacing)
+      // A PDF hides the pattern, so the default grid applies.
+      #expect(Snapping.gridSpacing(for: paper, showsPDF: true) == Snapping.defaultGridSpacing)
+    }
+    for style in [PageBackground.Style.plain, .ruled, .ruledWithMargin, .isometric] {
+      let paper = PageBackground(style: style, spacing: spacing)
+      #expect(Snapping.gridSpacing(for: paper) == Snapping.defaultGridSpacing)
+    }
+  }
+
   @Test func angleSnapsToFifteenDegreesKeepingLength() {
     let anchor = StrokePoint(x: 100, y: 100)
     // About 17° below the horizontal, 50 points away.

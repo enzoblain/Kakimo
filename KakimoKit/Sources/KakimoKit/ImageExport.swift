@@ -48,8 +48,9 @@ public enum ImageExporter {
       ImageRenderer.draw(page.images, source: images, in: context)
       FormulaRenderer.draw(page.formulas, source: formulas, in: context)
     }
+    let whiteout = page.background.whiteoutColor(showsPDF: pdfPage != nil)
     for layer in layers {
-      StrokeRenderer.draw(layer.strokes, in: context)
+      StrokeRenderer.draw(layer.strokes, in: context, whiteout: whiteout)
     }
     if scope == .page { TextRenderer.draw(page.textBoxes, in: context) }
     guard let image = context.makeImage() else { return nil }
@@ -103,12 +104,13 @@ public enum ImageExporter {
         }
       }
     }
+    let whiteout = page.background.whiteoutColor(showsPDF: pdfPage != nil)
     for layer in layers {
       out += "<g id=\"layer-\(layer.id.uuidString)\" data-name=\"\(escape(layer.name))\">\n"
       for stroke in layer.strokes {
         let pen = stroke.pen
         guard let path = StrokeRenderer.outlinePath(of: stroke, pen: pen) else { continue }
-        let c = pen.renderedColor
+        let c = pen.renderedColor(whiteout: whiteout)
         let blend = pen.kind == .highlighter ? #" style="mix-blend-mode:multiply""# : ""
         if let area = StrokeRenderer.fillAreaPath(of: stroke, pen: pen) {
           out += """

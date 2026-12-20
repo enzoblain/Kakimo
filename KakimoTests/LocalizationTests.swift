@@ -18,6 +18,7 @@ struct LocalizationTests {
   @Test func menuAndDialogStringsAreTranslated() {
     #expect(fr("Zoom In") == "Zoom avant")
     #expect(fr("Save Page Setup as Template") == "Enregistrer la mise en page comme modèle")
+    #expect(fr("Selected Eraser") == "Gomme sélectionnée")
   }
 
   @Test func stringsLookedUpByThePackageAreTranslated() {

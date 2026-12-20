@@ -6,6 +6,24 @@ public enum Snapping {
   /// The default grid spacing, in points (10 mm on paper at 72 points per inch is ~28; half a
   /// centimeter keeps the grid fine enough for diagrams).
   public static let defaultGridSpacing = 14.0
+  /// The grid spacing snapping uses on a page, in points.
+  ///
+  /// Grid and dot papers print their own lattice, from the page's top left corner like the
+  /// snapping grid, so snapping uses their spacing and the two grids coincide. Other papers,
+  /// and pages showing a PDF (which hides the pattern), use ``defaultGridSpacing``.
+  ///
+  /// - Parameters:
+  ///   - background: The page's paper.
+  ///   - showsPDF: Whether a PDF page is drawn as the paper instead of the pattern.
+  /// - Returns: The distance between grid lines, in points.
+  public static func gridSpacing(for background: PageBackground, showsPDF: Bool = false) -> Double {
+    guard !showsPDF else { return defaultGridSpacing }
+    switch background.style {
+    case .grid, .dots: return background.spacing
+    case .plain, .ruled, .ruledWithMargin, .isometric: return defaultGridSpacing
+    }
+  }
+
   /// The rotation step, in radians: 15°.
   public static let angleStep = Double.pi / 12
 

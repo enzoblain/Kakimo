@@ -55,6 +55,18 @@ public struct PageBackground: Hashable, Sendable {
     self.spacing = max(spacing, 2)
   }
 
+  /// The color whiteout strokes paint on this page: the paper as it shows, made opaque, so
+  /// whiteout blends into colored paper instead of leaving white bands.
+  ///
+  /// A page showing a PDF is drawn on plain white paper under the PDF, so whiteout there is
+  /// white and covers the PDF's content like correction tape.
+  ///
+  /// - Parameter showsPDF: Whether a PDF page is drawn as the paper instead of the pattern.
+  /// - Returns: Red, green, blue and alpha components, alpha 1.
+  public func whiteoutColor(showsPDF: Bool = false) -> [Double] {
+    showsPDF ? Self.whitePaper : [paperColor[0], paperColor[1], paperColor[2], 1]
+  }
+
   /// Plain white paper.
   public static let plain = PageBackground()
 }
