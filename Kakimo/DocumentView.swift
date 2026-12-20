@@ -289,6 +289,7 @@ struct DocumentView: View {
       .focusedSceneValue(\.textActions, textActions)
       .focusedSceneValue(\.exportActions, exportActions)
       .focusedSceneValue(\.imageActions, imageActions)
+      .focusedSceneValue(\.pluginTarget, PluginTarget(document: document, currentPage: current))
       .focusedSceneValue(\.toolbarActions, ToolbarActions(customize: { customizesToolbar = true }))
       .sheet(isPresented: $customizesToolbar) { ToolbarCustomizationSheet() }
       .sheet(item: $formulaRequest) { request in

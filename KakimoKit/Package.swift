@@ -9,7 +9,7 @@ let package = Package(
     .library(name: "KakimoKit", targets: ["KakimoKit"])
   ],
   targets: [
-    .target(name: "KakimoKit"),
+    .target(name: "KakimoKit", resources: [.copy("Resources/Plugins")]),
     .testTarget(
       name: "KakimoKitTests", dependencies: ["KakimoKit"], resources: [.copy("Resources")]
     ),

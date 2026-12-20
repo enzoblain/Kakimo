@@ -2,7 +2,7 @@
 
 > A native Mac app to handwrite and annotate PDFs with a stylus, with the full toolset of Xournal++ and a modern macOS interface.
 
-**Status: early development.** The drawing engine (milestone M1), the document model (M2) and PDF annotation (M3) are done: documents have pages, layers, paper backgrounds and templates, save as `.kakimo` packages with autosave, versions and crash recovery, and annotate PDFs with outline, links, search, text selection, highlights, and PDF, PNG and SVG export. From M4, stroke styles, shapes, geometry tools, selection with transforms and the vertical space tool work too, from M5 text boxes, images, links and LaTeX formulas, from M6 the thumbnails sidebar, page layouts, presentation, night mode and real-scale calibration, and from M7 input settings (stylus and mouse button mapping, palm rejection), customizable toolbars and editable keyboard shortcuts; see the [roadmap](docs/roadmap.md).
+**Status: early development.** The drawing engine (milestone M1), the document model (M2) and PDF annotation (M3) are done: documents have pages, layers, paper backgrounds and templates, save as `.kakimo` packages with autosave, versions and crash recovery, and annotate PDFs with outline, links, search, text selection, highlights, and PDF, PNG and SVG export. From M4, stroke styles, shapes, geometry tools, selection with transforms and the vertical space tool work too, from M5 text boxes, images, links and LaTeX formulas, from M6 the thumbnails sidebar, page layouts, presentation, night mode and real-scale calibration, and from M7 input settings (stylus and mouse button mapping, palm rejection), customizable toolbars, editable keyboard shortcuts and JavaScript plugins; see the [roadmap](docs/roadmap.md).
 
 ## Why
 
@@ -40,10 +40,11 @@ What works now:
 - **Customizable toolbar**: View > Customize Toolbar… opens a sheet to hide, show and reorder the toolbar's controls, including the Thumbnails, Page Layout, Night Mode and Start Presentation buttons, and View > Show Floating Toolbox floats a glass palette of the main tools over the document; drag its handle to move it. The layout and the toolbox's place are remembered between launches.
 - **Input settings**: in Settings > Input, give each stylus barrel button, the stylus eraser end and the mouse's right and middle buttons a tool (selected tool, pen, eraser, stroke eraser or nothing); the assignment applies whatever tool is selected. Palm rejection ignores the trackpad and mouse while a pen is near the tablet, so a resting palm does not draw, select or follow a link. Two-finger trackpad scrolling keeps scrolling the pages.
 - **Keyboard shortcuts**: in Settings > Shortcuts, click a menu command's shortcut and press new keys; it takes effect at once and is kept across launches. A combination already used by another command, or reserved by macOS or a standard menu, is refused with a message; Delete removes a shortcut and Reset restores the default.
+- **Plugins**: JavaScript plugins add commands to the Plugins menu that read and edit the current page (strokes, text, pages), each command one undo step. Kakimo ships a sample plugin, Date Stamp (Insert Date, Frame Page); others go in the folder Plugins > Show Plugins Folder opens, then Plugins > Reload Plugins. The API is in [`docs/plugins.md`](docs/plugins.md).
 
 - **Localization**: the app, its menus, dialogs, undo names and error messages are available in English and French, following the system language. The translations live in one String Catalog, `Kakimo/Localizable.xcstrings`; the packages look their sentences up in it at run time.
 
-Planned (see the [roadmap](docs/roadmap.md)): the remaining milestones.
+Planned (see the [roadmap](docs/roadmap.md)): signed and notarized releases.
 
 ## Install
 
@@ -55,6 +56,7 @@ Not released yet. Kakimo will require macOS 26 or later and ship as a signed and
 - **KakimoKit** (`KakimoKit/`): a Swift package with the document model and the drawing engine, independent of the UI.
 - **LaTeX** (`KakimoKit`): `LaTeXRenderer` typesets a formula into a cropped one-page PDF with `pdflatex` or `tectonic` when either is installed (found on `PATH`, in `/Library/TeX/texbin` or in Homebrew's folders), run with shell escape off in a temporary folder; a missing package is reported by name. Without TeX, a built-in math-only renderer draws the common subset of TeX math (scripts, fractions, roots, Greek letters, symbols, large operators) with Core Text, and names any command it does not know. `LaTeXPreview` renders as the formula is typed, dropping formulas replaced before they finish.
 - **Input**: `InputSettings` (`KakimoKit`) holds palm rejection and the button-to-tool assignments, which the app saves in the user defaults and edits in the Settings window; the page's AppKit view turns `NSEvent`s from a tablet pen, a mouse or a Force Touch trackpad into `KakimoKit` strokes, whose points keep position, pressure, tilt and time; debug builds show the latest sample in an overlay.
+- **Plugins** (`KakimoKit`): `PluginHost` loads plugin folders (a `plugin.json` manifest and a script), runs each script in its own JavaScriptCore context with a `kakimo` object as its only API, and runs the commands they register against a document; see [`docs/plugins.md`](docs/plugins.md).
 - **Rendering** (Core Graphics): `BackgroundRenderer` draws each page's paper at any zoom, keeping lines at least one device pixel wide; `StrokeRenderer` draws the strokes over it as one filled outline per stroke, smoothed with a Catmull-Rom spline and widened by pressure, while drawing and after.
 - **PDF**: PDFKit for rendering, outline, links, search and text selection; annotations live in Kakimo's layers and are flattened on export.
 - **File format**: an open, documented package format: a `.kakimo` folder holding the document as JSON and its attachments as plain files, specified in [`docs/file-format.md`](docs/file-format.md).
