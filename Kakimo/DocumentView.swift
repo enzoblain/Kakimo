@@ -73,6 +73,12 @@ struct DocumentView: View {
   @State private var history = PageHistory()
   @FocusState private var searchFocused: Bool
 
+  /// Whether the document is presented: one page, full window, laser pointer.
+  @State private var presenting = false
+  /// The tool to give back when the presentation ends.
+  @State private var toolBeforePresenting: DrawingTool = .pen
+  /// Whether the presentation put the window in full screen, and so must take it out.
+  @State private var enteredFullScreen = false
   /// The page the page commands act on, kept in range after deletions and undo.
   private var current: Int { min(currentIndex, document.pages.count - 1) }
 
@@ -132,6 +138,67 @@ struct DocumentView: View {
   }
 
   var body: some View {
+    Group {
+      if presenting {
+        presentation
+      } else {
+        editor
+      }
+    }
+    .focusedSceneValue(
+      \.presentationActions,
+      PresentationActions(isPresenting: presenting, toggle: togglePresentation))
+  }
+
+  /// The page on its own, fitted to the window on a black ground, for a talk or a lecture.
+  private var presentation: some View {
+    GeometryReader { geometry in
+      let page = document.pages[current]
+      let fit = Zoom.fit(page: page.size, in: geometry.size, margin: 0)
+      pageView(at: current, page: page, zoom: fit, numbered: false)
+        .frame(width: geometry.size.width, height: geometry.size.height)
+    }
+    .background(.black)
+    .ignoresSafeArea()
+    .background(PresentationKeys(onCommand: perform))
+    .accessibilityLabel("Presentation, page \(current + 1) of \(document.pages.count)")
+  }
+
+  /// Moves through the presented pages, or ends the presentation.
+  private func perform(_ command: PresentationCommand) {
+    let last = document.pages.count - 1
+    switch command {
+    case .next: currentIndex = min(current + 1, last)
+    case .previous: currentIndex = max(current - 1, 0)
+    case .first: currentIndex = 0
+    case .last: currentIndex = last
+    case .exit: togglePresentation()
+    }
+  }
+
+  /// Starts or ends the presentation, entering and leaving full screen with it.
+  private func togglePresentation() {
+    let window = NSApp.keyWindow
+    if presenting {
+      presenting = false
+      tool = toolBeforePresenting
+      // The user may have left full screen meanwhile: toggling blindly would re-enter it.
+      if enteredFullScreen, window?.styleMask.contains(.fullScreen) == true {
+        window?.toggleFullScreen(nil)
+      }
+      enteredFullScreen = false
+      // The scroll view is rebuilt, so aim it at the page that was presented.
+      Task { @MainActor in show(current) }
+    } else {
+      toolBeforePresenting = tool
+      tool = .laser
+      presenting = true
+      enteredFullScreen = window.map { !$0.styleMask.contains(.fullScreen) } ?? false
+      if enteredFullScreen { window?.toggleFullScreen(nil) }
+    }
+  }
+
+  private var editor: some View {
     ScrollView([.horizontal, .vertical]) {
       pageStack
         .padding(margin)
@@ -276,7 +343,7 @@ struct DocumentView: View {
         RealSizeRuler(pointsPerCentimetre: RealScale.length(millimetres: 10, atZoom: real))
       }
     }
-    .onAppear { navigator = PDFNavigator(document: document) }
+    .onAppear { if navigator == nil { navigator = PDFNavigator(document: document) } }
     .onChange(of: query) {
       hits = navigator?.search(query) ?? []
       selectedHit = nil
@@ -480,13 +547,15 @@ struct DocumentView: View {
   }
 
   /// One page of the canvas, wired to the document, with its number below.
-  private func pageView(at index: Int, page: Page) -> some View {
+  private func pageView(
+    at index: Int, page: Page, zoom zoomOverride: Double? = nil, numbered: Bool = true
+  ) -> some View {
     PageView(
       size: page.size, background: page.background, pdfPage: document.pdfPage(of: page),
       links: navigator?.links(onPage: index) ?? [],
       matches: hits.filter { $0.page == index }.flatMap(\.rects),
       onLink: follow,
-      zoom: zoom, inverted: nightMode,
+      zoom: zoomOverride ?? zoom, inverted: nightMode,
       // A hidden active layer shows nothing, so the eraser has nothing to touch in it.
       strokes: page.activeLayer.isVisible ? page.strokes : [],
       strokesBelow: page.visibleStrokesBelow, strokesAbove: page.visibleStrokesAbove,
@@ -536,10 +605,12 @@ struct DocumentView: View {
       onCopy: { copySelection(of: page) }, onPaste: { paste(into: page) }
     )
     .overlay(alignment: .bottom) {
-      Text("\(index + 1)")
-        .font(.caption).foregroundStyle(.secondary)
-        .offset(y: 18)
-        .accessibilityHidden(true)
+      if numbered {
+        Text("\(index + 1)")
+          .font(.caption).foregroundStyle(.secondary)
+          .offset(y: 18)
+          .accessibilityHidden(true)
+      }
     }
   }
 
