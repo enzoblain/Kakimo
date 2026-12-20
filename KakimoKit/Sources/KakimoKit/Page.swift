@@ -21,7 +21,7 @@ public final class Page: Identifiable {
 
   /// The selected strokes, on any layer. Not an undo step; cleared by every change to the
   /// layers, so a reference never points at another stroke.
-  public private(set) var selection: Set<StrokeReference> = []
+  public internal(set) var selection: Set<StrokeReference> = []
 
   /// The identity of the active layer. Selection is not undoable; if an undo removes the
   /// active layer, ``activeLayer`` falls back to the top one.
@@ -299,7 +299,7 @@ public final class Page: Identifiable {
   // MARK: Undo
 
   /// Replaces the layers and records the change.
-  private func replace(with new: [Layer], actionName: String) {
+  func replace(with new: [Layer], actionName: String) {
     let old = layers
     layers = new
     record(from: old, to: new, actionName: actionName)

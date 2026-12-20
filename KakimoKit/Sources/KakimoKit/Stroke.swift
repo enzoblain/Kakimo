@@ -32,6 +32,13 @@ public struct Stroke: Hashable, Sendable, Codable {
     }
   }
 
+  /// Creates a stroke from points that are already clean, keeping them as they are.
+  init(pen: Pen, isPolyline: Bool, rawPoints: [StrokePoint]) {
+    self.pen = pen
+    self.isPolyline = isPolyline
+    self.points = rawPoints
+  }
+
   private enum CodingKeys: String, CodingKey {
     case pen, points, isPolyline
   }
