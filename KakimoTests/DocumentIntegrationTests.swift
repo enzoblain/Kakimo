@@ -109,6 +109,29 @@ struct DocumentIntegrationTests {
     #expect(type?.canConcurrentlyReadDocuments(ofType: typeName) == true)
   }
 
+  @Test func opensAPDFAsADocumentAndSavesItAsAPackage() throws {
+    let data = NSMutableData()
+    var box = CGRect(x: 0, y: 0, width: 612, height: 792)
+    let consumer = try #require(CGDataConsumer(data: data))
+    let context = try #require(CGContext(consumer: consumer, mediaBox: &box, nil))
+    for _ in 0..<3 {
+      context.beginPDFPage(nil)
+      context.endPDFPage()
+    }
+    context.closePDF()
+    let url = FileManager.default.temporaryDirectory
+      .appending(path: UUID().uuidString).appendingPathExtension("pdf")
+    try (data as Data).write(to: url)
+    defer { try? FileManager.default.removeItem(at: url) }
+
+    let document = try NSDocumentController.shared.makeDocument(
+      withContentsOf: url, ofType: UTType.pdf.identifier)
+    let saved = try savedContents(of: document)
+    #expect(saved.pages.count == 3)
+    #expect(saved.pages.map(\.pdf?.index) == [0, 1, 2])
+    #expect(saved.attachments[DocumentContents.backgroundPDFName] == data as Data)
+  }
+
   @Test func savesWhatItOpenedThroughTheDocumentPath() throws {
     let original = makeContents()
     let url = try writePackage(original)

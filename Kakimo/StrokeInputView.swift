@@ -51,6 +51,8 @@ struct StrokeInput: NSViewRepresentable {
   var pageSize: CGSize
   /// The paper drawn under the strokes.
   var background: PageBackground = .plain
+  /// The PDF page drawn as the paper in place of the pattern.
+  var pdfPage: CGPDFPage?
   /// The finished strokes of the page, drawn under the one in progress.
   var strokes: [Stroke] = []
   /// The strokes of the visible layers below the active one, drawn under `strokes`.
@@ -74,6 +76,7 @@ struct StrokeInput: NSViewRepresentable {
     let view = StrokeInputView()
     view.pageSize = pageSize
     view.background = background
+    view.pdfPage = pdfPage
     view.strokes = strokes
     view.strokesBelow = strokesBelow
     view.strokesAbove = strokesAbove
@@ -89,6 +92,7 @@ struct StrokeInput: NSViewRepresentable {
   func updateNSView(_ view: StrokeInputView, context: Context) {
     view.pageSize = pageSize
     view.background = background
+    view.pdfPage = pdfPage
     view.strokes = strokes
     view.strokesBelow = strokesBelow
     view.strokesAbove = strokesAbove
@@ -133,6 +137,12 @@ final class StrokeInputView: NSView {
   var background: PageBackground = .plain {
     didSet {
       if background != oldValue { needsDisplay = true }
+    }
+  }
+  /// The PDF page drawn as the paper in place of the pattern.
+  var pdfPage: CGPDFPage? {
+    didSet {
+      if pdfPage !== oldValue { needsDisplay = true }
     }
   }
   /// Called for every sample of the stroke being drawn.
@@ -231,9 +241,14 @@ final class StrokeInputView: NSView {
     guard let context = NSGraphicsContext.current?.cgContext else { return }
     // The frame grows with the zoom while the bounds stay the page, so their ratio is the zoom.
     let zoom = pageSize.width > 0 ? frame.width / pageSize.width : 1
-    BackgroundRenderer.draw(
-      background, size: PageSize(width: pageSize.width, height: pageSize.height), in: context,
-      zoom: zoom, dirtyRect: dirtyRect)
+    let size = PageSize(width: pageSize.width, height: pageSize.height)
+    if let pdfPage {
+      // The PDF brings its own ruling; only the paper color shows through its transparency.
+      BackgroundRenderer.draw(.plain, size: size, in: context, zoom: zoom, dirtyRect: dirtyRect)
+      PDFBackground.draw(pdfPage, size: size, in: context, dirtyRect: dirtyRect)
+    } else {
+      BackgroundRenderer.draw(background, size: size, in: context, zoom: zoom, dirtyRect: dirtyRect)
+    }
     StrokeRenderer.draw(strokesBelow, pen: pen, in: context, dirtyRect: dirtyRect)
     StrokeRenderer.draw(strokes, pen: pen, in: context, dirtyRect: dirtyRect)
     StrokeRenderer.draw(strokesAbove, pen: pen, in: context, dirtyRect: dirtyRect)

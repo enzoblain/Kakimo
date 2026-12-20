@@ -40,10 +40,12 @@ struct DocumentView: View {
 
   var body: some View {
     ScrollView([.horizontal, .vertical]) {
-      VStack(spacing: margin) {
+      // Lazy: only the pages near the viewport are built, which keeps a 200-page PDF smooth.
+      LazyVStack(spacing: margin) {
         ForEach(Array(document.pages.enumerated()), id: \.element.id) { index, page in
           PageView(
-            size: page.size, background: page.background, zoom: zoom,
+            size: page.size, background: page.background, pdfPage: document.pdfPage(of: page),
+            zoom: zoom,
             // A hidden active layer shows nothing, so the eraser has nothing to touch in it.
             strokes: page.activeLayer.isVisible ? page.strokes : [],
             strokesBelow: page.visibleStrokesBelow, strokesAbove: page.visibleStrokesAbove,
@@ -186,6 +188,8 @@ struct PageView: View {
   let size: PageSize
   /// The paper.
   var background: PageBackground = .plain
+  /// The PDF page drawn as the paper, replacing the pattern of `background`.
+  var pdfPage: CGPDFPage?
   /// The zoom factor, 1 being 100 %.
   var zoom: Double = 1
   /// The finished strokes to draw.
@@ -221,6 +225,7 @@ struct PageView: View {
       .overlay {
         StrokeInput(
           pageSize: CGSize(width: size.width, height: size.height), background: background,
+          pdfPage: pdfPage,
           strokes: strokes,
           strokesBelow: strokesBelow, strokesAbove: strokesAbove,
           tool: tool, onSample: onSample, onStroke: onStroke, onErase: onErase,
