@@ -54,7 +54,7 @@ struct ShortcutSettingsView: View {
           do {
             try store.map.reset(command)
           } catch {
-            report(error)
+            report(error, shortcut: command.defaultShortcut)
           }
         }
         .labelStyle(.iconOnly)
