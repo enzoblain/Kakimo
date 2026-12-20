@@ -169,9 +169,14 @@ struct CommandLineToolTests {
       run(["export", try save(Document(), in: folder).path, "--pdf", blank.path]).status == .success
     )
 
-    let shownPixels = try pixels(of: try #require(PDFDocument(url: shown)?.page(at: 0)))
-    let hiddenPixels = try pixels(of: try #require(PDFDocument(url: hidden)?.page(at: 0)))
-    let blankPixels = try pixels(of: try #require(PDFDocument(url: blank)?.page(at: 0)))
+    // Each PDFDocument is kept alive while its page is drawn: PDFKit does not support drawing
+    // a page whose document is gone.
+    let shownPDF = try #require(PDFDocument(url: shown))
+    let hiddenPDF = try #require(PDFDocument(url: hidden))
+    let blankPDF = try #require(PDFDocument(url: blank))
+    let shownPixels = try pixels(of: try #require(shownPDF.page(at: 0)))
+    let hiddenPixels = try pixels(of: try #require(hiddenPDF.page(at: 0)))
+    let blankPixels = try pixels(of: try #require(blankPDF.page(at: 0)))
     #expect(hiddenPixels != shownPixels)
     #expect(hiddenPixels == blankPixels)
   }

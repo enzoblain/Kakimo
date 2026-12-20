@@ -432,6 +432,7 @@
 				CODE_SIGN_IDENTITY = "-";
 				CODE_SIGN_STYLE = Automatic;
 				ENABLE_HARDENED_RUNTIME = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.enzoblain.Kakimo.cli;
 				PRODUCT_MODULE_NAME = KakimoCLI;
 				PRODUCT_NAME = kakimo;
 				SKIP_INSTALL = YES;
@@ -444,6 +445,7 @@
 				CODE_SIGN_IDENTITY = "-";
 				CODE_SIGN_STYLE = Automatic;
 				ENABLE_HARDENED_RUNTIME = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.enzoblain.Kakimo.cli;
 				PRODUCT_MODULE_NAME = KakimoCLI;
 				PRODUCT_NAME = kakimo;
 				SKIP_INSTALL = YES;
