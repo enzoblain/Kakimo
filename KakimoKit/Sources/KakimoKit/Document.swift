@@ -313,21 +313,24 @@ extension Document {
   ///   - color: Red, green, blue and alpha it was rendered with.
   ///   - fontSize: The size it was rendered at, in points.
   ///   - page: A page of this document.
-  ///   - center: Where the formula's center goes, in page coordinates; the page's center by
-  ///     default. The formula is kept inside the page when it fits.
+  ///   - origin: Where the formula's top-left corner goes, in page coordinates: the point
+  ///     clicked, as in Xournal++. Without one, the formula is centered on the page. Either
+  ///     way it is pushed back inside the page when it would cross an edge and fits.
   /// - Returns: The placed formula.
   @discardableResult
   public func insertFormula(
     _ rendering: LaTeXRendering, source: String, packages: [String], color: [Double],
-    fontSize: Double, on page: Page, centeredAt center: CGPoint? = nil
+    fontSize: Double, on page: Page, at origin: CGPoint? = nil
   ) -> PageFormula {
     let size = rendering.size
-    let target = center ?? CGPoint(x: page.size.width / 2, y: page.size.height / 2)
-    let origin = CGPoint(
-      x: min(max(target.x - size.width / 2, 0), max(page.size.width - size.width, 0)),
-      y: min(max(target.y - size.height / 2, 0), max(page.size.height - size.height, 0)))
+    let corner =
+      origin
+      ?? CGPoint(x: (page.size.width - size.width) / 2, y: (page.size.height - size.height) / 2)
+    let clamped = CGPoint(
+      x: min(max(corner.x, 0), max(page.size.width - size.width, 0)),
+      y: min(max(corner.y, 0), max(page.size.height - size.height, 0)))
     let placed = PageFormula(
-      source: source, packages: packages, rect: CGRect(origin: origin, size: size),
+      source: source, packages: packages, rect: CGRect(origin: clamped, size: size),
       color: color, fontSize: fontSize, attachment: store(rendering))
     page.add(placed)
     return placed

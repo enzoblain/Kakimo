@@ -191,7 +191,8 @@ Counts are at the end.
 |---|---|---|---|---|
 | Tool, shortcut | Tools ▸ LaTeX, Ctrl+Shift+X | Tools menu | ✅ Tools menu and toolbar, ⌃⌘X | `ToolCatalog` |
 | Click opens editor with live preview | Yes (internal editor, optional external editor) | Sheet | ✅ sheet with live preview, packages, colour, size | `App/FormulaEditor.swift` |
-| Click an existing formula edits it | Yes (also double-click with selection) | Same | ✅ with the Formula tool, or a double click with a selection tool | `SIV.begin`, `SIV.editObject` |
+| New formula placed at the click | Its top-left corner at the click point | Same; pushed back inside the page when it would cross an edge | ✅ | `Kit/Document.insertFormula` |
+| Click an existing formula edits it | Yes (also double-click with selection) | Same, the formula keeping its top-left corner | ✅ with the Formula tool, or a double click with a selection tool | `SIV.begin`, `SIV.editObject` |
 | Formula is an object (move, resize, delete, copy) | Yes, through selection | Same | ✅ selectable: move, resize, rotate, copy, cut, delete, arrange | `Kit/Page+Transform` |
 | Settings: template file, generation command, test, editor font/line numbers | Settings ▸ LaTeX | Settings tab | ⏭ not needed on the Mac: pdflatex or tectonic is found automatically and a built-in math renderer takes over without TeX; revisit if the owner asks for a custom command | `Kit/LaTeX.swift` |
 | Opens without TeX installed | Needs cached image | Same | ✅ cached PDF | `Kit/PageFormula.swift` |

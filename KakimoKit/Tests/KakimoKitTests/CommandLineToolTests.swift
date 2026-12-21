@@ -107,7 +107,7 @@ struct CommandLineToolTests {
       "x^2", fontSize: 18, color: [0, 0, 0, 1])
     document.insertFormula(
       rendering, source: "x^2", packages: [], color: [0, 0, 0, 1], fontSize: 18, on: page,
-      centeredAt: CGPoint(x: 300, y: 600))
+      at: CGPoint(x: 300, y: 600))
     let hidden = page.addLayer(named: "Hidden")
     page.add(line(y: 700))
     #expect(page.setLayerVisible(false, for: hidden.id))
