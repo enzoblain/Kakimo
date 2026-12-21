@@ -53,19 +53,34 @@ public enum ImageExporter {
     // Flip to the page's top-left origin.
     context.translateBy(x: 0, y: CGFloat(height))
     context.scaleBy(x: scale, y: -scale)
+    drawContents(
+      page, layers: layers, pdfPage: pdfPage, scope: scope, background: background,
+      images: images, formulas: formulas, in: context)
+    guard let image = context.makeImage() else { return nil }
+    return encodePNG(image)
+  }
+
+  /// Draws what a scope keeps of a page into a context in page orientation.
+  ///
+  /// Kept out of line, with the layers' strokes drawn as one list: inlined into `png` or
+  /// its callers, or with one stroke loop per layer, the stroke drawing crashes Swift 6.4's
+  /// release optimizer (LoopInvariantCodeMotion).
+  @MainActor @inline(never)
+  private static func drawContents(
+    _ page: Page, layers: [Layer], pdfPage: CGPDFPage?, scope: ImageExportScope,
+    background: ExportBackground, images: (String) -> CGImage?,
+    formulas: (String) -> CGPDFPage?, in context: CGContext
+  ) {
     if !scope.isSingleLayer {
       PaperExport.draw(page, pdfPage: pdfPage, background: background, in: context)
       HighlightRenderer.draw(page.highlights, in: context)
       ImageRenderer.draw(page.images, source: images, in: context)
       FormulaRenderer.draw(page.formulas, source: formulas, in: context)
     }
-    let whiteout = page.background.whiteoutColor(showsPDF: pdfPage != nil)
-    for layer in layers {
-      StrokeRenderer.draw(layer.strokes, in: context, whiteout: whiteout)
-    }
+    StrokeRenderer.draw(
+      layers.flatMap(\.strokes), in: context,
+      whiteout: page.background.whiteoutColor(showsPDF: pdfPage != nil))
     if !scope.isSingleLayer { TextRenderer.draw(page.textBoxes, in: context) }
-    guard let image = context.makeImage() else { return nil }
-    return encodePNG(image)
   }
 
   /// Writes a page as an SVG document.
