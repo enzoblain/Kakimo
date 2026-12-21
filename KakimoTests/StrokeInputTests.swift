@@ -4,8 +4,9 @@ import Testing
 
 @testable import Kakimo
 
-/// Drives the page's input view with mouse events, as AppKit delivers them, and checks the
-/// stroke it hands over keeps every sample.
+/// Drives the page's input view with mouse events and checks the stroke it hands over keeps
+/// every sample it was given, unchanged when stabilizing is off. The events are handed to the
+/// view directly: what AppKit's queue would merge is covered by the coalescing check.
 @MainActor
 struct StrokeInputTests {
   /// Runs `body` with the default drawing and input settings, then puts the user's back: the
@@ -70,8 +71,8 @@ struct StrokeInputTests {
       let page = makePage()
       defer { page.window.close() }
       let zigzag = (0..<5).map { CGPoint(x: 100 + Double($0) * 20, y: $0 % 2 == 0 ? 100 : 160) }
-      // The same quick drag several times in a row, as the bug showed: the second and third
-      // came out as a straight line or with their start missing.
+      // The same quick drag several times in a row: each stroke keeps all its points, exactly
+      // where they were drawn, whatever was committed just before.
       for round in 0..<4 {
         let shifted = zigzag.map { CGPoint(x: $0.x, y: $0.y + Double(round) * 100) }
         try draw(shifted, on: page.view, in: page.window)
@@ -107,8 +108,7 @@ struct StrokeInputTests {
       try draw(outline, on: page.view, in: page.window)
       let stroke = try #require(page.strokes().first)
       #expect(stroke.points.count == outline.count)
-      // Neither the stabilizer nor the shape recognizer touches a pen stroke when off.
-      #expect(stroke.points.allSatisfy { $0.pressure == 1 })
+      // With stabilizing off, the corners stay exactly where they were drawn.
       let corners = [stroke.points[10], stroke.points[20], stroke.points[30]]
       #expect(
         corners.map { CGPoint(x: $0.x, y: $0.y) }

@@ -370,7 +370,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Retour"
+            "value": "Précédent"
           }
         }
       }
@@ -4540,7 +4540,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Premiers évènements ignorés : %lld"
+            "value": "Premiers événements ignorés : %lld"
           }
         }
       }

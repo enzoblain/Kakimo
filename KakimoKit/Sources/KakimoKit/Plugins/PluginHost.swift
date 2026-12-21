@@ -11,9 +11,15 @@ public struct PluginCommand: Identifiable, Hashable, Sendable {
   /// The plugin that registered the command.
   public let pluginID: String
 
-  /// The title in the user's language when the app translates it, as for the bundled plugins;
-  /// as the plugin wrote it otherwise.
-  public var localizedTitle: String { localized(title) }
+  /// The title in the user's language for a plugin shipped with Kakimo, whose titles the app
+  /// translates; as the plugin wrote it for any other, so a third-party title that happens to
+  /// match one of the app's strings is never replaced.
+  public var localizedTitle: String {
+    pluginID.hasPrefix(Self.bundledPrefix) ? localized(title) : title
+  }
+
+  /// The identifier prefix of the plugins shipped with Kakimo.
+  static let bundledPrefix = "app.kakimo."
 }
 
 /// A plugin found on disk, loaded or not.
@@ -124,7 +130,7 @@ public final class PluginHost {
     undoManager?.setActionName(command.localizedTitle)
     undoManager?.endUndoGrouping()
     if let exception {
-      throw PluginError.scriptFailed(command: command.title, message: exception.toString())
+      throw PluginError.scriptFailed(command: command.localizedTitle, message: exception.toString())
     }
   }
 
