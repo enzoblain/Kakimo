@@ -442,11 +442,11 @@ Counts are at the end.
 
 ## Counts
 
-295 behaviours (one status per row; a row with two statuses is counted by the first):
+296 behaviours (one status per row; a row with two statuses is counted by the first):
 
 | Status | Count |
 |---|---|
-| ✅ same | 283 |
+| ✅ same | 284 |
 | 🟡 partial / different | 0 |
 | ❌ missing | 0 |
 | ⏭ out of scope or handed to another task | 11 |
