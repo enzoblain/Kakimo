@@ -66,6 +66,15 @@ struct LocalizationTests {
     }
   }
 
+  @Test func stringsSeenUntranslatedAreTranslated() {
+    #expect(fr("Append PDF Pages…") == "Ajouter les pages d’un PDF…")
+    #expect(fr("%lld Rows") == "%lld lignes")
+    #expect(fr("Page %lld of %lld") == "Page %lld sur %lld")
+    for key in ["Insert Date", "Frame Page", "Mark Text", "Change Fill", "Change Line Style"] {
+      #expect(fr(key) != "MISSING", "\(key) has no French translation")
+    }
+  }
+
   @Test func failedPluginCountAgreesInFrench() {
     let locale = Locale(identifier: "fr")
     func title(_ count: Int) -> String {

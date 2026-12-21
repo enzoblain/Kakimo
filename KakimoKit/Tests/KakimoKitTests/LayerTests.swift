@@ -1,5 +1,6 @@
 import CoreGraphics
 import Foundation
+import Observation
 import Testing
 
 @testable import KakimoKit
@@ -189,5 +190,52 @@ struct LayerTests {
     let copy = document.duplicatePage(at: 0)
     #expect(copy?.layers == document.pages[0].layers)
     #expect(copy?.activeLayerID == document.pages[0].activeLayerID)
+  }
+
+  /// Whether reading `read` is notified by `change`.
+  private func notifies(_ read: () -> Void, when change: () -> Void) -> Bool {
+    nonisolated(unsafe) var notified = false
+    withObservationTracking(read) { notified = true }
+    change()
+    return notified
+  }
+
+  @Test func outlineFollowsNamesAndVisibilityButNotStrokes() {
+    let (page, manager) = makePage()
+    #expect(page.layerOutline.map(\.id) == page.layers.map(\.id))
+    // A stroke changes no layer's name or visibility: menus listing the layers stay as they are.
+    #expect(!notifies({ _ = page.layerOutline }, when: { step(manager) { page.add(stroke(10)) } }))
+    var added = page.activeLayer
+    step(manager) { added = page.addLayer(named: "Notes") }
+    #expect(page.layerOutline.map(\.name) == [page.layers[0].name, "Notes"])
+    #expect(
+      notifies(
+        { _ = page.layerOutline },
+        when: {
+          step(manager) { page.setLayerVisible(false, for: added.id) }
+        }))
+    #expect(page.layerOutline.last?.isVisible == false)
+    #expect(
+      notifies(
+        { _ = page.layerOutline },
+        when: {
+          step(manager) { page.renameLayer("Sketch", for: added.id) }
+        }))
+    #expect(page.layerOutline.last?.name == "Sketch")
+  }
+
+  @Test func contentFlagChangesOnlyWhenItFlips() {
+    let (page, manager) = makePage()
+    #expect(!page.hasSelectableContent)
+    #expect(
+      notifies({ _ = page.hasSelectableContent }, when: { step(manager) { page.add(stroke(10)) } }))
+    #expect(page.hasSelectableContent)
+    #expect(
+      !notifies({ _ = page.hasSelectableContent }, when: { step(manager) { page.add(stroke(20)) } })
+    )
+    manager.undo()
+    manager.undo()
+    #expect(!page.hasSelectableContent)
+    #expect(Page(strokes: [stroke(5)]).hasSelectableContent)
   }
 }

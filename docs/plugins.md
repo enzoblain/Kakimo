@@ -60,7 +60,7 @@ Adds a command to the Plugins menu.
 - `id` (string): unique within the plugin, without periods. The command's full identifier is `<plugin id>.<id>`.
 - `title` (string): the menu item's title, in title case (*Insert Date*).
 
-Titles and plugin names are shown exactly as the plugin author wrote them: Kakimo does not translate them, and the manifest has no localized variants. Write them in the language your users read. The app's own Plugins menu items and its plugin error messages are translated; the messages of errors a script throws through the `kakimo` API are for the plugin author and stay in English.
+Titles and plugin names are shown exactly as the plugin author wrote them: Kakimo does not translate them, and the manifest has no localized variants. Only the plugins shipped with Kakimo have their command titles translated by the app. Write them in the language your users read. The app's own Plugins menu items and its plugin error messages are translated; the messages of errors a script throws through the `kakimo` API are for the plugin author and stay in English.
 - `run` (function): called with no argument when the user chooses the command.
 
 ### `kakimo.currentPage()` → number

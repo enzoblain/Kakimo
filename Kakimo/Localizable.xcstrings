@@ -370,7 +370,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Retour"
+            "value": "Précédent"
           }
         }
       }
@@ -3835,56 +3835,6 @@
         }
       }
     },
-    "2 Rows": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "2 lignes"
-          }
-        }
-      }
-    },
-    "3 Rows": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "3 lignes"
-          }
-        }
-      }
-    },
-    "4 Rows": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "4 lignes"
-          }
-        }
-      }
-    },
-    "5 Rows": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "5 lignes"
-          }
-        }
-      }
-    },
-    "6 Rows": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "6 lignes"
-          }
-        }
-      }
-    },
     "Layers progressively": {
       "localizations": {
         "fr": {
@@ -4451,6 +4401,312 @@
           "stringUnit": {
             "state": "translated",
             "value": "Raccourcis clavier"
+          }
+        }
+      }
+    },
+    "%lld Rows": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld lignes"
+          }
+        }
+      }
+    },
+    "%@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@"
+          }
+        }
+      }
+    },
+    "A3": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A3"
+          }
+        }
+      }
+    },
+    "OK": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OK"
+          }
+        }
+      }
+    },
+    "Append": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajouter"
+          }
+        }
+      }
+    },
+    "Append PDF Pages…": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajouter les pages d’un PDF…"
+          }
+        }
+      }
+    },
+    "Choose the PDF whose pages go at the end of the document.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choisissez le PDF dont les pages iront à la fin du document."
+          }
+        }
+      }
+    },
+    "Copy the active layer above itself": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copie le calque actif au-dessus de lui-même"
+          }
+        }
+      }
+    },
+    "Delete the active layer": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Supprime le calque actif"
+          }
+        }
+      }
+    },
+    "Fade-out Time": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Durée du fondu"
+          }
+        }
+      }
+    },
+    "Find Next": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rechercher le suivant"
+          }
+        }
+      }
+    },
+    "Find Previous": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rechercher le précédent"
+          }
+        }
+      }
+    },
+    "Forward": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Suivant"
+          }
+        }
+      }
+    },
+    "Ignored first events: %lld": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Premiers événements ignorés : %lld"
+          }
+        }
+      }
+    },
+    "Kakimo could not append the PDF: %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kakimo n’a pas pu ajouter le PDF : %@"
+          }
+        }
+      }
+    },
+    "Next Annotated Page": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Page annotée suivante"
+          }
+        }
+      }
+    },
+    "Previous Annotated Page": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Page annotée précédente"
+          }
+        }
+      }
+    },
+    "Page %lld of %lld": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Page %lld sur %lld"
+          }
+        }
+      }
+    },
+    "Select text in a rectangle": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sélectionne le texte dans un rectangle"
+          }
+        }
+      }
+    },
+    "Select text in reading order": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sélectionne le texte dans l’ordre de lecture"
+          }
+        }
+      }
+    },
+    "Strike Through": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Barrer"
+          }
+        }
+      }
+    },
+    "Strike Through Selected Text": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Barrer le texte sélectionné"
+          }
+        }
+      }
+    },
+    "Underline": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Souligner"
+          }
+        }
+      }
+    },
+    "Underline Selected Text": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Souligner le texte sélectionné"
+          }
+        }
+      }
+    },
+    "Append PDF Pages": {
+      "extractionState": "manual",
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajouter les pages d’un PDF"
+          }
+        }
+      }
+    },
+    "Mark Text": {
+      "extractionState": "manual",
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Marquer le texte"
+          }
+        }
+      }
+    },
+    "Change Line Style": {
+      "extractionState": "manual",
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Changer le style de trait"
+          }
+        }
+      }
+    },
+    "Change Fill": {
+      "extractionState": "manual",
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Changer le remplissage"
+          }
+        }
+      }
+    },
+    "Insert Date": {
+      "extractionState": "manual",
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Insérer la date"
+          }
+        }
+      }
+    },
+    "Frame Page": {
+      "extractionState": "manual",
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Encadrer la page"
           }
         }
       }

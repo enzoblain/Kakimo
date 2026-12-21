@@ -213,9 +213,16 @@ struct KakimoApp: App {
   }
 }
 
-/// Reopens the most recent document at launch when the General setting asks for it.
+/// Turns off mouse event coalescing, and reopens the most recent document at launch when the
+/// General setting asks for it.
 final class AppDelegate: NSObject, NSApplicationDelegate {
   func applicationDidFinishLaunching(_ notification: Notification) {
+    // AppKit merges the drag and tablet events waiting in the queue into the latest one, so a
+    // stroke drawn while the main thread is busy loses its intermediate points and comes out
+    // as a straight line. Every sample must reach the stroke, as in Xournal++, which turns off
+    // GTK's event compression for the same reason. Set here, not earlier: finishing the launch
+    // turns coalescing back on.
+    NSEvent.isMouseCoalescingEnabled = false
     // After restoration had its say: only a launch left with nothing but a new, untitled
     // document is replaced.
     DispatchQueue.main.async {

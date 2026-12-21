@@ -14,8 +14,9 @@ struct LayersPanel: View {
   var body: some View {
     VStack(spacing: 0) {
       List(
-        // The top layer first, as in the stack it represents.
-        page.layers.reversed(),
+        // The top layer first, as in the stack it represents. The outline, not the layers, so
+        // drawing a stroke does not rebuild the list.
+        page.layerOutline.reversed(),
         selection: Binding(
           get: { page.activeLayerID },
           set: { if let id = $0 { page.setActiveLayer(id) } })
@@ -26,14 +27,14 @@ struct LayersPanel: View {
             Button("Rename") { beginRename(layer) }
             Button("Duplicate Layer") { page.duplicateLayer(layer.id) }
             Button("Move Layer Up") { page.moveLayer(layer.id, up: true) }
-              .disabled(layer.id == page.layers.last?.id)
+              .disabled(layer.id == page.layerOutline.last?.id)
             Button("Move Layer Down") { page.moveLayer(layer.id, up: false) }
-              .disabled(layer.id == page.layers[0].id)
+              .disabled(layer.id == page.layerOutline[0].id)
             Button("Merge Down") { page.mergeLayerDown(layer.id) }
-              .disabled(layer.id == page.layers[0].id)
+              .disabled(layer.id == page.layerOutline[0].id)
             Divider()
             Button("Delete Layer") { page.removeLayer(layer.id) }
-              .disabled(page.layers.count < 2)
+              .disabled(page.layerOutline.count < 2)
           }
       }
       .onDeleteCommand { page.removeLayer(page.activeLayerID) }
@@ -44,7 +45,7 @@ struct LayersPanel: View {
         Button("Add Layer", systemImage: "plus") { page.addLayer() }
           .help("Add a layer above the active one")
         Button("Delete Layer", systemImage: "minus") { page.removeLayer(page.activeLayerID) }
-          .disabled(page.layers.count < 2)
+          .disabled(page.layerOutline.count < 2)
           .help("Delete the active layer")
         Button("Duplicate Layer", systemImage: "plus.square.on.square") {
           page.duplicateLayer(page.activeLayerID)
@@ -53,15 +54,15 @@ struct LayersPanel: View {
         Button("Move Layer Up", systemImage: "arrow.up") {
           page.moveLayer(page.activeLayerID, up: true)
         }
-        .disabled(page.activeLayerID == page.layers.last?.id)
+        .disabled(page.activeLayerID == page.layerOutline.last?.id)
         Button("Move Layer Down", systemImage: "arrow.down") {
           page.moveLayer(page.activeLayerID, up: false)
         }
-        .disabled(page.activeLayerID == page.layers[0].id)
+        .disabled(page.activeLayerID == page.layerOutline[0].id)
         Button("Merge Down", systemImage: "arrow.down.to.line") {
           page.mergeLayerDown(page.activeLayerID)
         }
-        .disabled(page.activeLayerID == page.layers[0].id)
+        .disabled(page.activeLayerID == page.layerOutline[0].id)
         .help("Merge the active layer into the one below")
         Spacer()
       }
@@ -93,7 +94,7 @@ struct LayersPanel: View {
     .padding(.vertical, 6)
   }
 
-  private func row(for layer: Layer) -> some View {
+  private func row(for layer: LayerOutline) -> some View {
     HStack {
       Button(
         layer.isVisible ? "Hide Layer" : "Show Layer",
@@ -116,12 +117,12 @@ struct LayersPanel: View {
     }
   }
 
-  private func beginRename(_ layer: Layer) {
+  private func beginRename(_ layer: LayerOutline) {
     draft = layer.name
     renaming = layer.id
   }
 
-  private func commitRename(_ layer: Layer) {
+  private func commitRename(_ layer: LayerOutline) {
     page.renameLayer(draft, for: layer.id)
     renaming = nil
   }

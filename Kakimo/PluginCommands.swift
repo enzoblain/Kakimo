@@ -47,7 +47,7 @@ struct PluginCommands: View {
         .disabled(true)
     }
     ForEach(host.commands) { command in
-      Button(command.title) { run(command) }
+      Button(command.localizedTitle) { run(command) }
         .disabled(target == nil)
     }
     if !failures.isEmpty {

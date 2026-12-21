@@ -34,3 +34,22 @@ public struct Layer: Identifiable, Hashable, Sendable {
     self.strokes = strokes
   }
 }
+
+/// What lists of layers show of a layer: its identity, name and visibility, without its strokes.
+public struct LayerOutline: Identifiable, Hashable, Sendable {
+  /// The layer's identity.
+  public let id: UUID
+  /// The layer's name.
+  public let name: String
+  /// Whether the layer is drawn.
+  public let isVisible: Bool
+
+  /// The outline of a layer.
+  ///
+  /// - Parameter layer: The layer it describes.
+  public init(_ layer: Layer) {
+    id = layer.id
+    name = layer.name
+    isVisible = layer.isVisible
+  }
+}

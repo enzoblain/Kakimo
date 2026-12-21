@@ -217,7 +217,7 @@ struct DrawingSettingsView: View {
         ColorPicker("Color", selection: laserColor, supportsOpacity: true)
         Picker("Size", selection: laserSize) {
           ForEach(Array(ToolSizes.titles.enumerated()), id: \.offset) { index, title in
-            Text(title).tag(index)
+            Text(LocalizedStringKey(title)).tag(index)
           }
         }
         LabeledContent("Fade-out Time") {

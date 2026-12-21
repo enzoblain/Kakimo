@@ -53,6 +53,17 @@ struct PluginHostTests {
     #expect(page.textBoxes.count == 1)
   }
 
+  @Test func onlyBundledCommandsAreTranslated() throws {
+    let bundled = PluginHost()
+    bundled.load(from: [try #require(PluginHost.bundledPluginsFolder)])
+    #expect(!bundled.commands.isEmpty && bundled.commands.allSatisfy { $0.isBundled })
+    // A user's copy of the sample, under the same identifier, is not shipped with Kakimo.
+    let copy = try host(
+      #"kakimo.registerCommand({ id: "date", title: "Insert Date", run() {} });"#)
+    #expect(copy.commands.map(\.isBundled) == [false])
+    #expect(copy.commands[0].localizedTitle == "Insert Date")
+  }
+
   @Test func apiReadsAndEditsTheDocument() throws {
     let host = try host(
       """
