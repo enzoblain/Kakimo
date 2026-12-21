@@ -1036,10 +1036,7 @@ struct DocumentView: View {
       matches: hits.filter { $0.page == index }.flatMap(\.rects),
       onLink: follow,
       zoom: zoomOverride ?? zoom, inverted: nightMode,
-      // A hidden active layer shows nothing, so the eraser has nothing to touch in it.
-      strokes: page.activeLayer.isVisible ? page.strokes : [],
-      strokesBelow: page.visibleStrokesBelow, strokesAbove: page.visibleStrokesAbove,
-      layers: page.layers, selection: page.selection, selectedObjects: page.selectedObjects,
+      page: page,
       tool: tool, pen: activePen, penToolStyle: pens[.pen] ?? .standard,
       eraserDiameter: (tool.eraserMode == nil ? pens[.partialEraser] : activePen)?.width
         ?? ToolSizes.defaultEraser,
@@ -1057,18 +1054,17 @@ struct DocumentView: View {
       // commands act on the page last worked on.
       onPress: { if index != currentIndex { currentIndex = index } },
       isCurrentPage: index == current,
-      highlights: page.highlights,
-      textBoxes: page.textBoxes, textStyle: textStyle,
+      textStyle: textStyle,
       onTextCommit: { page.commitText($0, replacing: $1) },
       onTextPreview: { page.previewTextBox($0) },
       onTextEditStart: { box in
         textStyle = box
         styleVersion += 1
       },
-      images: page.images, imageSource: document.image(named:),
+      imageSource: document.image(named:),
       onChangeImage: { page.setImageRect($1, for: $0) },
       onDropImage: { place($0, on: page, centeredAt: $1) },
-      formulas: page.formulas, formulaSource: document.formulaPage(named:),
+      formulaSource: document.formulaPage(named:),
       onFormulaTap: { id, point in
         formulaRequest = FormulaRequest(
           page: page, formula: page.formulas.first { $0.id == id }, point: point,
@@ -1277,7 +1273,7 @@ struct DocumentView: View {
   private var layerActions: LayerActions {
     let page = document.pages[current]
     return LayerActions(
-      layers: page.layers, activeID: page.activeLayerID,
+      layers: page.layerOutline, activeID: page.activeLayerID,
       activate: { page.setActiveLayer($0) },
       add: { page.addLayer() },
       addBelow: { page.addLayer(below: true) },
@@ -1397,18 +1393,11 @@ struct PageView: View {
   var zoom: Double = 1
   /// Whether the page is shown inverted (night mode); exports never are.
   var inverted = false
-  /// The finished strokes to draw.
-  var strokes: [Stroke] = []
-  /// The strokes of the visible layers below the active one.
-  var strokesBelow: [Stroke] = []
-  /// The strokes of the visible layers above the active one.
-  var strokesAbove: [Stroke] = []
-  /// Every layer of the page, for selection.
-  var layers: [Layer] = []
-  /// The selected strokes.
-  var selection: Set<StrokeReference> = []
-  /// The selected text boxes, pictures and formulas.
-  var selectedObjects: Set<PageObject> = []
+  /// The page whose strokes, objects and selection are drawn.
+  ///
+  /// Read here rather than by the document view, so a stroke only updates this page: the
+  /// document view, its toolbar and the menus stay as they are while the pen draws.
+  let page: Page
   /// The selected tool.
   var tool: DrawingTool = .pen
   /// The style of the strokes drawn by the selected tool.
@@ -1431,10 +1420,6 @@ struct PageView: View {
   var onPress: () -> Void = {}
   /// Whether this is the current page, the only one showing the set square and the compass.
   var isCurrentPage = true
-  /// The highlights over the page's text.
-  var highlights: [Highlight] = []
-  /// The text boxes of the page.
-  var textBoxes: [TextBox] = []
   /// The style of new text boxes.
   var textStyle = TextBox(x: 0, y: 0)
   /// Called with a text box once its editing ends.
@@ -1443,16 +1428,12 @@ struct PageView: View {
   var onTextPreview: (TextBox) -> Void = { _ in }
   /// Called with the box when an edit starts, so the style controls show its values.
   var onTextEditStart: (TextBox) -> Void = { _ in }
-  /// The pictures on the page.
-  var images: [PageImage] = []
   /// Finds the decoded picture of an attachment name.
   var imageSource: (String) -> CGImage? = { _ in nil }
   /// Called with a picture and the rectangle a drag moved or resized it to.
   var onChangeImage: (PageImage.ID, CGRect) -> Void = { _, _ in }
   /// Called with the bytes of a picture dropped on the page and the drop position.
   var onDropImage: (Data, CGPoint) -> Void = { _, _ in }
-  /// The LaTeX formulas on the page.
-  var formulas: [PageFormula] = []
   /// Finds the cached PDF page of a formula's attachment name.
   var formulaSource: (String) -> CGPDFPage? = { _ in nil }
   /// Called with the formula a click with the LaTeX tool hit, `nil` for empty paper, and the
@@ -1515,14 +1496,15 @@ struct PageView: View {
         StrokeInput(
           pageSize: CGSize(width: size.width, height: size.height), background: background,
           pdfPage: pdfPage,
-          strokes: strokes,
-          strokesBelow: strokesBelow, strokesAbove: strokesAbove,
-          layers: layers, selection: selection, selectedObjects: selectedObjects,
+          // A hidden active layer shows nothing, so the eraser has nothing to touch in it.
+          strokes: page.activeLayer.isVisible ? page.strokes : [],
+          strokesBelow: page.visibleStrokesBelow, strokesAbove: page.visibleStrokesAbove,
+          layers: page.layers, selection: page.selection, selectedObjects: page.selectedObjects,
           tool: tool, pen: pen, penToolStyle: penToolStyle, eraserDiameter: eraserDiameter,
           onPaletteColor: onPaletteColor, onStepPage: onStepPage, snapsToGrid: snapsToGrid,
           snapsAngles: snapsAngles, showsSetSquare: showsSetSquare, onPress: onPress,
           isCurrentPage: isCurrentPage,
-          highlights: highlights, textBoxes: textBoxes, textStyle: textStyle,
+          highlights: page.highlights, textBoxes: page.textBoxes, textStyle: textStyle,
           onTextCommit: onTextCommit, onTextPreview: onTextPreview,
           onTextEditStart: onTextEditStart, textSelection: textSelection,
           onSelectText: onSelectText, links: links, matches: matches,
@@ -1533,9 +1515,9 @@ struct PageView: View {
           onReorder: onReorder, onMoveToLayer: onMoveToLayer, onSelectAll: onSelectAll,
           onImageTool: onImageTool,
           onInsertSpace: onInsertSpace, onTransform: onTransform, onCopy: onCopy,
-          onPaste: onPaste, images: images, imageSource: imageSource,
+          onPaste: onPaste, images: page.images, imageSource: imageSource,
           onChangeImage: onChangeImage, onDropImage: onDropImage,
-          formulas: formulas, formulaSource: formulaSource, onFormulaTap: onFormulaTap)
+          formulas: page.formulas, formulaSource: formulaSource, onFormulaTap: onFormulaTap)
       }
       // Inverting the view only changes what is shown: the renderers and exports are untouched.
       .modifier(NightMode(isOn: inverted))
@@ -1746,7 +1728,7 @@ extension FocusedValues {
 
 /// The layer commands of the focused document window, called by the Layer menu.
 struct LayerActions {
-  var layers: [Layer]
+  var layers: [LayerOutline]
   var activeID: Layer.ID
   var activate: (Layer.ID) -> Void
   var add: () -> Void

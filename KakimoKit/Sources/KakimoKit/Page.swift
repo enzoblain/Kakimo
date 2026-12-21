@@ -15,9 +15,20 @@ import Observation
 public final class Page: Identifiable {
   /// The layers, from bottom to top. Never empty.
   public private(set) var layers: [Layer] {
-    // Selected strokes are named by position, which any edit can shift.
-    didSet { if !selection.isEmpty { selection = [] } }
+    didSet {
+      // Selected strokes are named by position, which any edit can shift.
+      if !selection.isEmpty { selection = [] }
+      let outline = layers.map(LayerOutline.init)
+      if outline != layerOutline { layerOutline = outline }
+      updateHasSelectableContent()
+    }
   }
+
+  /// The identity, name and visibility of each layer, bottom first, without their strokes.
+  ///
+  /// It changes only when one of those does, not with every stroke: the menus and panels that
+  /// list the layers read it, so drawing does not rebuild them.
+  public private(set) var layerOutline: [LayerOutline]
 
   /// The selected strokes, on any layer. Not an undo step; cleared by every change to the
   /// layers, so a reference never points at another stroke.
@@ -46,16 +57,25 @@ public final class Page: Identifiable {
 
   /// The text boxes, in the order they were made; later ones draw over earlier ones.
   public private(set) var textBoxes: [TextBox] {
-    didSet { pruneSelectedObjects() }
+    didSet {
+      pruneSelectedObjects()
+      updateHasSelectableContent()
+    }
   }
   /// The pictures on the page, bottom first. They sit over the paper and the highlights, under
   /// the strokes.
   public private(set) var images: [PageImage] {
-    didSet { pruneSelectedObjects() }
+    didSet {
+      pruneSelectedObjects()
+      updateHasSelectableContent()
+    }
   }
   /// The LaTeX formulas on the page, bottom first. They draw with the pictures.
   public private(set) var formulas: [PageFormula] {
-    didSet { pruneSelectedObjects() }
+    didSet {
+      pruneSelectedObjects()
+      updateHasSelectableContent()
+    }
   }
 
   /// Where edits are recorded. The window's manager makes ⌘Z and ⇧⌘Z work through the Edit
@@ -113,9 +133,11 @@ public final class Page: Identifiable {
     self.size = size
     self.background = background
     self.layers = layers
+    layerOutline = layers.map(LayerOutline.init)
     self.activeLayerID =
       layers.first { $0.id == activeLayerID }?.id ?? layers[layers.count - 1].id
     self.undoManager = undoManager
+    updateHasSelectableContent()
   }
 
   /// The layer new strokes go to.
@@ -196,9 +218,17 @@ public final class Page: Identifiable {
   public var hasSelection: Bool { !selection.isEmpty || !selectedObjects.isEmpty }
 
   /// Whether the page has anything Select All would select.
-  public var hasSelectableContent: Bool {
-    layers.contains { $0.isVisible && $0.strokes.contains { !$0.isEmpty } }
+  ///
+  /// Stored and updated only when it flips, so a view that reads it, such as the enabled state
+  /// of Next Annotated Page, is not rebuilt by every stroke.
+  public private(set) var hasSelectableContent = false
+
+  /// Sets ``hasSelectableContent`` from the content, only when it changes.
+  private func updateHasSelectableContent() {
+    let has =
+      layers.contains { $0.isVisible && $0.strokes.contains { !$0.isEmpty } }
       || !textBoxes.isEmpty || !images.isEmpty || !formulas.isEmpty
+    if has != hasSelectableContent { hasSelectableContent = has }
   }
 
   /// Whether an object is on the page.
