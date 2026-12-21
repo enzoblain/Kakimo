@@ -20,12 +20,29 @@ struct PageFormulaTests {
     let rendering = try await render("x^2")
     let placed = document.insertFormula(
       rendering, source: "x^2", packages: [], color: [1, 0, 0, 1], fontSize: 18, on: page,
-      centeredAt: CGPoint(x: 200, y: 200))
+      at: CGPoint(x: 200, y: 200))
     #expect(page.formulas == [placed])
     #expect(document.attachments[placed.attachment] == rendering.pdfData)
     #expect(placed.rect.size == rendering.size)
-    #expect(abs(placed.rect.midX - 200) < 0.001)
+    // As in Xournal++, the click is the formula's top-left corner.
+    #expect(placed.rect.origin == CGPoint(x: 200, y: 200))
     #expect(document.formulaPage(named: placed.attachment) != nil)
+  }
+
+  @Test func aFormulaIsCenteredWithoutAClickAndStaysOnThePage() async throws {
+    let document = Document()
+    let page = document.pages[0]
+    let rendering = try await render("\\frac{a}{b}+c")
+    let centered = document.insertFormula(
+      rendering, source: "x", packages: [], color: [0, 0, 0, 1], fontSize: 18, on: page)
+    #expect(abs(centered.rect.midX - page.size.width / 2) < 0.001)
+    #expect(abs(centered.rect.midY - page.size.height / 2) < 0.001)
+    // A click near the bottom-right corner keeps the formula whole on the page.
+    let corner = document.insertFormula(
+      rendering, source: "x", packages: [], color: [0, 0, 0, 1], fontSize: 18, on: page,
+      at: CGPoint(x: page.size.width - 1, y: page.size.height - 1))
+    #expect(abs(corner.rect.maxX - page.size.width) < 0.001)
+    #expect(abs(corner.rect.maxY - page.size.height) < 0.001)
   }
 
   @Test func editingKeepsTheCornerAndUndoRestoresTheFormula() async throws {
@@ -37,7 +54,8 @@ struct PageFormulaTests {
     let first = try await render("x")
     manager.beginUndoGrouping()
     let placed = document.insertFormula(
-      first, source: "x", packages: [], color: [1, 0, 0, 1], fontSize: 18, on: page)
+      first, source: "x", packages: [], color: [1, 0, 0, 1], fontSize: 18, on: page,
+      at: CGPoint(x: 120, y: 340))
     manager.endUndoGrouping()
     let second = try await render("\\frac{a}{b}+c")
     manager.beginUndoGrouping()
@@ -48,7 +66,7 @@ struct PageFormulaTests {
     manager.endUndoGrouping()
     let edited = try #require(page.formulas.first)
     #expect(edited.id == placed.id)
-    #expect(edited.rect.origin == placed.rect.origin)
+    #expect(edited.rect.origin == CGPoint(x: 120, y: 340))
     #expect(edited.rect.size == second.size)
     #expect(edited.source == "\\frac{a}{b}+c" && edited.packages == ["mathtools"])
     manager.undo()
@@ -116,7 +134,7 @@ struct PageFormulaTests {
     let page = document.pages[0]
     let placed = document.insertFormula(
       try await render("\\int_0^1 x\\,dx"), source: "\\int_0^1 x\\,dx", packages: [],
-      color: [1, 0, 0, 1], fontSize: 40, on: page, centeredAt: CGPoint(x: 100, y: 100))
+      color: [1, 0, 0, 1], fontSize: 40, on: page, at: CGPoint(x: 60, y: 80))
     let blank = Document()
     let pdf = try #require(PDFExporter.export(document))
     let empty = try #require(PDFExporter.export(blank))

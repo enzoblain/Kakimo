@@ -810,7 +810,7 @@ struct DocumentView: View {
     } else {
       document.insertFormula(
         edit.rendering, source: edit.source, packages: edit.packages, color: edit.color,
-        fontSize: edit.fontSize, on: request.page, centeredAt: request.point)
+        fontSize: edit.fontSize, on: request.page, at: request.point)
     }
   }
 

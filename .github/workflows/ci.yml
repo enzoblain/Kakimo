@@ -84,9 +84,16 @@ jobs:
         run: swift format lint --recursive --strict .
       - name: Test KakimoKit
         run: swift test --package-path KakimoKit
+      # The tests build without optimization; the release optimizer can fail on code they accept.
+      # It checks the runner's toolchain (Xcode 26.6, Swift 6.3), not a newer one on a Mac.
+      - name: Build KakimoKit for release
+        run: swift build -c release --package-path KakimoKit
       # CI has no signing identity; the build only checks that the app compiles.
       - name: Build the app
         run: xcodebuild -project Kakimo.xcodeproj -scheme Kakimo -destination 'platform=macOS' build CODE_SIGNING_ALLOWED=NO
+      # The configuration a distributed app is built with, so a release-only failure fails here.
+      - name: Build the app for release
+        run: xcodebuild -project Kakimo.xcodeproj -scheme Kakimo -configuration Release -destination 'platform=macOS' build CODE_SIGNING_ALLOWED=NO
       # The app tests run inside the app, which must be signed to run sandboxed: the project
       # signs ad hoc ("Sign to Run Locally"), which needs no identity.
       - name: Test the app

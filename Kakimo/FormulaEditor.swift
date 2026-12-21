@@ -9,7 +9,7 @@ struct FormulaRequest: Identifiable {
   let page: Page
   /// The formula being edited, `nil` for a new one.
   let formula: PageFormula?
-  /// Where a new formula's center goes, in page coordinates.
+  /// Where a new formula's top-left corner goes, in page coordinates: the click.
   let point: CGPoint
   /// The color a new formula starts with.
   let color: [Double]
