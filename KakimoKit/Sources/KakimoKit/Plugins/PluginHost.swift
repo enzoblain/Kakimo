@@ -11,15 +11,14 @@ public struct PluginCommand: Identifiable, Hashable, Sendable {
   /// The plugin that registered the command.
   public let pluginID: String
 
+  /// Whether the command comes from a plugin shipped with Kakimo, loaded from
+  /// ``PluginHost/bundledPluginsFolder``.
+  public internal(set) var isBundled = false
+
   /// The title in the user's language for a plugin shipped with Kakimo, whose titles the app
   /// translates; as the plugin wrote it for any other, so a third-party title that happens to
   /// match one of the app's strings is never replaced.
-  public var localizedTitle: String {
-    pluginID.hasPrefix(Self.bundledPrefix) ? localized(title) : title
-  }
-
-  /// The identifier prefix of the plugins shipped with Kakimo.
-  static let bundledPrefix = "app.kakimo."
+  public var localizedTitle: String { isBundled ? localized(title) : title }
 }
 
 /// A plugin found on disk, loaded or not.
@@ -177,6 +176,12 @@ public final class PluginHost {
           exception.toString() ?? localized("unknown error")))
     }
     contexts[manifest.id] = context
+    // Bundled by where it was loaded from, not by its identifier, which any plugin may copy.
+    if let bundled = Self.bundledPluginsFolder?.standardizedFileURL.path,
+      folder.standardizedFileURL.path.hasPrefix(bundled + "/")
+    {
+      for index in commands.indices[registeredBefore...] { commands[index].isBundled = true }
+    }
     return PluginInfo(folder: folder, manifest: manifest, failure: nil)
   }
 
