@@ -50,7 +50,7 @@ What works now:
 - **Keyboard shortcuts**: in Settings > Shortcuts, click a menu command's shortcut and press new keys; it takes effect at once and is kept across launches. A combination already used by another command, or reserved by macOS or a standard menu, is refused with a message; Delete removes a shortcut and Reset restores the default.
 - **Plugins**: JavaScript plugins add commands to the Plugins menu that read and edit the current page (strokes, text, pages), each command one undo step. Kakimo ships a sample plugin, Date Stamp (Insert Date, Frame Page); others go in the folder Plugins > Show Plugins Folder opens, then Plugins > Reload Plugins. The API is in [`docs/plugins.md`](docs/plugins.md).
 
-- **Localization**: the app, its menus, dialogs, undo names and error messages are available in English and French, following the system language. The translations live in one String Catalog, `Kakimo/Localizable.xcstrings`; the packages look their sentences up in it at run time.
+- **Localization**: the app, its menus, dialogs, undo names and error messages are available in English and French, following the system language. The translations live in one String Catalog, `Kakimo/Localizable.xcstrings`; the packages look their sentences up in it at run time. A package test fails when an interface string of the app or a sentence the packages look up has no French translation.
 
 Planned (see the [roadmap](docs/roadmap.md)): signed and notarized releases, built by CI once the signing credentials are set up.
 

@@ -6,10 +6,14 @@ import Observation
 public struct PluginCommand: Identifiable, Hashable, Sendable {
   /// The plugin's identifier and the command's own, joined by a period; unique in a host.
   public let id: String
-  /// The menu item's title.
+  /// The menu item's title, as the plugin wrote it.
   public let title: String
   /// The plugin that registered the command.
   public let pluginID: String
+
+  /// The title in the user's language when the app translates it, as for the bundled plugins;
+  /// as the plugin wrote it otherwise.
+  public var localizedTitle: String { localized(title) }
 }
 
 /// A plugin found on disk, loaded or not.
@@ -117,7 +121,7 @@ public final class PluginHost {
     let exception = context.exception
     context.exception = nil
     target = nil
-    undoManager?.setActionName(command.title)
+    undoManager?.setActionName(command.localizedTitle)
     undoManager?.endUndoGrouping()
     if let exception {
       throw PluginError.scriptFailed(command: command.title, message: exception.toString())
